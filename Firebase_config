@@ -1,0 +1,10 @@
+### Параметры Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyB6dGxdy9XvPR6Vzs3qUB2sL_WP4GASK3k",
+  authDomain: "backend-for-dictionary.firebaseapp.com",
+  databaseURL: "https://backend-for-dictionary-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "backend-for-dictionary",
+  storageBucket: "backend-for-dictionary.firebasestorage.app",
+  messagingSenderId: "322654671133",
+  appId: "1:322654671133:web:9b5ee007cee8f5259591f4"
+};
