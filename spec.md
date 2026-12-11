@@ -163,3 +163,15 @@
 
 
 * При наличии заполненных параметров (`dbUrl`, `apiKey`, `email`, `password`) приложение при запуске пытается автоматически подтянуть данные из Firebase Realtime Database, а также позволяет вручную загружать (`⬇ Загрузить`) и сохранять (`⬆ Сохранить`) словари и списки неправильных глаголов по всем трём языкам по пути `/users/{uid}/{nodeName}.json`. *(Примечание: в исходном файле в константе `DEFAULT_FIREBASE_CONFIG` уже прописаны значения по умолчанию для URL базы, Web API Key, логина и пароля, которые при необходимости можно изменить прямо в интерфейсе и сохранить локально.)*
+
+
+### Параметры Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyB6dGxdy9XvPR6Vzs3qUB2sL_WP4GASK3k",
+  authDomain: "backend-for-dictionary.firebaseapp.com",
+  databaseURL: "https://backend-for-dictionary-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "backend-for-dictionary",
+  storageBucket: "backend-for-dictionary.firebasestorage.app",
+  messagingSenderId: "322654671133",
+  appId: "1:322654671133:web:9b5ee007cee8f5259591f4"
+};
