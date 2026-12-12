@@ -1,0 +1,4132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Тренажёр слов и выражений (En / NL / Fr + FSRS-6)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-page: #f4f6fb;
+      --bg-card: #ffffff;
+      --bg-soft: #eef2f7;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-subtle: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --ok-border: #86efac;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+      --err-border: #fca5a5;
+      --shadow-card: 0 12px 32px -12px rgba(15, 23, 42, 0.12);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-page: #0b1120;
+        --bg-card: #111827;
+        --bg-soft: #1e293b;
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+        --border-subtle: #283548;
+        --accent: #3b82f6;
+        --accent-soft: rgba(59, 130, 246, 0.18);
+        --ok-bg: rgba(22, 101, 52, 0.28);
+        --ok-text: #86efac;
+        --ok-border: rgba(74, 222, 128, 0.45);
+        --err-bg: rgba(153, 27, 27, 0.28);
+        --err-text: #fca5a5;
+        --err-border: rgba(248, 113, 113, 0.45);
+        --shadow-card: 0 16px 36px -14px rgba(0, 0, 0, 0.65);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+
+    .trainer-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+    }
+
+    .soft-surface {
+      background-color: var(--bg-soft);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .option-card {
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      color: var(--text-main);
+      transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .option-card:hover:not(:disabled) {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .option-card.is-correct {
+      background-color: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .option-card.is-wrong {
+      background-color: var(--err-bg);
+      border-color: var(--err-border);
+      color: var(--err-text);
+    }
+
+    .mode-btn, .chip-btn {
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      transition: all 0.14s ease;
+    }
+
+    .mode-btn.is-active, .chip-btn.is-active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .drawer-backdrop {
+      background-color: rgba(2, 6, 23, 0.55);
+      backdrop-filter: blur(2px);
+      transition: opacity 0.2s ease;
+    }
+
+    .drawer-panel {
+      background-color: var(--bg-card);
+      border-right: 1px solid var(--border-subtle);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .fade-in {
+      animation: fadeIn 0.22s ease;
+    }
+
+    .meta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background-color: var(--bg-soft);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+    }
+
+    .meta-badge-aux {
+      background-color: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #047857;
+    }
+
+    .meta-badge-aux-zijn {
+      background-color: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #b45309;
+    }
+
+    .meta-badge-compact {
+      font-size: 10px;
+      padding: 1px 6px;
+      line-height: 1.3;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .meta-badge-aux {
+        background-color: rgba(16, 185, 129, 0.2);
+        border-color: rgba(52, 211, 153, 0.4);
+        color: #6ee7b7;
+      }
+
+      .meta-badge-aux-zijn {
+        background-color: rgba(245, 158, 11, 0.22);
+        border-color: rgba(251, 191, 36, 0.42);
+        color: #fcd34d;
+      }
+    }
+
+    .target-highlight {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 6px;
+    }
+
+    .aux-highlight {
+      background-color: rgba(16, 185, 129, 0.16);
+      color: #047857;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 6px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .aux-highlight {
+        color: #6ee7b7;
+      }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6">
+  <!-- Экран стартовой загрузки -->
+  <div id="startup-loading-screen"
+       class="fixed inset-0 z-50 flex items-center justify-center p-4 fade-in"
+       style="background-color: var(--bg-page);"
+       aria-live="polite" aria-label="Идёт загрузка">
+    <div class="trainer-card rounded-3xl p-7 sm:p-9 max-w-sm w-full text-center flex flex-col items-center gap-4">
+      <div class="w-10 h-10 rounded-full border-4 border-t-transparent animate-spin"
+           style="border-color: var(--accent); border-top-color: transparent;"></div>
+      <div class="text-lg sm:text-xl font-bold">идёт загрузка</div>
+      <p class="text-xs sm:text-sm m-0" style="color: var(--text-muted);">
+        Загружаем словари, глаголы и поформенное расписание FSRS-6 с сервера...
+      </p>
+    </div>
+  </div>
+
+  <!-- Окно выбора режима тренировки после загрузки -->
+  <div id="mode-picker-screen"
+       class="hidden fixed inset-0 z-40 items-center justify-center p-4 fade-in"
+       style="background-color: var(--bg-page);"
+       role="dialog" aria-modal="true" aria-labelledby="mode-picker-title">
+    <div class="trainer-card rounded-3xl p-5 sm:p-7 max-w-xl w-full flex flex-col gap-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="mode-picker-title" class="text-lg sm:text-xl font-bold m-0">
+            выберете РЕЖИМ ТРЕНИРОВКИ
+          </h2>
+        </div>
+        <button id="btn-picker-open-menu" type="button"
+                class="chip-btn rounded-2xl px-3 py-2 text-xs font-semibold cursor-pointer shrink-0">
+          ☰ Меню
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+          Язык:
+        </div>
+        <div id="picker-lang-switcher" class="soft-surface rounded-2xl p-1 grid grid-cols-3 gap-1" role="group" aria-label="Язык для тренировки">
+          <button type="button" data-picker-lang="en" class="mode-btn rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold cursor-pointer">
+            En
+          </button>
+          <button type="button" data-picker-lang="nl" class="mode-btn rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold cursor-pointer">
+            NL
+          </button>
+          <button type="button" data-picker-lang="fr" class="mode-btn rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold cursor-pointer">
+            Fr
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+          Режим тренировки:
+        </div>
+        <div id="picker-modes-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" data-picker-mode="en-ru"
+                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
+            <span id="picker-label-en-ru">EN → RU</span>
+            <span style="color: var(--text-muted);">→</span>
+          </button>
+          <button type="button" data-picker-mode="ru-en"
+                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
+            <span id="picker-label-ru-en">RU → EN</span>
+            <span style="color: var(--text-muted);">→</span>
+          </button>
+          <button type="button" data-picker-mode="context"
+                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
+            <span>Контекст</span>
+            <span style="color: var(--text-muted);">→</span>
+          </button>
+          <button type="button" data-picker-mode="listen-write"
+                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
+            <span>👀 Слушать и писать</span>
+            <span style="color: var(--text-muted);">→</span>
+          </button>
+          <button type="button" data-picker-mode="dictation"
+                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
+            <span>🎧 Написание на слух</span>
+            <span style="color: var(--text-muted);">→</span>
+          </button>
+          <button type="button" data-picker-mode="spelling"
+                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
+            <span>✍️ Написание по переводу</span>
+            <span style="color: var(--text-muted);">→</span>
+          </button>
+          <button type="button" data-picker-mode="irregular"
+                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
+            <span>⚡ Неправильные глаголы</span>
+            <span style="color: var(--text-muted);">→</span>
+          </button>
+          <button type="button" data-picker-mode="irregular-context"
+                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
+            <span>📖 Заучивание глаголов</span>
+            <span style="color: var(--text-muted);">→</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="picker-db-error"
+           class="hidden rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-medium break-words"
+           style="background-color: var(--err-bg); border: 1px solid var(--err-border); color: var(--err-text);">
+      </div>
+    </div>
+  </div>
+
+  <!-- Затемнение при открытом левом меню -->
+  <div id="drawer-backdrop" class="drawer-backdrop fixed inset-0 z-40 hidden opacity-0" aria-hidden="true"></div>
+
+  <!-- Выезжающее левое меню -->
+  <aside id="nav-drawer"
+         class="drawer-panel fixed top-0 left-0 z-50 h-full w-full max-w-md overflow-y-auto p-5 -translate-x-full"
+         aria-label="Меню настроек и словаря">
+    <div class="flex items-center justify-between pb-4 border-b" style="border-color: var(--border-subtle);">
+      <div class="font-bold text-base">Меню тренажёра</div>
+      <button id="btn-close-drawer" type="button"
+              class="chip-btn rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
+        ✕ Закрыть
+      </button>
+    </div>
+
+    <div id="drawer-sections-container" class="mt-5 flex flex-col gap-6">
+      <!-- Выбор языка -->
+      <section id="drawer-sec-lang">
+        <div class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">
+          Язык
+        </div>
+        <div id="lang-switcher" class="soft-surface rounded-2xl p-1 grid grid-cols-3 gap-1" role="group" aria-label="Выбор языка">
+          <button type="button" data-lang="en" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
+            En
+          </button>
+          <button type="button" data-lang="nl" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
+            NL
+          </button>
+          <button type="button" data-lang="fr" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
+            Fr
+          </button>
+        </div>
+      </section>
+
+      <!-- Режим тренировки -->
+      <section id="drawer-sec-mode">
+        <div class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">
+          Режим тренировки
+        </div>
+        <div id="mode-switcher" class="grid grid-cols-2 gap-2">
+          <button type="button" data-mode="en-ru" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold text-left cursor-pointer" id="mode-btn-en-ru">
+            EN → RU
+          </button>
+          <button type="button" data-mode="ru-en" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold text-left cursor-pointer" id="mode-btn-ru-en">
+            RU → EN
+          </button>
+          <button type="button" data-mode="context" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold text-left cursor-pointer">
+            Контекст
+          </button>
+          <button type="button" data-mode="listen-write" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold text-left cursor-pointer">
+            👀 Слушать и писать
+          </button>
+          <button type="button" data-mode="dictation" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold text-left cursor-pointer">
+            🎧 Написание на слух
+          </button>
+          <button type="button" data-mode="spelling" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold text-left cursor-pointer">
+            ✍️ Написание по переводу
+          </button>
+          <button type="button" data-mode="irregular" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold text-left cursor-pointer">
+            ⚡ Неправильные глаголы
+          </button>
+          <button type="button" data-mode="irregular-context" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold text-left cursor-pointer">
+            📖 Заучивание глаголов
+          </button>
+        </div>
+      </section>
+
+      <!-- Словарь глаголов -->
+      <section id="drawer-sec-verb-dict" class="soft-surface rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-toggle-verb-dict" type="button"
+                  class="flex items-center gap-2 text-left font-semibold text-sm cursor-pointer bg-transparent border-0 p-0"
+                  style="color: var(--text-main);">
+            <span id="verb-dict-chevron">▾</span>
+            <span id="verb-dict-title">Словарь глаголов</span>
+            <span id="verb-dict-count-badge" class="text-xs px-2 py-0.5 rounded-full"
+                  style="background-color: var(--accent-soft); color: var(--accent);">0</span>
+          </button>
+        </div>
+
+        <div id="verb-dict-body" class="flex flex-col gap-2.5 pt-1">
+          <div id="verb-pronoun-tabs" class="flex flex-wrap gap-1.5" role="tablist" aria-label="Формы и местоимения глаголов"></div>
+
+          <div class="overflow-x-auto rounded-xl" style="border: 1px solid var(--border-subtle); background-color: var(--bg-card);">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr id="verb-dict-thead-row" style="border-bottom: 1px solid var(--border-subtle); background-color: var(--bg-soft);">
+                  <th id="verb-th-col1" class="py-2 px-2 font-semibold">Начальная форма</th>
+                  <th id="verb-th-col2" class="py-2 px-2 font-semibold">Перфектум</th>
+                  <th id="verb-th-col3" class="py-2 px-2 font-semibold">Имперфектум</th>
+                </tr>
+              </thead>
+              <tbody id="verb-pronoun-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Настройки режима -->
+      <section id="drawer-sec-settings" class="soft-surface rounded-2xl p-4 flex flex-col gap-3.5">
+        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+          Настройки режима
+        </div>
+
+        <label class="flex items-center justify-between gap-3 text-xs sm:text-sm cursor-pointer">
+          <span>Автоозвучка карточек</span>
+          <input id="toggle-autoplay" type="checkbox" class="w-4 h-4 accent-blue-600 cursor-pointer" />
+        </label>
+
+        <div id="nl-pronoun-filter-wrap" class="hidden flex-col gap-1.5">
+          <label for="nl-pronoun-filter" class="text-xs font-medium" style="color: var(--text-muted);">
+            Группа местоимений (NL глаголы)
+          </label>
+          <select id="nl-pronoun-filter"
+                  class="rounded-xl px-3 py-2 text-xs sm:text-sm outline-none"
+                  style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);">
+            <option value="all">Все местоимения</option>
+            <option value="jij">jij / je</option>
+            <option value="u">u</option>
+            <option value="wij">wij / we</option>
+            <option value="zij_pl">zij / ze</option>
+          </select>
+        </div>
+
+        <!-- Фильтр времени для NL глаголов -->
+        <div id="nl-tense-filter-wrap" class="flex flex-col gap-1.5">
+          <div class="text-xs font-medium" style="color: var(--text-muted);">
+            Время глагола (NL)
+          </div>
+          <div id="nl-tense-filter-group" class="grid grid-cols-4 gap-1.5" role="group" aria-label="Фильтр времени нидерландских глаголов">
+            <button type="button" data-tense-filter="all" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              all
+            </button>
+            <button type="button" data-tense-filter="ott" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              ott
+            </button>
+            <button type="button" data-tense-filter="ovt" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              ovt
+            </button>
+            <button type="button" data-tense-filter="perfectum" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              perfectum
+            </button>
+          </div>
+        </div>
+
+        <!-- Переключатель цели маскирования -->
+        <div id="mask-target-wrap" class="flex flex-col gap-1.5">
+          <div class="text-xs font-medium" style="color: var(--text-muted);">
+            Цель маскирования
+          </div>
+          <div id="mask-target-group" class="grid grid-cols-3 gap-1.5" role="group" aria-label="Цель маскирования разметки">
+            <button type="button" data-mask-target="auto" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              auto
+            </button>
+            <button type="button" data-mask-target="verb" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              verb
+            </button>
+            <button type="button" data-mask-target="aux" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              aux
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-medium mb-2" style="color: var(--text-muted);">
+            Разделы и фильтры
+          </div>
+          <div id="category-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </section>
+
+      <!-- Выбор озвучки -->
+      <section id="drawer-sec-voice" class="soft-surface rounded-2xl p-4 flex flex-col gap-2.5">
+        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+          Выбор озвучки
+        </div>
+        <select id="voice-select"
+                class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm outline-none"
+                style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);">
+        </select>
+        <div id="voice-hint" class="text-xs" style="color: var(--text-muted);"></div>
+      </section>
+
+      <!-- Сворачиваемый блок словаря -->
+      <section id="drawer-sec-dict" class="soft-surface rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-toggle-dict" type="button"
+                  class="flex items-center gap-2 text-left font-semibold text-sm cursor-pointer bg-transparent border-0 p-0"
+                  style="color: var(--text-main);">
+            <span id="dict-chevron">▸</span>
+            <span id="dict-title">Словарь</span>
+            <span id="dict-count-badge" class="text-xs px-2 py-0.5 rounded-full"
+                  style="background-color: var(--accent-soft); color: var(--accent);">0</span>
+          </button>
+        </div>
+
+        <div id="dictionary-list" class="hidden flex-col gap-2 max-h-80 overflow-y-auto pt-1"></div>
+      </section>
+
+      <!-- Настройки FSRS-6 и Firebase -->
+      <section id="drawer-sec-fsrs" class="soft-surface rounded-2xl p-4 flex flex-col gap-3">
+        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+          Настройки FSRS-6 и Firebase
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span>Целевая запоминаемость (Request Retention)</span>
+            <strong id="retention-value-label">90%</strong>
+          </div>
+          <input id="retention-slider" type="range" min="80" max="97" step="1" value="90"
+                 class="w-full accent-blue-600 cursor-pointer" />
+        </div>
+
+        <div class="pt-2 border-t flex flex-col gap-2" style="border-color: var(--border-subtle);">
+          <div class="text-xs font-semibold">Firebase Realtime Database</div>
+          <input id="fb-url" type="text" placeholder="Database URL"
+                 class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
+                 style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+          <input id="fb-api-key" type="text" placeholder="Web API Key"
+                 class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
+                 style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+          <input id="fb-email" type="email" placeholder="Email"
+                 class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
+                 style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+          <input id="fb-password" type="password" placeholder="Пароль"
+                 class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
+                 style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-fb-pull" type="button"
+                    class="chip-btn rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
+              ⬇ Загрузить с бэка
+            </button>
+            <button id="btn-fb-push" type="button"
+                    class="mode-btn is-active rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
+              ⬆ Отправить FSRS-6
+            </button>
+          </div>
+          <div id="fb-sync-status" class="text-xs" style="color: var(--text-muted);"></div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Главный контейнер тренировки -->
+  <main class="max-w-3xl mx-auto flex flex-col gap-4">
+    <!-- Шапка тренажёра -->
+    <header class="trainer-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <button id="btn-open-drawer" type="button"
+                  class="chip-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+            ☰ Меню
+          </button>
+          <div>
+            <h1 id="header-title" class="text-base sm:text-lg font-bold m-0">
+              Заучивание слов · EN/NL/FR
+            </h1>
+            <div id="header-subtitle" class="text-xs" style="color: var(--text-muted);">
+              FSRS-6 · Все слова
+            </div>
+          </div>
+        </div>
+
+        <!-- Статистика текущего цикла -->
+        <div class="flex items-center gap-3 text-xs sm:text-sm">
+          <div class="soft-surface rounded-2xl px-3 py-1.5">
+            <span style="color: var(--text-muted);">Верно:</span>
+            <strong id="stat-correct">0</strong>
+          </div>
+          <div class="soft-surface rounded-2xl px-3 py-1.5">
+            <span style="color: var(--text-muted);">Точность:</span>
+            <strong id="stat-accuracy">0%</strong>
+          </div>
+          <div class="soft-surface rounded-2xl px-3 py-1.5">
+            <span id="stat-cycle">Цикл #1</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Счётчики базы, к повтору и новых -->
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="soft-surface rounded-2xl py-2 px-2">
+          <div style="color: var(--text-muted);">Всего в базе</div>
+          <div id="count-total" class="text-sm font-bold mt-0.5">0</div>
+        </div>
+        <div class="soft-surface rounded-2xl py-2 px-2">
+          <div style="color: var(--text-muted);">К повтору</div>
+          <div id="count-due" class="text-sm font-bold mt-0.5" style="color: var(--accent);">0</div>
+        </div>
+        <div class="soft-surface rounded-2xl py-2 px-2">
+          <div style="color: var(--text-muted);">Новых</div>
+          <div id="count-new" class="text-sm font-bold mt-0.5">0</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Карточка задания -->
+    <section id="study-card" class="trainer-card rounded-3xl p-5 sm:p-7 flex flex-col gap-5 fade-in">
+      <div id="active-task-view" class="flex flex-col gap-5">
+        <div class="relative soft-surface rounded-2xl p-5 sm:p-6 min-h-[132px] flex flex-col justify-center gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="card-grammar-badges" class="flex flex-wrap items-center gap-1.5">
+              <span id="prompt-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full"
+                    style="background-color: var(--accent-soft); color: var(--accent);">
+                Задание
+              </span>
+            </div>
+            <span id="prompt-meta" class="text-xs" style="color: var(--text-muted);"></span>
+          </div>
+
+          <div id="prompt-text-stack" class="flex flex-col gap-2">
+            <div id="prompt-main" class="text-xl sm:text-2xl font-bold leading-snug pr-10"></div>
+            <div id="prompt-sub" class="text-sm leading-relaxed pr-10" style="color: var(--text-muted);"></div>
+          </div>
+          <div id="prompt-feedback-detail" class="hidden text-xs sm:text-sm pt-2 border-t"
+               style="border-color: var(--border-subtle);"></div>
+
+          <button id="btn-speak" type="button" title="Озвучить"
+                  aria-label="Озвучить"
+                  class="chip-btn absolute bottom-3.5 right-3.5 w-10 h-10 rounded-2xl flex items-center justify-center text-base cursor-pointer">
+            🔊
+          </button>
+        </div>
+
+        <!-- Интерактивная зона ответа -->
+        <div id="interaction-area" class="flex flex-col gap-3">
+          <div id="choices-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+          <div id="input-container" class="hidden flex-col gap-2.5">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                     placeholder="Введите ответ..."
+                     class="flex-1 rounded-2xl px-4 py-3 text-sm sm:text-base outline-none"
+                     style="background-color: var(--bg-soft); color: var(--text-main); border: 1.5px solid var(--border-subtle);" />
+              <button id="btn-check-input" type="button"
+                      class="mode-btn is-active rounded-2xl px-5 py-3 text-sm font-semibold cursor-pointer">
+                Проверить
+              </button>
+            </div>
+            <div id="char-diff-preview" class="hidden soft-surface rounded-2xl px-3.5 py-2.5 text-sm font-mono break-words"></div>
+          </div>
+
+          <div id="irregular-forms-container" class="hidden flex-col gap-3">
+            <div id="irregular-inputs-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button id="btn-toggle-en-hint" type="button"
+                      class="hidden chip-btn rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer">
+                💡 Показать подсказку (3 формы)
+              </button>
+              <button id="btn-check-irregular" type="button"
+                      class="mode-btn is-active rounded-2xl px-5 py-2.5 text-sm font-semibold cursor-pointer ml-auto">
+                Проверить формы
+              </button>
+            </div>
+            <div id="en-forms-hint-box" class="hidden soft-surface rounded-2xl p-3.5 text-xs sm:text-sm flex flex-col gap-2"></div>
+          </div>
+        </div>
+
+        <!-- Статусная строка и нижние кнопки -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style="border-color: var(--border-subtle);">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-dont-know" type="button"
+                    class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+              🤷 Не знаю
+            </button>
+            <span id="ahead-badge" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full"
+                  style="background-color: var(--accent-soft); color: var(--accent);">
+              Досрочное повторение
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2.5 ml-auto">
+            <span id="status-banner" class="text-xs sm:text-sm font-medium" style="color: var(--text-muted);"></span>
+            <button id="btn-next" type="button"
+                    class="mode-btn is-active rounded-2xl px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+              Дальше →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Пустое состояние -->
+      <div id="empty-state-view" class="hidden flex-col items-center text-center py-8 gap-4">
+        <div class="text-3xl">🎉</div>
+        <div class="text-lg font-bold">В выбранном разделе нет карточек к повтору</div>
+        <p id="empty-next-review-text" class="text-xs sm:text-sm m-0 max-w-md" style="color: var(--text-muted);"></p>
+        <div class="flex flex-wrap items-center justify-center gap-2.5 mt-1">
+          <button id="btn-practice-ahead" type="button"
+                  class="mode-btn is-active rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-semibold cursor-pointer">
+            Повторить досрочно
+          </button>
+          <button id="btn-show-all-words" type="button"
+                  class="chip-btn rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-semibold cursor-pointer">
+            Все слова
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB6dGxdy9XvPR6Vzs3qUB2sL_WP4GASK3k",
+      authDomain: "backend-for-dictionary.firebaseapp.com",
+      databaseURL: "https://backend-for-dictionary-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "backend-for-dictionary",
+      storageBucket: "backend-for-dictionary.firebasestorage.app",
+      messagingSenderId: "322654671133",
+      appId: "1:322654671133:web:9b5ee007cee8f5259591f4",
+      email: "skydenkov@gmail.com",
+      password: "12qazewq!!!!!qgsdv_FasQ!!"
+    };
+
+    const LANG_META = {
+      en: {
+        code: 'en',
+        targetCode: 'EN',
+        label: 'En',
+        speechLang: 'en-US',
+        speechPrefixes: ['en-US', 'en-GB', 'en'],
+        dictNode: 'En_vocab_trainer',
+        irrNode: 'Irregular_verbs_en'
+      },
+      nl: {
+        code: 'nl',
+        targetCode: 'NL',
+        label: 'NL',
+        speechLang: 'nl-BE',
+        speechPrefixes: ['nl-BE', 'nl-NL', 'nl'],
+        dictNode: 'Nl_vocab_trainer',
+        irrNode: 'Irregular_verbs_nl'
+      },
+      fr: {
+        code: 'fr',
+        targetCode: 'FR',
+        label: 'Fr',
+        speechLang: 'fr-FR',
+        speechPrefixes: ['fr-FR', 'fr-CA', 'fr'],
+        dictNode: 'Fr_vocab_trainer',
+        irrNode: 'Irregular_verbs_fr'
+      }
+    };
+
+    const CATEGORIES = [
+      'Все слова',
+      'К повтору сейчас',
+      'Сложные (FSRS)',
+      'Текст и структура',
+      'Оценка и проблемы',
+      'Люди и качества',
+      'Разговорные и образные'
+    ];
+
+    const TOPIC_CATEGORIES = [
+      'Текст и структура',
+      'Оценка и проблемы',
+      'Люди и качества',
+      'Разговорные и образные'
+    ];
+
+    const VERB_DICT_CONFIG_BY_LANG = {
+      nl: {
+        defaultTab: 'ik',
+        tabs: [
+          { key: 'ik', label: 'ik' },
+          { key: 'jij', label: 'jij' },
+          { key: 'u', label: 'u' },
+          { key: 'hij_zij_het', label: 'hij / zij / het' },
+          { key: 'wij_jullie_zij', label: 'wij / jullie / zij' }
+        ],
+        headers: ['Начальная форма', 'Перфектум', 'Имперфектум']
+      },
+      en: {
+        defaultTab: 'v1_i_you',
+        tabs: [
+          { key: 'v1_i_you', label: 'I / you (V1)' },
+          { key: 'he_she_it', label: 'he / she / it' },
+          { key: 'we_they', label: 'we / they' },
+          { key: 'v2_past', label: 'V2 (Past)' },
+          { key: 'v3_participle', label: 'V3 (Participle)' }
+        ],
+        headers: ['Глагол (V1)', 'Форма вкладки', 'V2 / V3']
+      },
+      fr: {
+        defaultTab: 'inf_je',
+        tabs: [
+          { key: 'inf_je', label: 'Inf / je' },
+          { key: 'tu', label: 'tu' },
+          { key: 'il_elle_on', label: 'il / elle / on' },
+          { key: 'nous_vous_ils', label: 'nous / vous / ils' },
+          { key: 'participe_passe', label: 'Participe passé' }
+        ],
+        headers: ['Infinitif', 'Форма вкладки', 'Imparfait / Passé']
+      }
+    };
+
+    const NL_SLOT_LABELS = {
+      ik: 'ik',
+      jij_u: 'jij / u',
+      hij_zij_het: 'hij / zij / het',
+      wij_jullie_zij: 'wij / jullie / zij',
+      sg: 'sg',
+      pl: 'pl',
+      perfectum: 'perfectum'
+    };
+
+    const VERB_FORM_SPECS_BY_LANG = {
+      nl: [
+        { key: 'ott:ik', label: 'OTT · ik' },
+        { key: 'ott:jij_u', label: 'OTT · jij / u' },
+        { key: 'ott:hij_zij_het', label: 'OTT · hij / zij / het' },
+        { key: 'ott:wij_jullie_zij', label: 'OTT · wij / jullie / zij' },
+        { key: 'ovt:sg', label: 'OVT · sg' },
+        { key: 'ovt:pl', label: 'OVT · pl' },
+        { key: 'perfectum:perfectum', label: 'Perfectum' }
+      ],
+      en: [
+        { key: 'v1', label: 'V1 (Infinitive)' },
+        { key: 'v2', label: 'V2 (Past Simple)' },
+        { key: 'v3', label: 'V3 (Participle)' }
+      ],
+      fr: [
+        { key: 'v1', label: 'Infinitif' },
+        { key: 'v2', label: 'Imparfait' },
+        { key: 'v3', label: 'Participe passé' }
+      ]
+    };
+
+    const SINGULARIS_PRONOUNS = ['ik', 'jij', 'je', 'u', 'hij', 'zij', 'ze', 'het'];
+    const PLURALIS_PRONOUNS = ['wij', 'we', 'jullie', 'zij', 'ze', 'wij/jullie/zij', 'wij / jullie / zij', 'zij/ze', 'zij / ze'];
+
+    function normalizeNumberCategory(rawVal) {
+      const s = String(rawVal || '').trim().toLowerCase().replace(/\s+/g, '');
+      if (!s) return '';
+      if (['pl', 'pluralis', 'wij_jullie_zij', 'zij_pl', 'wij/jullie/zij', 'zij/ze'].includes(s)) {
+        return 'pluralis';
+      }
+      if (['sl', 'sg', 'singularis', 'ik', 'jij', 'je', 'u', 'jij_u', 'jij/u', 'hij_zij_het', 'hij/zij/het', 'hij', 'zij', 'het'].includes(s)) {
+        return 'singularis';
+      }
+      return '';
+    }
+
+    function resolvePronounChoice(options, pronounHint = '', numberHint = '') {
+      const opts = Array.isArray(options) ? options.map((x) => String(x || '').trim()).filter(Boolean) : [];
+      if (opts.length === 0) return { text: '', index: -1 };
+
+      const pHint = String(pronounHint || '').trim().toLowerCase();
+      if (pHint) {
+        const directIdx = opts.findIndex((o) => o.toLowerCase() === pHint);
+        if (directIdx !== -1) return { text: opts[directIdx], index: directIdx };
+
+        const slashMatchedIdx = opts.findIndex((o) =>
+          o.toLowerCase().split(/[\/,]/).map((part) => part.trim()).includes(pHint)
+        );
+        if (slashMatchedIdx !== -1) return { text: opts[slashMatchedIdx], index: slashMatchedIdx };
+      }
+
+      const numCat = normalizeNumberCategory(numberHint) || normalizeNumberCategory(pronounHint);
+      if (numCat === 'pluralis') {
+        const plIdx = opts.findIndex((o) => PLURALIS_PRONOUNS.includes(o.toLowerCase()));
+        if (plIdx !== -1) return { text: opts[plIdx], index: plIdx };
+        if (opts.length > 1) return { text: opts[opts.length - 1], index: opts.length - 1 };
+      } else if (numCat === 'singularis') {
+        const sgIdx = opts.findIndex((o) => SINGULARIS_PRONOUNS.includes(o.toLowerCase()));
+        if (sgIdx !== -1) return { text: opts[sgIdx], index: sgIdx };
+        return { text: opts[0], index: 0 };
+      }
+
+      return { text: opts[0], index: 0 };
+    }
+
+    function resolveInflectedOption(options, pronounChoice, numberHint = '') {
+      const opts = Array.isArray(options) ? options.map((x) => String(x || '').trim()).filter(Boolean) : [];
+      if (opts.length === 0) return '';
+      if (opts.length === 1) return opts[0];
+
+      if (pronounChoice && typeof pronounChoice.index === 'number' && pronounChoice.index >= 0 && pronounChoice.index < opts.length) {
+        return opts[pronounChoice.index];
+      }
+
+      const numCat = normalizeNumberCategory(numberHint) || normalizeNumberCategory(pronounChoice?.text || '');
+      if (numCat === 'pluralis') return opts[opts.length - 1];
+      if (numCat === 'singularis') return opts[0];
+      return opts[0];
+    }
+
+    function getVerbFormSpecs(lang = 'nl') {
+      return VERB_FORM_SPECS_BY_LANG[lang] || VERB_FORM_SPECS_BY_LANG.en;
+    }
+
+    function getVerbFormKeyFromTenseSlot(tense, slot, lang = 'nl') {
+      const t = String(tense || '').toLowerCase().trim();
+      const s = String(slot || '').toLowerCase().trim();
+
+      if (lang === 'nl') {
+        if (t === 'perfectum' || s === 'perfectum') return 'perfectum:perfectum';
+        if (t === 'ovt' || t === 'imperfectum') {
+          if (s === 'pl' || s === 'pluralis' || s === 'wij_jullie_zij' || s === 'zij_pl') return 'ovt:pl';
+          return 'ovt:sg';
+        }
+        if (t === 'ott' || t === 'presens' || t === 'present') {
+          if (s === 'ik') return 'ott:ik';
+          if (s === 'jij_u' || s === 'jij' || s === 'je' || s === 'u') return 'ott:jij_u';
+          if (s === 'hij_zij_het' || s === 'hij' || s === 'zij' || s === 'het') return 'ott:hij_zij_het';
+          if (s === 'wij_jullie_zij' || s === 'wij' || s === 'we' || s === 'jullie' || s === 'zij_pl' || s === 'pluralis') return 'ott:wij_jullie_zij';
+          return 'ott:ik';
+        }
+        if (['ott:ik', 'ott:jij_u', 'ott:hij_zij_het', 'ott:wij_jullie_zij', 'ovt:sg', 'ovt:pl', 'perfectum:perfectum'].includes(s)) {
+          return s;
+        }
+        return 'ott:ik';
+      }
+
+      if (['v1', 'v2', 'v3'].includes(s)) return s;
+      if (['v1', 'v2', 'v3'].includes(t)) return t;
+      if (t === 'perfectum' || t === 'participle' || t === 'participe_passe') return 'v3';
+      if (t === 'ovt' || t === 'imperfectum' || t === 'past' || t === 'v2_past') return 'v2';
+      return 'v1';
+    }
+
+    function getVerbFormLabel(formKey, lang = 'nl') {
+      const specs = getVerbFormSpecs(lang);
+      const found = specs.find((x) => x.key === formKey);
+      return found ? found.label : formKey;
+    }
+
+    function parseMarkupSegments(rawText) {
+      const text = String(rawText || '');
+      if (!text) return [];
+      const tokenRe = /(\[\[[^\]]*\]\]|\{\{[^}]*\}\}|\(\([^)]*\)\))/g;
+      const segments = [];
+      let lastIndex = 0;
+      let match;
+
+      while ((match = tokenRe.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+          segments.push({
+            type: 'text',
+            raw: text.slice(lastIndex, match.index),
+            value: text.slice(lastIndex, match.index),
+            options: [text.slice(lastIndex, match.index)]
+          });
+        }
+        const token = match[0];
+        if (token.startsWith('[[') && token.endsWith(']]')) {
+          const inner = token.slice(2, -2);
+          segments.push({
+            type: 'verb',
+            raw: token,
+            value: inner,
+            options: inner.split('|').map((x) => x.trim()).filter(Boolean)
+          });
+        } else if (token.startsWith('{{') && token.endsWith('}}')) {
+          const inner = token.slice(2, -2);
+          segments.push({
+            type: 'aux',
+            raw: token,
+            value: inner,
+            options: inner.split('|').map((x) => x.trim()).filter(Boolean)
+          });
+        } else if (token.startsWith('((') && token.endsWith('))')) {
+          const inner = token.slice(2, -2);
+          segments.push({
+            type: 'pronoun',
+            raw: token,
+            value: inner,
+            options: inner.split('|').map((x) => x.trim()).filter(Boolean)
+          });
+        }
+        lastIndex = match.index + token.length;
+      }
+
+      if (lastIndex < text.length) {
+        const tail = text.slice(lastIndex);
+        segments.push({
+          type: 'text',
+          raw: tail,
+          value: tail,
+          options: [tail]
+        });
+      }
+
+      return segments;
+    }
+
+    function stripMarkup(rawText, options = {}) {
+      const chosenPronoun = options && options.pronoun ? String(options.pronoun).trim() : '';
+      const numberHint = options && (options.number || options.slot) ? String(options.number || options.slot).trim() : '';
+      let lastPronounChoice = null;
+
+      let out = String(rawText || '');
+
+      out = out.replace(/\(\(([^()]+)\)\)/g, (_, inner) => {
+        const parts = inner.split('|').map((p) => p.trim()).filter(Boolean);
+        const choice = resolvePronounChoice(parts, chosenPronoun, numberHint);
+        lastPronounChoice = choice;
+        return choice.text;
+      });
+
+      out = out.replace(/\{\{([^{}]+)\}\}/g, (_, inner) => {
+        const parts = inner.split('|').map((p) => p.trim()).filter(Boolean);
+        return resolveInflectedOption(parts, lastPronounChoice, numberHint);
+      });
+
+      out = out.replace(/\[\[([^\[\]]+)\]\]/g, (_, inner) => {
+        const parts = inner.split('|').map((p) => p.trim()).filter(Boolean);
+        return resolveInflectedOption(parts, lastPronounChoice, numberHint);
+      });
+
+      return out.replace(/\s{2,}/g, ' ').trim();
+    }
+
+    function resolveMaskTarget(maskMode = 'auto', tense = '', hasAuxMarker = false, hasVerbMarker = true) {
+      const mode = ['auto', 'verb', 'aux'].includes(maskMode) ? maskMode : 'auto';
+      if (mode === 'verb') {
+        return hasVerbMarker ? 'verb' : (hasAuxMarker ? 'aux' : 'verb');
+      }
+      if (mode === 'aux') {
+        if (hasAuxMarker) return 'aux';
+        return hasVerbMarker ? 'verb' : 'aux';
+      }
+      if (tense === 'perfectum' && hasAuxMarker) {
+        return 'aux';
+      }
+      if (hasVerbMarker) return 'verb';
+      return hasAuxMarker ? 'aux' : 'verb';
+    }
+
+    function buildMaskedPhraseAndAnswer(rawText, options = {}) {
+      const maskMode = options.maskMode || 'auto';
+      const tense = options.tense || '';
+      const pronoun = options.pronoun || '';
+      const numberHint = options.number || options.slot || '';
+      const segments = parseMarkupSegments(rawText);
+
+      const hasVerb = segments.some((seg) => seg.type === 'verb');
+      const hasAux = segments.some((seg) => seg.type === 'aux');
+      const activeTarget = resolveMaskTarget(maskMode, tense, hasAux, hasVerb);
+
+      const answerParts = [];
+      const maskedParts = [];
+      const plainParts = [];
+      let lastPronounChoice = null;
+
+      for (const seg of segments) {
+        if (seg.type === 'text') {
+          maskedParts.push(seg.value);
+          plainParts.push(seg.value);
+        } else if (seg.type === 'pronoun') {
+          const choice = resolvePronounChoice(seg.options, pronoun, numberHint);
+          lastPronounChoice = choice;
+          maskedParts.push(choice.text);
+          plainParts.push(choice.text);
+        } else if (seg.type === 'verb') {
+          const resolvedVerb = resolveInflectedOption(seg.options, lastPronounChoice, numberHint);
+          plainParts.push(resolvedVerb);
+          if (activeTarget === 'verb') {
+            answerParts.push(resolvedVerb);
+            maskedParts.push('______');
+          } else {
+            maskedParts.push(resolvedVerb);
+          }
+        } else if (seg.type === 'aux') {
+          const resolvedAux = resolveInflectedOption(seg.options, lastPronounChoice, numberHint);
+          plainParts.push(resolvedAux);
+          if (activeTarget === 'aux') {
+            answerParts.push(resolvedAux);
+            maskedParts.push('______');
+          } else {
+            maskedParts.push(resolvedAux);
+          }
+        }
+      }
+
+      const maskedText = maskedParts.join('').replace(/\s{2,}/g, ' ').trim();
+      const plainText = plainParts.join('').replace(/\s{2,}/g, ' ').trim();
+      const answerText = answerParts.join(' ').trim() || plainText;
+
+      return {
+        maskedText,
+        answerText,
+        plainText,
+        targetType: activeTarget
+      };
+    }
+
+    function renderHighlightedPhraseHtml(rawText, options = {}) {
+      const highlightTarget = options.highlightTarget !== false;
+      const highlightAux = options.highlightAux !== false;
+      const pronoun = options.pronoun || '';
+      const numberHint = options.number || options.slot || '';
+      const segments = parseMarkupSegments(rawText);
+      let lastPronounChoice = null;
+
+      return segments.map((seg) => {
+        if (seg.type === 'text') {
+          return escapeHtml(seg.value);
+        }
+        if (seg.type === 'pronoun') {
+          const choice = resolvePronounChoice(seg.options, pronoun, numberHint);
+          lastPronounChoice = choice;
+          return escapeHtml(choice.text);
+        }
+        if (seg.type === 'verb') {
+          const resolvedVerb = resolveInflectedOption(seg.options, lastPronounChoice, numberHint);
+          if (highlightTarget) {
+            return `<span class="target-highlight">${escapeHtml(resolvedVerb)}</span>`;
+          }
+          return escapeHtml(resolvedVerb);
+        }
+        if (seg.type === 'aux') {
+          const resolvedAux = resolveInflectedOption(seg.options, lastPronounChoice, numberHint);
+          if (highlightAux) {
+            return `<span class="aux-highlight">${escapeHtml(resolvedAux)}</span>`;
+          }
+          return escapeHtml(resolvedAux);
+        }
+        return escapeHtml(seg.value);
+      }).join('');
+    }
+
+    function sanitizeTextForSpeech(rawText, options = {}) {
+      const stripped = stripMarkup(rawText, options);
+      return stripped
+        .replace(/[\[\]{}()]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    const FSRS6_DEFAULT_WEIGHTS = [
+      0.40255, 1.18385, 3.173, 15.69105,
+      7.1949, 0.5345, 1.4604, 0.0046,
+      1.54575, 0.1192, 1.01925, 1.9395,
+      0.11, 0.29605, 2.2698, 0.2315,
+      2.9898, 0.51655, 0.6621
+    ];
+
+    class FSRS6Scheduler {
+      constructor(weights = FSRS6_DEFAULT_WEIGHTS, requestRetention = 0.90) {
+        this.w = weights;
+        this.requestRetention = Math.min(0.97, Math.max(0.80, requestRetention));
+        this.factor = 19.0 / 81.0;
+        this.decay = -0.5;
+      }
+
+      clampDifficulty(d) {
+        return Math.min(10.0, Math.max(1.0, Number.isFinite(d) ? d : 5.0));
+      }
+
+      clampStability(s) {
+        return Math.max(0.05, Number.isFinite(s) ? s : 0.1);
+      }
+
+      retrievability(elapsedDays, stability) {
+        const s = this.clampStability(stability);
+        const t = Math.max(0, elapsedDays);
+        return Math.pow(1.0 + this.factor * (t / s), this.decay);
+      }
+
+      nextInterval(stability) {
+        const s = this.clampStability(stability);
+        const raw = (s / this.factor) * (Math.pow(this.requestRetention, 1.0 / this.decay) - 1.0);
+        return Math.max(1, Math.round(raw));
+      }
+
+      initDifficulty(rating) {
+        const w4 = this.w[4];
+        const w5 = this.w[5];
+        return this.clampDifficulty(w4 - Math.exp(w5 * (rating - 1.0)) + 1.0);
+      }
+
+      initStability(rating) {
+        const idx = Math.min(3, Math.max(0, rating - 1));
+        return this.clampStability(this.w[idx]);
+      }
+
+      nextDifficulty(d, rating) {
+        const w5 = this.w[5];
+        const w6 = this.w[6];
+        const w7 = this.w[7];
+        const d0Good = this.initDifficulty(3);
+        const deltaD = -w6 * (rating - 3.0);
+        const damped = d + deltaD * ((10.0 - d) / 9.0);
+        return this.clampDifficulty(w7 * d0Good + (1.0 - w7) * damped);
+      }
+
+      nextRecallStability(d, s, r, rating) {
+        const w8 = this.w[8];
+        const w9 = this.w[9];
+        const w10 = this.w[10];
+        const w15 = this.w[15];
+        const w16 = this.w[16];
+        const hardPenalty = rating === 2 ? w15 : 1.0;
+        const easyBonus = rating === 4 ? w16 : 1.0;
+        const inc = Math.exp(w8) *
+          (11.0 - d) *
+          Math.pow(s, -w9) *
+          (Math.exp((1.0 - r) * w10) - 1.0) *
+          hardPenalty *
+          easyBonus + 1.0;
+        return this.clampStability(s * inc);
+      }
+
+      nextForgetStability(d, s, r) {
+        const w11 = this.w[11];
+        const w12 = this.w[12];
+        const w13 = this.w[13];
+        const w14 = this.w[14];
+        const nextS = w11 *
+          Math.pow(d, -w12) *
+          (Math.pow(s + 1.0, w13) - 1.0) *
+          Math.exp((1.0 - r) * w14);
+        return this.clampStability(Math.min(s, nextS));
+      }
+
+      review(card, rating, nowMs = Date.now()) {
+        const stateObj = createFsrsContourState(card, nowMs);
+
+        const elapsedDays = stateObj.lastReview
+          ? Math.max(0, (nowMs - stateObj.lastReview) / 86400000)
+          : 0;
+
+        if (stateObj.status === 'new' || stateObj.reps === 0) {
+          stateObj.difficulty = this.initDifficulty(rating);
+          stateObj.stability = this.initStability(rating);
+          stateObj.reps = 1;
+          stateObj.lastReview = nowMs;
+
+          if (rating === 1) {
+            stateObj.status = 'learning';
+            stateObj.lapses += 1;
+            stateObj.due = nowMs + 60 * 1000;
+          } else {
+            stateObj.status = 'review';
+            const days = this.nextInterval(stateObj.stability);
+            stateObj.due = nowMs + days * 86400000;
+          }
+          return stateObj;
+        }
+
+        const r = this.retrievability(elapsedDays, stateObj.stability);
+        stateObj.reps += 1;
+        stateObj.lastReview = nowMs;
+
+        if (rating === 1) {
+          stateObj.lapses += 1;
+          stateObj.difficulty = this.nextDifficulty(stateObj.difficulty, rating);
+          stateObj.stability = this.nextForgetStability(stateObj.difficulty, stateObj.stability, r);
+          stateObj.status = 'relearning';
+          stateObj.due = nowMs + 5 * 60 * 1000;
+        } else {
+          stateObj.difficulty = this.nextDifficulty(stateObj.difficulty, rating);
+          stateObj.stability = this.nextRecallStability(stateObj.difficulty, stateObj.stability, r, rating);
+          stateObj.status = 'review';
+          const days = this.nextInterval(stateObj.stability);
+          stateObj.due = nowMs + days * 86400000;
+        }
+        return stateObj;
+      }
+    }
+
+    function getFsrsTrackForMode(mode) {
+      if (
+        mode === 'listen-write' ||
+        mode === 'dictation' ||
+        mode === 'spelling' ||
+        mode === 'irregular'
+      ) {
+        return 'spelling';
+      }
+      return 'recognition';
+    }
+
+    function getTrackLabel(track, isNew = false) {
+      if (track === 'spelling') {
+        return isNew ? 'Новое (написание)' : 'Написание';
+      }
+      return isNew ? 'Новое (узнавание)' : 'Узнавание';
+    }
+
+    function createFsrsContourState(raw = {}, nowMs = Date.now()) {
+      const src = raw && typeof raw === 'object' ? raw : {};
+      return {
+        status: src.status || 'new',
+        stability: typeof src.stability === 'number' && Number.isFinite(src.stability) ? src.stability : 0,
+        difficulty: typeof src.difficulty === 'number' && Number.isFinite(src.difficulty) ? src.difficulty : 5.0,
+        reps: typeof src.reps === 'number' && Number.isFinite(src.reps) ? src.reps : 0,
+        lapses: typeof src.lapses === 'number' && Number.isFinite(src.lapses) ? src.lapses : 0,
+        lastReview: typeof src.lastReview === 'number' ? src.lastReview : (src.lastReview || null),
+        due: typeof src.due === 'number' && Number.isFinite(src.due) ? src.due : nowMs
+      };
+    }
+
+    function getEntityFsrsContour(entity, track = 'recognition', nowMs = Date.now()) {
+      if (!entity || typeof entity !== 'object') {
+        return createFsrsContourState({}, nowMs);
+      }
+      if (!entity.fsrs || typeof entity.fsrs !== 'object') {
+        entity.fsrs = {
+          recognition: createFsrsContourState({}, nowMs),
+          spelling: createFsrsContourState({}, nowMs)
+        };
+      }
+      const key = track === 'spelling' ? 'spelling' : 'recognition';
+      if (!entity.fsrs[key] || typeof entity.fsrs[key] !== 'object') {
+        entity.fsrs[key] = createFsrsContourState({}, nowMs);
+      }
+      return entity.fsrs[key];
+    }
+
+    function getVerbFormFsrsContour(verb, formKey, track = 'recognition', lang = state.lang, nowMs = Date.now()) {
+      if (!verb || typeof verb !== 'object') {
+        return createFsrsContourState({}, nowMs);
+      }
+      if (!verb.fsrs || typeof verb.fsrs !== 'object') {
+        verb.fsrs = { forms: {} };
+      }
+      if (!verb.fsrs.forms || typeof verb.fsrs.forms !== 'object') {
+        verb.fsrs.forms = {};
+      }
+      const specs = getVerbFormSpecs(lang);
+      const resolvedKey = formKey || (specs[0] && specs[0].key) || 'v1';
+      if (!verb.fsrs.forms[resolvedKey] || typeof verb.fsrs.forms[resolvedKey] !== 'object') {
+        verb.fsrs.forms[resolvedKey] = {
+          recognition: createFsrsContourState({}, nowMs),
+          spelling: createFsrsContourState({}, nowMs)
+        };
+      }
+      const trackKey = track === 'spelling' ? 'spelling' : 'recognition';
+      if (!verb.fsrs.forms[resolvedKey][trackKey]) {
+        verb.fsrs.forms[resolvedKey][trackKey] = createFsrsContourState({}, nowMs);
+      }
+      return verb.fsrs.forms[resolvedKey][trackKey];
+    }
+
+    function getVerbAggregateDue(verb, track = 'recognition', lang = state.lang, nowMs = Date.now()) {
+      const specs = getVerbFormSpecs(lang);
+      let hasNew = false;
+      let earliestDue = Infinity;
+
+      specs.forEach((spec) => {
+        const c = getVerbFormFsrsContour(verb, spec.key, track, lang, nowMs);
+        if (c.status === 'new' || (c.reps || 0) === 0) {
+          hasNew = true;
+        }
+        const d = typeof c.due === 'number' ? c.due : nowMs;
+        if (d < earliestDue) earliestDue = d;
+      });
+
+      return {
+        hasNew,
+        earliestDue: Number.isFinite(earliestDue) ? earliestDue : nowMs,
+        isDueNow: hasNew || earliestDue <= nowMs
+      };
+    }
+
+    function isExampleBroken(ex) {
+      if (!ex || typeof ex !== 'object') return false;
+      return Boolean(ex.hasError || ex.brokenExample || ex.isError || ex.error);
+    }
+
+    const state = {
+      lang: 'en',
+      mode: 'en-ru',
+      category: 'Все слова',
+      requestRetention: 0.90,
+      autoplay: true,
+      nlPronounFilter: 'all',
+      nlTenseFilter: 'all',
+      maskTargetMode: 'auto',
+      verbDictPronounTab: 'v1_i_you',
+      verbDictExpanded: true,
+      practiceAhead: false,
+      dictExpanded: false,
+      drawerOpen: false,
+      enHintVisible: false,
+
+      vocabByLang: {
+        en: [],
+        nl: [],
+        fr: []
+      },
+      irregularByLang: {
+        en: [],
+        nl: [],
+        fr: []
+      },
+
+      queue: [],
+      currentItem: null,
+      currentTask: null,
+      promptShownAt: Date.now(),
+      answered: false,
+      lastAnswerCorrect: false,
+
+      cycleNumber: 1,
+      cycleItemIds: [],
+      cycleReviewedIds: {},
+      cycleCorrectIds: {},
+      cycleAttempts: 0,
+      cycleCorrectAttempts: 0,
+
+      selectedVoices: {
+        en: '',
+        nl: '',
+        fr: ''
+      },
+
+      backendUrl: DEFAULT_FIREBASE_CONFIG.databaseURL,
+      firebaseApiKey: DEFAULT_FIREBASE_CONFIG.apiKey,
+      firebaseEmail: DEFAULT_FIREBASE_CONFIG.email,
+      firebasePassword: DEFAULT_FIREBASE_CONFIG.password,
+      firebaseIdToken: '',
+      firebaseUid: '',
+      firebaseTokenExpiresAt: 0,
+      backendSyncing: false,
+      backendError: '',
+      startupStage: 'loading'
+    };
+
+    let autoAdvanceTimer = null;
+    let startupTimer = null;
+
+    function getCurrentLangMeta() {
+      return LANG_META[state.lang] || LANG_META.en;
+    }
+
+    function getActiveVocab() {
+      if (!Array.isArray(state.vocabByLang[state.lang])) {
+        state.vocabByLang[state.lang] = [];
+      }
+      return state.vocabByLang[state.lang];
+    }
+
+    function getActiveIrregularVerbs() {
+      if (!Array.isArray(state.irregularByLang[state.lang])) {
+        state.irregularByLang[state.lang] = [];
+      }
+      return state.irregularByLang[state.lang];
+    }
+
+    function getVerbDictConfig(lang = state.lang) {
+      return VERB_DICT_CONFIG_BY_LANG[lang] || VERB_DICT_CONFIG_BY_LANG.en;
+    }
+
+    function ensureValidVerbDictTabForLang(lang = state.lang) {
+      const cfg = getVerbDictConfig(lang);
+      const validKeys = cfg.tabs.map((t) => t.key);
+      if (!validKeys.includes(state.verbDictPronounTab)) {
+        state.verbDictPronounTab = cfg.defaultTab;
+      }
+      return state.verbDictPronounTab;
+    }
+
+    function getScheduler() {
+      return new FSRS6Scheduler(FSRS6_DEFAULT_WEIGHTS, state.requestRetention);
+    }
+
+    function clearAutoAdvance() {
+      if (autoAdvanceTimer !== null) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+      }
+    }
+
+    async function ensureFirebaseAuth(forceRefresh = false) {
+      const apiKey = (state.firebaseApiKey || '').trim();
+      const email = (state.firebaseEmail || '').trim();
+      const password = state.firebasePassword || '';
+
+      if (!apiKey || !email || !password) {
+        return null;
+      }
+
+      const now = Date.now();
+      if (!forceRefresh && state.firebaseIdToken && state.firebaseUid && state.firebaseTokenExpiresAt > now + 30000) {
+        return { idToken: state.firebaseIdToken, localId: state.firebaseUid };
+      }
+
+      const endpoint = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          returnSecureToken: true
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.idToken || !data.localId) {
+        throw new Error(data.error?.message || 'Ошибка авторизации Firebase (отсутствует idToken или localId)');
+      }
+
+      const expiresInSec = Number(data.expiresIn || 3600);
+      state.firebaseIdToken = data.idToken;
+      state.firebaseUid = data.localId;
+      state.firebaseTokenExpiresAt = now + expiresInSec * 1000;
+      return { idToken: state.firebaseIdToken, localId: state.firebaseUid };
+    }
+
+    function getUserDbBasePath(baseUrl, auth) {
+      if (!auth || !auth.localId) {
+        throw new Error('Не найден auth.localId пользователя');
+      }
+      const cleanBase = String(baseUrl || '').trim().replace(/\/+$/, '');
+      return `${cleanBase}/users/${encodeURIComponent(auth.localId)}`;
+    }
+
+    function extractRawItemsFromBackend(data, arrayKeys = ['words', 'cards', 'verbs']) {
+      if (!data) return [];
+      if (Array.isArray(data)) {
+        return data.filter((item) => item && typeof item === 'object');
+      }
+      if (typeof data !== 'object') return [];
+
+      for (const key of arrayKeys) {
+        if (Array.isArray(data[key])) {
+          return data[key].filter((item) => item && typeof item === 'object');
+        }
+      }
+
+      const entries = Object.entries(data).filter(([k]) => !['updatedAt', 'lang', 'meta', 'userId'].includes(k));
+      if (entries.length > 0 && entries.every(([, v]) => v && typeof v === 'object')) {
+        return entries.map(([k, v]) => (v.id ? v : { ...v, id: k }));
+      }
+      return [];
+    }
+
+    function findBackendCollectionKey(data, arrayKeys = ['words', 'cards', 'verbs']) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+      for (const key of arrayKeys) {
+        if (Array.isArray(data[key])) return key;
+      }
+      return null;
+    }
+
+    async function pullFromBackend(silent = false) {
+      const statusEl = document.getElementById('fb-sync-status');
+      const baseUrl = (state.backendUrl || '').trim().replace(/\/+$/, '');
+      if (!baseUrl) {
+        state.backendError = 'Не указан Database URL.';
+        if (!silent && statusEl) statusEl.textContent = 'Укажите Database URL.';
+        renderStartupScreens();
+        return;
+      }
+
+      if (state.backendSyncing) return;
+      state.backendSyncing = true;
+      if (!silent && statusEl) statusEl.textContent = 'Загрузка из Firebase...';
+
+      try {
+        const auth = await ensureFirebaseAuth();
+        if (!auth || !auth.localId) {
+          throw new Error('Требуется авторизация Firebase для доступа к users/${auth.localId}');
+        }
+
+        const authQuery = auth.idToken ? `?auth=${encodeURIComponent(auth.idToken)}` : '';
+        const userBase = getUserDbBasePath(baseUrl, auth);
+
+        for (const lng of ['en', 'nl', 'fr']) {
+          const meta = LANG_META[lng];
+          const userDictPath = `${userBase}/${meta.dictNode}.json${authQuery}`;
+          const userIrrPath = `${userBase}/${meta.irrNode}.json${authQuery}`;
+
+          const [dictRes, irrRes] = await Promise.all([
+            fetch(userDictPath).catch(() => null),
+            fetch(userIrrPath).catch(() => null)
+          ]);
+
+          let dictData = dictRes && dictRes.ok ? await dictRes.json().catch(() => null) : null;
+          let rawCards = extractRawItemsFromBackend(dictData, ['words', 'cards']);
+
+          if (rawCards.length === 0) {
+            const rootDictRes = await fetch(`${baseUrl}/${meta.dictNode}.json${authQuery}`).catch(() => null);
+            if (rootDictRes && rootDictRes.ok) {
+              const rootDictData = await rootDictRes.json().catch(() => null);
+              rawCards = extractRawItemsFromBackend(rootDictData, ['words', 'cards']);
+            }
+          }
+
+          state.vocabByLang[lng] = rawCards;
+
+          let irrData = irrRes && irrRes.ok ? await irrRes.json().catch(() => null) : null;
+          let rawVerbs = extractRawItemsFromBackend(irrData, ['verbs']);
+
+          if (rawVerbs.length === 0) {
+            const rootIrrRes = await fetch(`${baseUrl}/${meta.irrNode}.json${authQuery}`).catch(() => null);
+            if (rootIrrRes && rootIrrRes.ok) {
+              const rootIrrData = await rootIrrRes.json().catch(() => null);
+              rawVerbs = extractRawItemsFromBackend(rootIrrData, ['verbs']);
+            }
+          }
+
+          state.irregularByLang[lng] = rawVerbs;
+        }
+
+        state.backendError = '';
+        renderAll();
+        if (state.startupStage === 'ready') {
+          rebuildQueueAndNext();
+        }
+        if (statusEl) {
+          statusEl.textContent = `Загружено с бэкенда (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })})`;
+        }
+      } catch (err) {
+        console.warn('Ошибка загрузки из Firebase:', err);
+        state.backendError = err && err.message ? err.message : String(err || 'Неизвестная ошибка сети или БД');
+        renderStartupScreens();
+        if (statusEl) {
+          statusEl.textContent = `Ошибка загрузки: ${state.backendError}`;
+        }
+      } finally {
+        state.backendSyncing = false;
+      }
+    }
+
+    async function syncFsrsMetricsToBackend(updates = []) {
+      const statusEl = document.getElementById('fb-sync-status');
+      const baseUrl = (state.backendUrl || '').trim().replace(/\/+$/, '');
+      if (!baseUrl || !Array.isArray(updates) || updates.length === 0) return;
+
+      try {
+        const auth = await ensureFirebaseAuth();
+        if (!auth || !auth.localId) return;
+
+        const authQuery = auth.idToken ? `?auth=${encodeURIComponent(auth.idToken)}` : '';
+        const userBase = getUserDbBasePath(baseUrl, auth);
+
+        for (const upd of updates) {
+          const meta = LANG_META[upd.lang];
+          if (!meta) continue;
+          const nodeName = upd.kind === 'verb' ? meta.irrNode : meta.dictNode;
+          const arrayKeys = upd.kind === 'verb' ? ['verbs'] : ['words', 'cards'];
+          const nodeUrl = `${userBase}/${nodeName}.json${authQuery}`;
+
+          const getRes = await fetch(nodeUrl);
+          if (!getRes.ok) continue;
+          const nodeData = await getRes.json();
+          if (!nodeData || typeof nodeData !== 'object') continue;
+
+          const patchPayload = {};
+          const collectionKey = findBackendCollectionKey(nodeData, arrayKeys);
+
+          if (collectionKey && Array.isArray(nodeData[collectionKey])) {
+            const idx = nodeData[collectionKey].findIndex(
+              (item) => item && typeof item === 'object' && String(item.id || '') === String(upd.id)
+            );
+            if (idx === -1) continue;
+            patchPayload[`${collectionKey}/${idx}/fsrs`] = upd.fsrs;
+          } else if (Array.isArray(nodeData)) {
+            const idx = nodeData.findIndex(
+              (item) => item && typeof item === 'object' && String(item.id || '') === String(upd.id)
+            );
+            if (idx === -1) continue;
+            patchPayload[`${idx}/fsrs`] = upd.fsrs;
+          } else if (nodeData[upd.id] && typeof nodeData[upd.id] === 'object') {
+            patchPayload[`${upd.id}/fsrs`] = upd.fsrs;
+          } else {
+            const matchedEntry = Object.entries(nodeData).find(
+              ([, val]) => val && typeof val === 'object' && String(val.id || '') === String(upd.id)
+            );
+            if (!matchedEntry) continue;
+            patchPayload[`${matchedEntry[0]}/fsrs`] = upd.fsrs;
+          }
+
+          const patchRes = await fetch(nodeUrl, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(patchPayload)
+          });
+
+          if (!patchRes.ok) {
+            throw new Error(`HTTP ${patchRes.status} при обновлении FSRS-6`);
+          }
+        }
+
+        if (statusEl) {
+          statusEl.textContent = `FSRS-6 сохранены (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })})`;
+        }
+      } catch (err) {
+        console.warn('Ошибка отправки метрик FSRS-6 в Firebase:', err);
+        if (statusEl) {
+          statusEl.textContent = `Ошибка отправки FSRS-6: ${err.message || err}`;
+        }
+      }
+    }
+
+    async function pushAllFsrsMetricsToBackend(targetLangs = ['en', 'nl', 'fr']) {
+      const statusEl = document.getElementById('fb-sync-status');
+      const baseUrl = (state.backendUrl || '').trim().replace(/\/+$/, '');
+      if (!baseUrl) {
+        if (statusEl) statusEl.textContent = 'Укажите Database URL.';
+        return;
+      }
+
+      if (state.backendSyncing) return;
+      state.backendSyncing = true;
+      if (statusEl) statusEl.textContent = 'Отправка метрик FSRS-6...';
+
+      try {
+        const updates = [];
+        for (const lng of targetLangs) {
+          if (!LANG_META[lng]) continue;
+          (state.vocabByLang[lng] || []).forEach((card) => {
+            if (card && card.id && card.fsrs) {
+              updates.push({ lang: lng, kind: 'vocab', id: card.id, fsrs: card.fsrs });
+            }
+          });
+          (state.irregularByLang[lng] || []).forEach((verb) => {
+            if (verb && verb.id && verb.fsrs) {
+              updates.push({ lang: lng, kind: 'verb', id: verb.id, fsrs: verb.fsrs });
+            }
+          });
+        }
+
+        await syncFsrsMetricsToBackend(updates);
+      } finally {
+        state.backendSyncing = false;
+      }
+    }
+
+    function getAvailableVoicesForLang(langCode) {
+      if (!('speechSynthesis' in window)) return [];
+      const meta = LANG_META[langCode] || LANG_META.en;
+      const all = window.speechSynthesis.getVoices() || [];
+      return all.filter((v) => {
+        const vLang = (v.lang || '').toLowerCase();
+        return meta.speechPrefixes.some((p) => vLang.startsWith(p.toLowerCase()));
+      });
+    }
+
+    function pickBestVoice(langCode) {
+      const voices = getAvailableVoicesForLang(langCode);
+      const savedName = state.selectedVoices[langCode];
+      if (savedName) {
+        const found = voices.find((v) => v.name === savedName);
+        if (found) return found;
+      }
+      if (langCode === 'nl') {
+        const nlBe = voices.find((v) => (v.lang || '').toLowerCase().startsWith('nl-be'));
+        if (nlBe) return nlBe;
+        const nlNl = voices.find((v) => (v.lang || '').toLowerCase().startsWith('nl-nl'));
+        if (nlNl) return nlNl;
+      }
+      return voices[0] || null;
+    }
+
+    function speakText(text, langCode = state.lang, onDone = null, markupOptions = {}) {
+      const clean = sanitizeTextForSpeech(text, markupOptions);
+      if (!clean || !('speechSynthesis' in window)) {
+        if (typeof onDone === 'function') onDone();
+        return null;
+      }
+
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
+
+      const meta = LANG_META[langCode] || LANG_META.en;
+      const utterance = new SpeechSynthesisUtterance(clean);
+      const voice = pickBestVoice(langCode);
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      } else {
+        utterance.lang = meta.speechLang;
+      }
+      utterance.rate = 0.96;
+
+      let finished = false;
+      const finishOnce = () => {
+        if (finished) return;
+        finished = true;
+        if (typeof onDone === 'function') onDone();
+      };
+
+      utterance.onend = finishOnce;
+      utterance.onerror = finishOnce;
+
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch (_) {
+        finishOnce();
+        return null;
+      }
+
+      return utterance;
+    }
+
+    function scheduleAdvanceAfterSpeech(speechText, langCode = state.lang, markupOptions = {}) {
+      clearAutoAdvance();
+      let speechEnded = false;
+      let timerStarted = false;
+      let pollInterval = null;
+
+      const startPostSpeechDelay = () => {
+        if (timerStarted) return;
+        timerStarted = true;
+        if (pollInterval !== null) {
+          clearInterval(pollInterval);
+          pollInterval = null;
+        }
+        autoAdvanceTimer = setTimeout(() => {
+          autoAdvanceTimer = null;
+          goToNextCard();
+        }, 1000);
+      };
+
+      const onSpeechComplete = () => {
+        if (speechEnded) return;
+        speechEnded = true;
+        startPostSpeechDelay();
+      };
+
+      const utterance = speakText(speechText, langCode, onSpeechComplete, markupOptions);
+      if (!utterance) {
+        onSpeechComplete();
+        return;
+      }
+
+      const startedAt = Date.now();
+      pollInterval = setInterval(() => {
+        if (speechEnded || timerStarted) {
+          clearInterval(pollInterval);
+          pollInterval = null;
+          return;
+        }
+        const syn = window.speechSynthesis;
+        const stillSpeaking = syn && (syn.speaking || syn.pending);
+        if (!stillSpeaking && Date.now() - startedAt > 250) {
+          onSpeechComplete();
+        } else if (Date.now() - startedAt > 12000) {
+          onSpeechComplete();
+        }
+      }, 120);
+    }
+
+    function isCardDue(card, nowMs = Date.now(), track = getFsrsTrackForMode(state.mode)) {
+      const c = getEntityFsrsContour(card, track, nowMs);
+      return c.status === 'new' || (c.due || 0) <= nowMs;
+    }
+
+    function isCardDifficult(card, track = getFsrsTrackForMode(state.mode)) {
+      const c = getEntityFsrsContour(card, track);
+      return (c.lapses || 0) > 0 || (c.difficulty || 5) >= 6.8;
+    }
+
+    function getFilteredCards(nowMs = Date.now(), track = getFsrsTrackForMode(state.mode)) {
+      const vocab = getActiveVocab();
+      if (state.category === 'К повтору сейчас') {
+        return vocab.filter((c) => isCardDue(c, nowMs, track));
+      }
+      if (state.category === 'Сложные (FSRS)') {
+        return vocab
+          .filter((c) => isCardDifficult(c, track))
+          .sort((a, b) => (getEntityFsrsContour(b, track).difficulty || 0) - (getEntityFsrsContour(a, track).difficulty || 0));
+      }
+      if (TOPIC_CATEGORIES.includes(state.category)) {
+        return vocab.filter((c) => c.category === state.category);
+      }
+      return [...vocab];
+    }
+
+    function buildVocabQueue() {
+      const now = Date.now();
+      const track = getFsrsTrackForMode(state.mode);
+      const pool = getFilteredCards(now, track);
+
+      if (state.practiceAhead) {
+        return pool
+          .filter((c) => {
+            const fsrs = getEntityFsrsContour(c, track, now);
+            return fsrs.status !== 'new' && (fsrs.due || 0) > now;
+          })
+          .sort((a, b) => (getEntityFsrsContour(a, track, now).due || 0) - (getEntityFsrsContour(b, track, now).due || 0));
+      }
+
+      const dueOrLearning = pool
+        .filter((c) => {
+          const fsrs = getEntityFsrsContour(c, track, now);
+          return fsrs.status !== 'new' && (fsrs.due || 0) <= now;
+        })
+        .sort((a, b) => (getEntityFsrsContour(a, track, now).due || 0) - (getEntityFsrsContour(b, track, now).due || 0));
+
+      const newCards = shuffleArray(pool.filter((c) => getEntityFsrsContour(c, track, now).status === 'new'));
+      return [...dueOrLearning, ...newCards];
+    }
+
+    function buildIrregularVerbQueue(track) {
+      const now = Date.now();
+      const verbs = getActiveIrregularVerbs();
+
+      const dueOrLearning = verbs
+        .filter((v) => {
+          const agg = getVerbAggregateDue(v, track, state.lang, now);
+          return !agg.hasNew && agg.earliestDue <= now;
+        })
+        .sort((a, b) => getVerbAggregateDue(a, track, state.lang, now).earliestDue - getVerbAggregateDue(b, track, state.lang, now).earliestDue);
+
+      const newVerbs = shuffleArray(
+        verbs.filter((v) => getVerbAggregateDue(v, track, state.lang, now).hasNew)
+      );
+      const futureVerbs = verbs
+        .filter((v) => {
+          const agg = getVerbAggregateDue(v, track, state.lang, now);
+          return !agg.hasNew && agg.earliestDue > now;
+        })
+        .sort((a, b) => getVerbAggregateDue(a, track, state.lang, now).earliestDue - getVerbAggregateDue(b, track, state.lang, now).earliestDue);
+
+      const ordered = [...dueOrLearning, ...newVerbs];
+      return ordered.length > 0 ? ordered : futureVerbs;
+    }
+
+    function inspectVerbExample(verb, ex, index = 0, lang = state.lang) {
+      const broken = isExampleBroken(ex);
+      const rawText = String((ex && (ex.text || ex.nl)) || '').trim();
+      const translation = String((ex && ex.ru) || '').trim();
+
+      if (lang === 'nl') {
+        const tense = String((ex && ex.tense) || '').trim();
+        const slot = String((ex && (ex.slot || ex.person || ex.number)) || '').trim();
+        const pronounHint = String((ex && (ex.pronoun || ex.subject || ex.slot || ex.person)) || '').trim();
+        const formKey = getVerbFormKeyFromTenseSlot(tense, slot, 'nl');
+
+        const maskedInfo = buildMaskedPhraseAndAnswer(rawText, {
+          maskMode: state.maskTargetMode,
+          tense,
+          pronoun: pronounHint,
+          number: slot
+        });
+
+        return {
+          broken: broken || !rawText,
+          rawText,
+          translation,
+          tense,
+          slot,
+          pronoun: pronounHint,
+          formKey,
+          auxiliary: verb ? verb.auxiliary : null,
+          maskedSentence: maskedInfo.maskedText,
+          answer: maskedInfo.answerText,
+          plainSentence: maskedInfo.plainText,
+          targetType: maskedInfo.targetType
+        };
+      }
+
+      const hasMarkup = /\[\[[^\]]+\]\]|\{\{[^}]+\}\}/.test(rawText);
+      if (hasMarkup) {
+        const tense = String((ex && ex.tense) || '').trim();
+        const slot = String((ex && (ex.slot || ex.person || ex.number)) || '').trim();
+        const pronounHint = String((ex && (ex.pronoun || ex.subject || ex.slot || ex.person)) || '').trim();
+        const formKey = getVerbFormKeyFromTenseSlot(tense, slot, lang);
+        const maskedInfo = buildMaskedPhraseAndAnswer(rawText, {
+          maskMode: state.maskTargetMode,
+          tense,
+          pronoun: pronounHint,
+          number: slot
+        });
+        return {
+          broken: broken || !rawText,
+          rawText,
+          translation,
+          tense,
+          slot,
+          pronoun: pronounHint,
+          formKey,
+          auxiliary: null,
+          maskedSentence: maskedInfo.maskedText,
+          answer: maskedInfo.answerText,
+          plainSentence: maskedInfo.plainText,
+          targetType: maskedInfo.targetType
+        };
+      }
+
+      const targetInfo = extractTargetFormFromExample(verb, ex, rawText);
+      const answer = targetInfo && targetInfo.answer ? targetInfo.answer : (verb.lemma || '');
+      const formKey = targetInfo && targetInfo.formKey ? targetInfo.formKey : 'v2';
+      return {
+        broken: broken || !rawText,
+        rawText,
+        translation,
+        tense: (ex && ex.tense) || (targetInfo && targetInfo.tense) || '',
+        slot: (ex && ex.slot) || '',
+        pronoun: '',
+        formKey,
+        auxiliary: null,
+        maskedSentence: maskSentenceWithBlank(rawText, answer),
+        answer,
+        plainSentence: stripMarkup(rawText),
+        targetType: 'verb'
+      };
+    }
+
+    function buildIrregularContextTasks() {
+      const now = Date.now();
+      const track = 'recognition';
+      const verbs = getActiveIrregularVerbs();
+      const tasks = [];
+
+      verbs.forEach((verb) => {
+        if (!verb || typeof verb !== 'object') return;
+        const examples = Array.isArray(verb.examples) ? verb.examples : [];
+
+        examples.forEach((ex, idx) => {
+          const info = inspectVerbExample(verb, ex, idx, state.lang);
+          if (state.lang === 'nl' && state.nlTenseFilter !== 'all' && info.tense !== state.nlTenseFilter) {
+            return;
+          }
+          if (info.broken || !info.rawText || !info.answer) return;
+
+          const formContour = getVerbFormFsrsContour(verb, info.formKey, track, state.lang, now);
+          const isDueOrNew = formContour.status === 'new' || (formContour.due || 0) <= now;
+
+          tasks.push({
+            id: `${verb.id}::${info.formKey}::ex-${idx}`,
+            verb,
+            example: ex,
+            exampleIndex: idx,
+            formKey: info.formKey,
+            rawText: info.rawText,
+            sentence: info.plainSentence,
+            maskedSentence: info.maskedSentence,
+            translation: info.translation,
+            tense: info.tense,
+            slot: info.slot,
+            pronoun: info.pronoun,
+            auxiliary: info.auxiliary,
+            answer: info.answer,
+            targetType: info.targetType,
+            isPriority: isDueOrNew,
+            due: formContour.due || 0
+          });
+        });
+      });
+
+      const priorityTasks = shuffleArray(tasks.filter((t) => t.isPriority));
+      const laterTasks = tasks.filter((t) => !t.isPriority).sort((a, b) => a.due - b.due);
+      return priorityTasks.length > 0 ? [...priorityTasks, ...laterTasks] : laterTasks;
+    }
+
+    function extractTargetFormFromExample(verb, ex, sentence) {
+      const f = verb.forms || {};
+      const conj = verb.conjugation || {};
+      const candidates = [];
+
+      if (ex && ex.tense === 'perfectum') {
+        if (conj.perfectum) {
+          Object.values(conj.perfectum).forEach((phrase) => {
+            const parts = String(phrase || '').trim().split(/\s+/);
+            if (parts.length >= 2) candidates.push({ val: parts.slice(1).join(' '), formKey: 'v3' });
+          });
+        }
+        if (f.participle) candidates.push({ val: f.participle, formKey: 'v3' });
+      } else if (ex && ex.tense === 'imperfectum') {
+        if (f.pastPl) candidates.push({ val: f.pastPl, formKey: 'v2' });
+        if (f.pastSg) candidates.push({ val: f.pastSg, formKey: 'v2' });
+      } else if (ex && ex.tense === 'presens') {
+        if (f.presWij) candidates.push({ val: f.presWij, formKey: 'v1' });
+        if (f.presJij) candidates.push({ val: f.presJij, formKey: 'v1' });
+        if (f.presIk) candidates.push({ val: f.presIk, formKey: 'v1' });
+      }
+
+      [
+        { val: f.participle, formKey: 'v3' },
+        { val: f.pastPl, formKey: 'v2' },
+        { val: f.pastSg, formKey: 'v2' },
+        { val: f.presWij, formKey: 'v1' },
+        { val: f.presZijPl, formKey: 'v1' },
+        { val: f.presJij, formKey: 'v1' },
+        { val: f.presU, formKey: 'v1' },
+        { val: f.presIk, formKey: 'v1' },
+        { val: f.v3, formKey: 'v3' },
+        { val: f.v2, formKey: 'v2' },
+        { val: f.v1, formKey: 'v1' }
+      ].forEach((entry) => {
+        if (entry.val) candidates.push({ val: String(entry.val).trim(), formKey: entry.formKey });
+      });
+
+      const plainSent = stripMarkup(sentence);
+      const lowerSent = plainSent.toLowerCase();
+      for (const cand of candidates) {
+        if (!cand.val) continue;
+        const escaped = escapeRegExp(cand.val).replace(/\s+/g, '\\s+');
+        const re = new RegExp(`(^|[^\\p{L}])(${escaped})([^\\p{L}]|$)`, 'iu');
+        const m = plainSent.match(re);
+        if (m && m[2]) {
+          return { answer: m[2], tense: (ex && ex.tense) || '', formKey: cand.formKey };
+        }
+        if (lowerSent.includes(cand.val.toLowerCase())) {
+          return { answer: cand.val, tense: (ex && ex.tense) || '', formKey: cand.formKey };
+        }
+      }
+
+      const fallback = f.participle || f.pastSg || f.presIk || f.v2 || f.v3 || verb.lemma;
+      const fallbackKey = f.v3 && fallback === f.v3 ? 'v3' : (f.v2 && fallback === f.v2 ? 'v2' : 'v1');
+      return { answer: fallback, tense: (ex && ex.tense) || '', formKey: fallbackKey };
+    }
+
+    function maskSentenceWithBlank(sentence, answer) {
+      const cleanSent = stripMarkup(sentence);
+      if (!cleanSent || !answer) return cleanSent;
+      const escaped = escapeRegExp(answer).replace(/\s+/g, '\\s+');
+      const re = new RegExp(`(^|[^\\p{L}])(${escaped})([^\\p{L}]|$)`, 'iu');
+      if (re.test(cleanSent)) {
+        return cleanSent.replace(re, '$1______$3');
+      }
+      return `${cleanSent} (______)`;
+    }
+
+    function buildIrregularContextOptions(task) {
+      const correct = String(task.answer || '').trim();
+      const verb = task.verb;
+      const allVerbs = getActiveIrregularVerbs();
+      const pool = [];
+
+      if (task.targetType === 'aux') {
+        ['heeft', 'heb', 'hebt', 'is', 'ben', 'bent', 'zijn', 'hebben'].forEach((auxOpt) => pool.push(auxOpt));
+      }
+
+      if (state.lang === 'nl' && Array.isArray(verb.distractors) && verb.distractors.length > 0) {
+        shuffleArray(verb.distractors).forEach((d) => {
+          if (d && String(d).trim()) pool.push(String(d).trim());
+        });
+      }
+
+      const ownForms = Object.values(verb.forms || {});
+      ownForms.forEach((val) => {
+        if (val && String(val).trim()) pool.push(String(val).trim());
+      });
+
+      allVerbs.forEach((other) => {
+        if (other.id === verb.id) return;
+        Object.values(other.forms || {}).forEach((val) => {
+          if (val && String(val).trim()) pool.push(String(val).trim());
+        });
+      });
+
+      const uniqueDistractors = [];
+      const seen = new Set([correct.toLowerCase()]);
+      for (const item of pool) {
+        const key = item.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniqueDistractors.push(item);
+        }
+        if (uniqueDistractors.length === 3) break;
+      }
+
+      return shuffleArray([correct, ...uniqueDistractors]);
+    }
+
+    function recordCycleAttempt(itemId, allIdsInPool, isCorrect) {
+      if (Array.isArray(allIdsInPool) && allIdsInPool.length > 0) {
+        if (!Array.isArray(state.cycleItemIds) || state.cycleItemIds.length === 0) {
+          state.cycleItemIds = [...allIdsInPool];
+        } else {
+          allIdsInPool.forEach((id) => {
+            if (!state.cycleItemIds.includes(id)) state.cycleItemIds.push(id);
+          });
+        }
+      }
+
+      state.cycleAttempts = (state.cycleAttempts || 0) + 1;
+      if (isCorrect) {
+        state.cycleCorrectAttempts = (state.cycleCorrectAttempts || 0) + 1;
+        state.cycleCorrectIds[itemId] = true;
+      }
+      state.cycleReviewedIds[itemId] = true;
+
+      const targetIds = state.cycleItemIds.length > 0 ? state.cycleItemIds : [itemId];
+      const completedAll = targetIds.every((id) => Boolean(state.cycleReviewedIds[id]));
+      if (completedAll && targetIds.length > 0) {
+        state.cycleNumber += 1;
+        state.cycleReviewedIds = {};
+        state.cycleCorrectIds = {};
+        state.cycleAttempts = 0;
+        state.cycleCorrectAttempts = 0;
+      }
+    }
+
+    function computeRatingFromElapsed(isCorrect, elapsedMs, isVerb = false) {
+      if (!isCorrect) return 1;
+      const sec = Math.max(0, elapsedMs) / 1000;
+      if (isVerb) {
+        if (sec < 3) return 4;
+        if (sec < 6) return 3;
+        return 2;
+      }
+      if (sec < 2) return 4;
+      if (sec < 5) return 3;
+      return 2;
+    }
+
+    function applyFsrsReviewToCard(card, isCorrect) {
+      const now = Date.now();
+      const elapsedMs = now - (state.promptShownAt || now);
+      const track = getFsrsTrackForMode(state.mode);
+      const rating = computeRatingFromElapsed(isCorrect, elapsedMs, false);
+      const scheduler = getScheduler();
+      const currentContour = getEntityFsrsContour(card, track, now);
+      const updated = scheduler.review(currentContour, rating, now);
+      card.fsrs[track] = updated;
+
+      const poolIds = getFilteredCards(now, track).map((c) => c.id);
+      recordCycleAttempt(card.id, poolIds, isCorrect);
+      syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'vocab', id: card.id, fsrs: card.fsrs }]);
+      return rating;
+    }
+
+    function applyFsrsReviewToVerbForm(verb, formKey, isCorrect, track, cycleItemId = null, cycleAllIds = null, lang = state.lang, shouldSync = true) {
+      const now = Date.now();
+      const elapsedMs = now - (state.promptShownAt || now);
+      const rating = computeRatingFromElapsed(isCorrect, elapsedMs, true);
+      const scheduler = getScheduler();
+      const currentContour = getVerbFormFsrsContour(verb, formKey, track, lang, now);
+      const updated = scheduler.review(currentContour, rating, now);
+      verb.fsrs.forms[formKey][track] = updated;
+
+      if (cycleItemId) {
+        const idsPool = Array.isArray(cycleAllIds) && cycleAllIds.length > 0
+          ? cycleAllIds
+          : [cycleItemId];
+        recordCycleAttempt(cycleItemId, idsPool, isCorrect);
+      }
+      if (shouldSync) {
+        syncFsrsMetricsToBackend([{ lang, kind: 'verb', id: verb.id, fsrs: verb.fsrs }]);
+      }
+      return rating;
+    }
+
+    function rebuildQueueAndNext() {
+      clearAutoAdvance();
+      state.answered = false;
+      state.lastAnswerCorrect = false;
+      state.enHintVisible = false;
+      state.promptShownAt = Date.now();
+
+      if (state.mode === 'irregular-context') {
+        const tasks = buildIrregularContextTasks();
+        state.queue = tasks;
+        state.currentTask = tasks[0] || null;
+        state.currentItem = state.currentTask ? state.currentTask.verb : null;
+      } else if (state.mode === 'irregular') {
+        const verbs = buildIrregularVerbQueue('spelling');
+        state.queue = verbs;
+        state.currentItem = verbs[0] || null;
+        state.currentTask = state.currentItem ? buildIrregularFormsTask(state.currentItem) : null;
+      } else {
+        const q = buildVocabQueue();
+        state.queue = q;
+        state.currentItem = q[0] || null;
+        state.currentTask = state.currentItem ? buildVocabTask(state.currentItem, state.mode) : null;
+      }
+
+      renderAll();
+
+      if (state.startupStage === 'ready' && state.currentItem && state.autoplay) {
+        if (state.mode === 'dictation' && state.currentItem.word) {
+          speakText(state.currentItem.word, state.lang);
+        } else if (state.mode === 'listen-write' && state.currentItem.word) {
+          speakText(state.currentItem.word, state.lang);
+        } else if (state.mode === 'en-ru' && state.currentItem.word) {
+          speakText(state.currentItem.word, state.lang);
+        }
+      }
+    }
+
+    function goToNextCard() {
+      clearAutoAdvance();
+      state.answered = false;
+      state.lastAnswerCorrect = false;
+      state.enHintVisible = false;
+      state.promptShownAt = Date.now();
+
+      if (state.mode === 'irregular-context') {
+        if (state.queue.length > 1) {
+          state.queue.shift();
+        } else {
+          state.queue = buildIrregularContextTasks();
+        }
+        state.currentTask = state.queue[0] || null;
+        state.currentItem = state.currentTask ? state.currentTask.verb : null;
+      } else if (state.mode === 'irregular') {
+        const nextQueue = buildIrregularVerbQueue('spelling');
+        if (state.currentItem && nextQueue.length > 1 && nextQueue[0].id === state.currentItem.id) {
+          nextQueue.push(nextQueue.shift());
+        }
+        state.queue = nextQueue;
+        state.currentItem = nextQueue[0] || null;
+        state.currentTask = state.currentItem ? buildIrregularFormsTask(state.currentItem) : null;
+      } else {
+        state.queue = buildVocabQueue();
+        state.currentItem = state.queue[0] || null;
+        state.currentTask = state.currentItem ? buildVocabTask(state.currentItem, state.mode) : null;
+      }
+
+      renderAll();
+
+      if (state.startupStage === 'ready' && state.currentItem && state.autoplay) {
+        if ((state.mode === 'dictation' || state.mode === 'listen-write' || state.mode === 'en-ru') && state.currentItem.word) {
+          speakText(state.currentItem.word, state.lang);
+        }
+      }
+    }
+
+    function buildVocabTask(card, mode) {
+      const vocab = getActiveVocab();
+      const others = vocab.filter((c) => c.id !== card.id);
+
+      if (mode === 'en-ru' || mode === 'ru-en') {
+        const isTargetToRu = mode === 'en-ru';
+        const correctText = isTargetToRu ? card.ru : card.word;
+        const distractors = shuffleArray(others)
+          .slice(0, 3)
+          .map((c) => (isTargetToRu ? c.ru : c.word));
+        const options = shuffleArray([correctText, ...distractors]);
+        return {
+          kind: 'choices',
+          card,
+          correctText,
+          options,
+          speechText: card.word
+        };
+      }
+
+      if (mode === 'context') {
+        const exampleText = card.example || card.word;
+        const masked = card.example
+          ? maskWordInSentence(card.example, card.word)
+          : '______';
+        const distractors = shuffleArray(others).slice(0, 3).map((c) => c.word);
+        const options = shuffleArray([card.word, ...distractors]);
+        return {
+          kind: 'choices',
+          card,
+          maskedSentence: masked,
+          fullExample: exampleText,
+          exampleRu: card.exampleRu || card.ru,
+          correctText: card.word,
+          options,
+          speechText: exampleText
+        };
+      }
+
+      return {
+        kind: 'input',
+        card,
+        mode,
+        expectedText: card.word,
+        speechText: card.word
+      };
+    }
+
+    function formatAuxiliaryLabel(aux) {
+      if (Array.isArray(aux)) return aux.join(' / ');
+      if (typeof aux === 'string' && aux.trim()) return aux.trim();
+      return '—';
+    }
+
+    function buildIrregularFormsTask(verb) {
+      const f = verb.forms || {};
+
+      if (state.lang === 'nl') {
+        const groups = ['jij', 'u', 'wij', 'zij_pl'];
+        const chosenGroup =
+          state.nlPronounFilter && state.nlPronounFilter !== 'all'
+            ? state.nlPronounFilter
+            : groups[Math.floor(Math.random() * groups.length)];
+
+        const pronounLabelMap = {
+          jij: 'jij / je',
+          u: 'u',
+          wij: 'wij / we',
+          zij_pl: 'zij / ze'
+        };
+
+        const presByGroup = {
+          jij: f.presJij || f.presIk || verb.lemma,
+          u: f.presU || f.presJij || verb.lemma,
+          wij: f.presWij || f.v1 || verb.lemma,
+          zij_pl: f.presZijPl || f.presWij || f.v1 || verb.lemma
+        };
+
+        const ottFormKeyByGroup = {
+          jij: 'ott:jij_u',
+          u: 'ott:jij_u',
+          wij: 'ott:wij_jullie_zij',
+          zij_pl: 'ott:wij_jullie_zij'
+        };
+
+        const auxList = Array.isArray(verb.auxiliary) && verb.auxiliary.length > 0
+          ? verb.auxiliary
+          : (typeof verb.auxiliary === 'string' && verb.auxiliary ? [verb.auxiliary] : ['hebben']);
+        const auxLabel = auxList.join(' / ');
+        const participle = f.participle || verb.lemma;
+
+        return {
+          kind: 'irregular',
+          lang: 'nl',
+          verb,
+          pronounGroup: chosenGroup,
+          pronounLabel: pronounLabelMap[chosenGroup] || 'jij / je',
+          fields: [
+            {
+              key: 'ott',
+              formKeys: [ottFormKeyByGroup[chosenGroup] || 'ott:jij_u'],
+              label: `OTT (${pronounLabelMap[chosenGroup] || 'jij / je'})`,
+              placeholder: `Форма OTT (${pronounLabelMap[chosenGroup] || 'jij / je'})`,
+              expected: presByGroup[chosenGroup]
+            },
+            {
+              key: 'ovt',
+              formKeys: ['ovt:sg', 'ovt:pl'],
+              label: 'OVT (enkelvoud / meervoud)',
+              placeholder: 'Например: kwam aan / kwamen aan',
+              expected: [f.pastSg, f.pastPl].filter(Boolean)
+            },
+            {
+              key: 'participle',
+              formKeys: ['perfectum:perfectum'],
+              label: `Voltooid deelwoord (${auxLabel})`,
+              placeholder: `${auxLabel} + причастие`,
+              expected: participle,
+              acceptedPrefixes: auxList
+            }
+          ],
+          speechText: `${verb.lemma}. ${presByGroup[chosenGroup]}. ${f.pastSg || ''}. ${auxList[0]} ${participle}`
+        };
+      }
+
+      if (state.lang === 'fr') {
+        return {
+          kind: 'irregular',
+          lang: 'fr',
+          verb,
+          fields: [
+            { key: 'v1', formKeys: ['v1'], label: 'Infinitif', placeholder: 'Infinitif', expected: f.v1 || verb.lemma },
+            { key: 'v2', formKeys: ['v2'], label: 'Imparfait', placeholder: 'Imparfait (je)', expected: f.v2 || '' },
+            { key: 'v3', formKeys: ['v3'], label: 'Participe passé', placeholder: 'Participe passé', expected: f.v3 || '' }
+          ],
+          speechText: `${f.v1 || verb.lemma}, ${f.v2 || ''}, ${f.v3 || ''}`
+        };
+      }
+
+      return {
+        kind: 'irregular',
+        lang: 'en',
+        verb,
+        fields: [
+          { key: 'v1', formKeys: ['v1'], label: 'V1 (Infinitive)', placeholder: 'V1', expected: f.v1 || verb.lemma },
+          { key: 'v2', formKeys: ['v2'], label: 'V2 (Past Simple)', placeholder: 'V2', expected: f.v2 || '' },
+          { key: 'v3', formKeys: ['v3'], label: 'V3 (Participle)', placeholder: 'V3', expected: f.v3 || '' }
+        ],
+        speechText: `${f.v1 || verb.lemma}, ${f.v2 || ''}, ${f.v3 || ''}`
+      };
+    }
+
+    function normalizeAnswer(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/[.,!?;:()«»"']/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function maskWordInSentence(sentence, targetWord) {
+      if (!sentence || !targetWord) return sentence;
+      const escaped = escapeRegExp(targetWord.trim()).replace(/\s+/g, '\\s+');
+      const re = new RegExp(`(^|[^\\p{L}])(${escaped})([^\\p{L}]|$)`, 'iu');
+      if (re.test(sentence)) {
+        return sentence.replace(re, '$1______$3');
+      }
+      return `${sentence} (______)`;
+    }
+
+    function escapeRegExp(str) {
+      return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function renderCharDiff(userInput, expectedText) {
+      const el = document.getElementById('char-diff-preview');
+      if (!el) return;
+      const a = String(userInput || '');
+      const b = String(expectedText || '');
+      const maxLen = Math.max(a.length, b.length);
+      let html = '<span class="text-xs block mb-1" style="color: var(--text-muted);">Разбор ввода:</span>';
+      for (let i = 0; i < maxLen; i++) {
+        const chU = a[i] || '·';
+        const chE = b[i] || '';
+        const match = a[i] && b[i] && a[i].toLowerCase() === b[i].toLowerCase();
+        if (match) {
+          html += `<span style="color: var(--ok-text); font-weight: 600;">${escapeHtml(chU)}</span>`;
+        } else {
+          html += `<span style="background: var(--err-bg); color: var(--err-text); border-radius: 4px; padding: 0 2px;" title="Ожидалось: ${escapeHtml(chE)}">${escapeHtml(chU)}</span>`;
+        }
+      }
+      html += `<div class="text-xs mt-1.5" style="color: var(--text-muted);">Правильно: <strong style="color: var(--text-main);">${escapeHtml(b)}</strong></div>`;
+      el.innerHTML = html;
+      el.classList.remove('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function handleChoiceAnswer(chosenOption, buttonEl) {
+      if (state.answered || !state.currentTask || !state.currentItem) return;
+      state.answered = true;
+
+      const card = state.currentItem;
+      const isCorrect = normalizeAnswer(chosenOption) === normalizeAnswer(state.currentTask.correctText);
+      state.lastAnswerCorrect = isCorrect;
+
+      applyFsrsReviewToCard(card, isCorrect);
+
+      document.querySelectorAll('#choices-container button').forEach((btn) => {
+        btn.disabled = true;
+        const val = btn.getAttribute('data-option') || '';
+        if (normalizeAnswer(val) === normalizeAnswer(state.currentTask.correctText)) {
+          btn.classList.add('is-correct');
+        } else if (btn === buttonEl && !isCorrect) {
+          btn.classList.add('is-wrong');
+        }
+      });
+
+      const statusEl = document.getElementById('status-banner');
+      if (isCorrect) {
+        if (statusEl) {
+          statusEl.textContent = 'Верно!';
+          statusEl.style.color = 'var(--ok-text)';
+        }
+        renderStats();
+        scheduleAdvanceAfterSpeech(state.currentTask.speechText || card.word, state.lang);
+      } else {
+        if (statusEl) {
+          statusEl.textContent = `Неверно. Правильно: ${state.currentTask.correctText}`;
+          statusEl.style.color = 'var(--err-text)';
+        }
+        if (state.autoplay && state.currentTask.speechText) {
+          speakText(state.currentTask.speechText, state.lang);
+        }
+        renderStats();
+      }
+    }
+
+    function renderIrregularContextFeedbackDetail(task, chosenOption = '', isCorrect = false) {
+      const detailEl = document.getElementById('prompt-feedback-detail');
+      if (!detailEl || !task) return;
+
+      const markupOpts = {
+        highlightTarget: true,
+        highlightAux: true,
+        pronoun: task.pronoun || '',
+        number: task.slot || ''
+      };
+      const highlightedPhrase = renderHighlightedPhraseHtml(task.rawText || task.sentence, markupOpts);
+      const cleanPhrase = stripMarkup(task.rawText || task.sentence, markupOpts);
+
+      detailEl.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span>Эталон: <span class="target-highlight">${escapeHtml(task.answer)}</span></span>
+          ${!isCorrect && chosenOption ? `<span style="color: var(--err-text);">Ваш ответ: <strong>${escapeHtml(chosenOption)}</strong></span>` : ''}
+        </div>
+        <div class="leading-relaxed">${highlightedPhrase}</div>
+        <div class="text-xs mt-1" style="color: var(--text-muted);">Полная фраза: ${escapeHtml(cleanPhrase)}</div>
+      `;
+      detailEl.classList.remove('hidden');
+    }
+
+    function handleIrregularContextAnswer(chosenOption, buttonEl) {
+      if (state.answered || !state.currentTask) return;
+      state.answered = true;
+
+      const task = state.currentTask;
+      const isCorrect = normalizeAnswer(chosenOption) === normalizeAnswer(task.answer);
+      state.lastAnswerCorrect = isCorrect;
+
+      const verbs = getActiveIrregularVerbs();
+      const targetVerb = verbs.find((v) => v.id === task.verb.id) || task.verb;
+      const allTaskIds = (state.queue && state.queue.length > 0 ? state.queue : [task]).map((t) => t.id);
+      const formKey = task.formKey || getVerbFormKeyFromTenseSlot(task.tense, task.slot, state.lang);
+
+      applyFsrsReviewToVerbForm(targetVerb, formKey, isCorrect, 'recognition', task.id, allTaskIds, state.lang, true);
+
+      document.querySelectorAll('#choices-container button').forEach((btn) => {
+        btn.disabled = true;
+        const val = btn.getAttribute('data-option') || '';
+        if (normalizeAnswer(val) === normalizeAnswer(task.answer)) {
+          btn.classList.add('is-correct');
+        } else if (btn === buttonEl && !isCorrect) {
+          btn.classList.add('is-wrong');
+        }
+      });
+
+      const promptMain = document.getElementById('prompt-main');
+      if (promptMain) {
+        promptMain.innerHTML = renderHighlightedPhraseHtml(task.rawText || task.sentence, {
+          highlightTarget: true,
+          highlightAux: true,
+          pronoun: task.pronoun || '',
+          number: task.slot || ''
+        });
+      }
+
+      renderIrregularContextFeedbackDetail(task, chosenOption, isCorrect);
+
+      const statusEl = document.getElementById('status-banner');
+      if (isCorrect) {
+        if (statusEl) {
+          statusEl.textContent = 'Верно!';
+          statusEl.style.color = 'var(--ok-text)';
+        }
+        renderStats();
+        scheduleAdvanceAfterSpeech(task.rawText || task.sentence, state.lang, {
+          pronoun: task.pronoun || '',
+          number: task.slot || ''
+        });
+      } else {
+        if (statusEl) {
+          statusEl.textContent = `Неверно. Правильная форма: ${task.answer}`;
+          statusEl.style.color = 'var(--err-text)';
+        }
+        if (state.autoplay && (task.rawText || task.sentence)) {
+          speakText(task.rawText || task.sentence, state.lang, null, {
+            pronoun: task.pronoun || '',
+            number: task.slot || ''
+          });
+        }
+        renderStats();
+      }
+    }
+
+    function handleInputAnswer() {
+      if (state.answered || !state.currentTask || !state.currentItem) return;
+      const inputEl = document.getElementById('answer-input');
+      if (!inputEl) return;
+
+      const userVal = inputEl.value.trim();
+      if (!userVal) return;
+
+      state.answered = true;
+      const card = state.currentItem;
+      const expected = state.currentTask.expectedText;
+      const isCorrect = normalizeAnswer(userVal) === normalizeAnswer(expected);
+      state.lastAnswerCorrect = isCorrect;
+
+      applyFsrsReviewToCard(card, isCorrect);
+
+      inputEl.disabled = true;
+      const statusEl = document.getElementById('status-banner');
+
+      if (isCorrect) {
+        inputEl.style.borderColor = 'var(--ok-border)';
+        if (statusEl) {
+          statusEl.textContent = 'Верно!';
+          statusEl.style.color = 'var(--ok-text)';
+        }
+        renderStats();
+        scheduleAdvanceAfterSpeech(state.currentTask.speechText || card.word, state.lang);
+      } else {
+        inputEl.style.borderColor = 'var(--err-border)';
+        renderCharDiff(userVal, expected);
+        if (statusEl) {
+          statusEl.textContent = `Неверно. Ожидалось: ${expected}`;
+          statusEl.style.color = 'var(--err-text)';
+        }
+        if (state.autoplay && state.currentTask.speechText) {
+          speakText(state.currentTask.speechText, state.lang);
+        }
+        renderStats();
+      }
+    }
+
+    function handleIrregularCheck(forceWrong = false) {
+      if (state.answered || !state.currentTask || !state.currentItem) return;
+      const task = state.currentTask;
+      const verbs = getActiveIrregularVerbs();
+      const targetVerb = verbs.find((v) => v.id === task.verb.id) || task.verb;
+      const allVerbIds = verbs.map((v) => v.id);
+      let allOk = !forceWrong;
+
+      task.fields.forEach((field) => {
+        const inp = document.getElementById(`irr-input-${field.key}`);
+        const val = normalizeAnswer(inp ? inp.value : '');
+        let fieldOk = false;
+
+        if (!forceWrong) {
+          if (field.key === 'ovt' && Array.isArray(field.expected)) {
+            const validForms = field.expected.map((x) => normalizeAnswer(x)).filter(Boolean);
+            fieldOk = Boolean(val) && validForms.includes(val);
+          } else if (field.key === 'participle' && state.lang === 'nl') {
+            const normVal = val.replace(/^(hebben|zijn|heb|hebt|heeft|ben|bent|is)\s+/i, '').trim();
+            const expPart = normalizeAnswer(field.expected);
+            fieldOk = Boolean(val) && (val === expPart || normVal === expPart);
+          } else {
+            fieldOk = Boolean(val) && val === normalizeAnswer(field.expected);
+          }
+        }
+
+        if (inp) {
+          inp.disabled = true;
+          inp.style.borderColor = fieldOk ? 'var(--ok-border)' : 'var(--err-border)';
+        }
+        if (!fieldOk) allOk = false;
+
+        const fKeys = Array.isArray(field.formKeys) ? field.formKeys : [];
+        if (field.key === 'ovt' && state.lang === 'nl' && Array.isArray(field.expected)) {
+          const sgNorm = normalizeAnswer(targetVerb.forms?.pastSg || '');
+          const plNorm = normalizeAnswer(targetVerb.forms?.pastPl || '');
+          if (fieldOk && val === plNorm && val !== sgNorm) {
+            applyFsrsReviewToVerbForm(targetVerb, 'ovt:pl', true, 'spelling', null, null, state.lang, false);
+          } else if (fieldOk && val === sgNorm && val !== plNorm) {
+            applyFsrsReviewToVerbForm(targetVerb, 'ovt:sg', true, 'spelling', null, null, state.lang, false);
+          } else {
+            fKeys.forEach((fk) => {
+              applyFsrsReviewToVerbForm(targetVerb, fk, fieldOk, 'spelling', null, null, state.lang, false);
+            });
+          }
+        } else {
+          fKeys.forEach((fk) => {
+            applyFsrsReviewToVerbForm(targetVerb, fk, fieldOk, 'spelling', null, null, state.lang, false);
+          });
+        }
+      });
+
+      recordCycleAttempt(targetVerb.id, allVerbIds, allOk);
+
+      state.answered = true;
+      state.lastAnswerCorrect = allOk;
+      syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'verb', id: targetVerb.id, fsrs: targetVerb.fsrs }]);
+
+      const detailEl = document.getElementById('prompt-feedback-detail');
+      if (detailEl) {
+        const f = task.verb.forms || {};
+        if (state.lang === 'nl') {
+          const aux = formatAuxiliaryLabel(task.verb.auxiliary);
+          detailEl.innerHTML = `
+            <div><strong>${escapeHtml(task.verb.lemma)}</strong> — ${escapeHtml(task.verb.ru)} <span class="meta-badge meta-badge-aux">aux: ${escapeHtml(aux)}</span></div>
+            <div class="mt-1">OTT (${escapeHtml(task.pronounLabel)}): <span class="target-highlight">${escapeHtml(task.fields[0]?.expected || '')}</span> ·
+            OVT: <span class="target-highlight">${escapeHtml(f.pastSg || '')}</span> / <span class="target-highlight">${escapeHtml(f.pastPl || '')}</span> ·
+            Voltooid deelwoord: <span class="aux-highlight">${escapeHtml(aux)}</span> <span class="target-highlight">${escapeHtml(f.participle || '')}</span></div>
+          `;
+        } else {
+          detailEl.innerHTML = `
+            <div><strong>${escapeHtml(task.verb.lemma)}</strong> — ${escapeHtml(task.verb.ru)}</div>
+            <div class="mt-1">Формы: <strong>${escapeHtml(f.v1 || '')}</strong> · <strong>${escapeHtml(f.v2 || '')}</strong> · <strong>${escapeHtml(f.v3 || '')}</strong></div>
+          `;
+        }
+        detailEl.classList.remove('hidden');
+      }
+
+      const statusEl = document.getElementById('status-banner');
+      if (allOk) {
+        if (statusEl) {
+          statusEl.textContent = 'Все формы верны!';
+          statusEl.style.color = 'var(--ok-text)';
+        }
+        renderStats();
+        scheduleAdvanceAfterSpeech(task.speechText || task.verb.lemma, state.lang);
+      } else {
+        if (statusEl) {
+          statusEl.textContent = 'Есть ошибки в формах.';
+          statusEl.style.color = 'var(--err-text)';
+        }
+        if (state.autoplay && task.speechText) {
+          speakText(task.speechText, state.lang);
+        }
+        renderStats();
+      }
+    }
+
+    function handleDontKnow() {
+      if (state.answered) {
+        goToNextCard();
+        return;
+      }
+
+      if (state.mode === 'irregular-context' && state.currentTask) {
+        state.answered = true;
+        state.lastAnswerCorrect = false;
+        const task = state.currentTask;
+        const verbs = getActiveIrregularVerbs();
+        const targetVerb = verbs.find((v) => v.id === task.verb.id) || task.verb;
+        const allTaskIds = (state.queue && state.queue.length > 0 ? state.queue : [task]).map((t) => t.id);
+        const formKey = task.formKey || getVerbFormKeyFromTenseSlot(task.tense, task.slot, state.lang);
+
+        applyFsrsReviewToVerbForm(targetVerb, formKey, false, 'recognition', task.id, allTaskIds, state.lang, true);
+
+        document.querySelectorAll('#choices-container button').forEach((btn) => {
+          btn.disabled = true;
+          if (normalizeAnswer(btn.getAttribute('data-option')) === normalizeAnswer(task.answer)) {
+            btn.classList.add('is-correct');
+          }
+        });
+        const pm = document.getElementById('prompt-main');
+        if (pm) {
+          pm.innerHTML = renderHighlightedPhraseHtml(task.rawText || task.sentence, {
+            highlightTarget: true,
+            highlightAux: true,
+            pronoun: task.pronoun || '',
+            number: task.slot || ''
+          });
+        }
+        renderIrregularContextFeedbackDetail(task, '', false);
+
+        const statusEl = document.getElementById('status-banner');
+        if (statusEl) {
+          statusEl.textContent = `Правильная форма: ${task.answer}`;
+          statusEl.style.color = 'var(--err-text)';
+        }
+        if (state.autoplay && (task.rawText || task.sentence)) {
+          speakText(task.rawText || task.sentence, state.lang, null, {
+            pronoun: task.pronoun || '',
+            number: task.slot || ''
+          });
+        }
+        renderStats();
+        return;
+      }
+
+      if (state.mode === 'irregular' && state.currentTask) {
+        handleIrregularCheck(true);
+        return;
+      }
+
+      if (state.currentItem && state.currentTask) {
+        state.answered = true;
+        state.lastAnswerCorrect = false;
+        applyFsrsReviewToCard(state.currentItem, false);
+
+        document.querySelectorAll('#choices-container button').forEach((btn) => {
+          btn.disabled = true;
+          if (normalizeAnswer(btn.getAttribute('data-option')) === normalizeAnswer(state.currentTask.correctText)) {
+            btn.classList.add('is-correct');
+          }
+        });
+
+        const ansText = state.currentTask.correctText || state.currentTask.expectedText || state.currentItem.word;
+        if (state.currentTask.kind === 'input') {
+          const inp = document.getElementById('answer-input');
+          if (inp) {
+            inp.disabled = true;
+            renderCharDiff(inp.value || '', ansText);
+          }
+        }
+
+        const statusEl = document.getElementById('status-banner');
+        if (statusEl) {
+          statusEl.textContent = `Ответ: ${ansText}`;
+          statusEl.style.color = 'var(--err-text)';
+        }
+        if (state.autoplay && state.currentTask.speechText) {
+          speakText(state.currentTask.speechText, state.lang);
+        }
+        renderStats();
+      }
+    }
+
+    function setDrawerOpen(open) {
+      state.drawerOpen = Boolean(open);
+      const backdrop = document.getElementById('drawer-backdrop');
+      const drawer = document.getElementById('nav-drawer');
+      if (!backdrop || !drawer) return;
+
+      if (state.drawerOpen) {
+        renderDrawerSectionOrder();
+        renderVerbDictionary();
+        backdrop.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          backdrop.classList.remove('opacity-0');
+          drawer.classList.remove('-translate-x-full');
+        });
+      } else {
+        backdrop.classList.add('opacity-0');
+        drawer.classList.add('-translate-x-full');
+        setTimeout(() => {
+          if (!state.drawerOpen) backdrop.classList.add('hidden');
+        }, 220);
+      }
+    }
+
+    function renderDrawerSectionOrder() {
+      const container = document.getElementById('drawer-sections-container');
+      if (!container) return;
+
+      const order = state.mode === 'irregular-context'
+        ? [
+            'drawer-sec-lang',
+            'drawer-sec-mode',
+            'drawer-sec-verb-dict',
+            'drawer-sec-settings',
+            'drawer-sec-voice',
+            'drawer-sec-dict',
+            'drawer-sec-fsrs'
+          ]
+        : [
+            'drawer-sec-lang',
+            'drawer-sec-mode',
+            'drawer-sec-settings',
+            'drawer-sec-voice',
+            'drawer-sec-dict',
+            'drawer-sec-verb-dict',
+            'drawer-sec-fsrs'
+          ];
+
+      order.forEach((secId) => {
+        const el = document.getElementById(secId);
+        if (el) container.appendChild(el);
+      });
+    }
+
+    function getVerbFormsForTab(verb, tabKey, lang = state.lang) {
+      const f = verb.forms || {};
+      const conj = verb.conjugation || {};
+      const lemma = f.v1 || verb.lemma || '—';
+
+      if (lang === 'nl') {
+        const perfectumFromConj = conj.perfectum && conj.perfectum[tabKey];
+        const aux = Array.isArray(verb.auxiliary) && verb.auxiliary.length > 0
+          ? verb.auxiliary[0]
+          : (typeof verb.auxiliary === 'string' && verb.auxiliary ? verb.auxiliary : 'hebben');
+        const part = f.participle || '';
+        const perfectum = perfectumFromConj || (part ? `${aux} ${part}` : '—');
+
+        const imperfectumFromConj = conj.imperfectum && conj.imperfectum[tabKey];
+        let imperfectum = imperfectumFromConj || '';
+        if (!imperfectum) {
+          if (tabKey === 'wij_jullie_zij') {
+            imperfectum = f.pastPl || f.pastSg || f.v2 || '—';
+          } else {
+            imperfectum = f.pastSg || f.v2 || f.pastPl || '—';
+          }
+        }
+
+        const ottFormKeyMap = {
+          ik: 'ott:ik',
+          jij: 'ott:jij_u',
+          u: 'ott:jij_u',
+          hij_zij_het: 'ott:hij_zij_het',
+          wij_jullie_zij: 'ott:wij_jullie_zij'
+        };
+        const ovtFormKey = tabKey === 'wij_jullie_zij' ? 'ovt:pl' : 'ovt:sg';
+
+        return {
+          col1: lemma,
+          col1FormKey: ottFormKeyMap[tabKey] || 'ott:ik',
+          col2: perfectum,
+          col2FormKey: 'perfectum:perfectum',
+          col3: imperfectum,
+          col3FormKey: ovtFormKey
+        };
+      }
+
+      if (lang === 'fr') {
+        const v1 = f.v1 || verb.lemma || '—';
+        const v2 = f.v2 || '—';
+        const v3 = f.v3 || '—';
+        const infBase = v1.replace(/er$/i, '');
+
+        let tabForm = v1;
+        let tabFormKey = 'v1';
+        if (tabKey === 'tu') {
+          tabForm = f.presTu || (v1.endsWith('er') ? `${infBase}es` : v1);
+        } else if (tabKey === 'il_elle_on') {
+          tabForm = f.presIl || (v1.endsWith('er') ? `${infBase}e` : v1);
+        } else if (tabKey === 'nous_vous_ils') {
+          tabForm = f.presNous || (v1.endsWith('er') ? `${infBase}ons` : v1);
+        } else if (tabKey === 'participe_passe') {
+          tabForm = v3;
+          tabFormKey = 'v3';
+        } else {
+          tabForm = f.presJe ? `${v1} (${f.presJe})` : v1;
+        }
+
+        return {
+          col1: v1,
+          col1FormKey: 'v1',
+          col2: tabForm,
+          col2FormKey: tabFormKey,
+          col3: `${v2} / ${v3}`,
+          col3FormKey: 'v2'
+        };
+      }
+
+      const v1 = f.v1 || verb.lemma || '—';
+      const v2 = f.v2 || '—';
+      const v3 = f.v3 || '—';
+      const thirdSg = f.pres3sg || (v1.endsWith('s') || v1.endsWith('x') || v1.endsWith('z') || v1.endsWith('ch') || v1.endsWith('sh') || v1.endsWith('o')
+        ? `${v1}es`
+        : `${v1}s`);
+
+      let tabForm = v1;
+      let tabFormKey = 'v1';
+      if (tabKey === 'he_she_it') {
+        tabForm = thirdSg;
+      } else if (tabKey === 'we_they') {
+        tabForm = v1;
+      } else if (tabKey === 'v2_past') {
+        tabForm = v2;
+        tabFormKey = 'v2';
+      } else if (tabKey === 'v3_participle') {
+        tabForm = v3;
+        tabFormKey = 'v3';
+      }
+
+      return {
+        col1: v1,
+        col1FormKey: 'v1',
+        col2: tabForm,
+        col2FormKey: tabFormKey,
+        col3: `${v2} / ${v3}`,
+        col3FormKey: 'v2'
+      };
+    }
+
+    function formatVerbFormMetricsCompact(verb, formKey, scheduler, nowMs, lang = state.lang) {
+      const rec = getVerbFormFsrsContour(verb, formKey, 'recognition', lang, nowMs);
+      const spell = getVerbFormFsrsContour(verb, formKey, 'spelling', lang, nowMs);
+
+      const fmt = (c) => {
+        if (c.status === 'new' || (c.reps || 0) === 0) return 'нов.';
+        const elapsedDays = c.lastReview ? Math.max(0, (nowMs - c.lastReview) / 86400000) : 0;
+        const rPct = Math.round(scheduler.retrievability(elapsedDays, c.stability) * 100);
+        return `S:${(c.stability || 0).toFixed(1)}д D:${(c.difficulty || 5).toFixed(1)} R:${rPct}%`;
+      };
+
+      return `👁 ${fmt(rec)} · ✍️ ${fmt(spell)}`;
+    }
+
+    function renderVerbDictionary() {
+      const meta = getCurrentLangMeta();
+      const cfg = getVerbDictConfig(state.lang);
+      const activeTab = ensureValidVerbDictTabForLang(state.lang);
+      const verbs = getActiveIrregularVerbs();
+
+      const titleEl = document.getElementById('verb-dict-title');
+      const badgeEl = document.getElementById('verb-dict-count-badge');
+      const chevronEl = document.getElementById('verb-dict-chevron');
+      const bodyEl = document.getElementById('verb-dict-body');
+      const tabsEl = document.getElementById('verb-pronoun-tabs');
+      const th1 = document.getElementById('verb-th-col1');
+      const th2 = document.getElementById('verb-th-col2');
+      const th3 = document.getElementById('verb-th-col3');
+      const tbodyEl = document.getElementById('verb-pronoun-table-body');
+
+      if (titleEl) titleEl.textContent = `Словарь глаголов · ${meta.targetCode}`;
+      if (badgeEl) badgeEl.textContent = String(verbs.length);
+      if (chevronEl) chevronEl.textContent = state.verbDictExpanded ? '▾' : '▸';
+      if (bodyEl) {
+        bodyEl.classList.toggle('hidden', !state.verbDictExpanded);
+        bodyEl.classList.toggle('flex', state.verbDictExpanded);
+      }
+
+      if (th1 && cfg.headers[0]) th1.textContent = cfg.headers[0];
+      if (th2 && cfg.headers[1]) th2.textContent = cfg.headers[1];
+      if (th3 && cfg.headers[2]) th3.textContent = cfg.headers[2];
+
+      if (tabsEl) {
+        tabsEl.innerHTML = '';
+        cfg.tabs.forEach((tab) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-pronoun-tab', tab.key);
+          btn.className = `chip-btn rounded-xl px-2.5 py-1 text-xs font-semibold cursor-pointer ${tab.key === activeTab ? 'is-active' : ''}`;
+          btn.textContent = tab.label;
+          btn.addEventListener('click', () => {
+            state.verbDictPronounTab = tab.key;
+            renderVerbDictionary();
+          });
+          tabsEl.appendChild(btn);
+        });
+      }
+
+      if (!tbodyEl) return;
+      tbodyEl.innerHTML = '';
+
+      const scheduler = getScheduler();
+      const now = Date.now();
+
+      verbs.forEach((verb) => {
+        if (!verb || typeof verb !== 'object') return;
+        const rowForms = getVerbFormsForTab(verb, activeTab, state.lang);
+        const col1Metrics = formatVerbFormMetricsCompact(verb, rowForms.col1FormKey, scheduler, now, state.lang);
+        const col2Metrics = formatVerbFormMetricsCompact(verb, rowForms.col2FormKey, scheduler, now, state.lang);
+        const col3Metrics = state.lang === 'nl'
+          ? formatVerbFormMetricsCompact(verb, rowForms.col3FormKey, scheduler, now, state.lang)
+          : `${formatVerbFormMetricsCompact(verb, 'v2', scheduler, now, state.lang)} / ${formatVerbFormMetricsCompact(verb, 'v3', scheduler, now, state.lang)}`;
+
+        const auxBadgeHtml = state.lang === 'nl'
+          ? `<span class="meta-badge meta-badge-aux ml-1">${escapeHtml(formatAuxiliaryLabel(verb.auxiliary))}</span>`
+          : '';
+
+        const tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid var(--border-subtle)';
+        tr.innerHTML = `
+          <td class="py-2 px-2 align-top">
+            <div class="font-semibold">${escapeHtml(rowForms.col1)}${auxBadgeHtml}</div>
+            <div class="text-[10px] leading-tight mt-0.5" style="color: var(--text-muted);">${escapeHtml(col1Metrics)}</div>
+          </td>
+          <td class="py-2 px-2 align-top">
+            <div>${escapeHtml(rowForms.col2)}</div>
+            <div class="text-[10px] leading-tight mt-0.5" style="color: var(--text-muted);">${escapeHtml(col2Metrics)}</div>
+          </td>
+          <td class="py-2 px-2 align-top">
+            <div>${escapeHtml(rowForms.col3)}</div>
+            <div class="text-[10px] leading-tight mt-0.5" style="color: var(--text-muted);">${escapeHtml(col3Metrics)}</div>
+          </td>
+        `;
+        tbodyEl.appendChild(tr);
+      });
+    }
+
+    function renderAll() {
+      ensureValidVerbDictTabForLang(state.lang);
+      renderStartupScreens();
+      renderDrawerSectionOrder();
+      renderLanguageButtons();
+      renderStats();
+      renderCategories();
+      renderModes();
+      renderNlPronounFilter();
+      renderNlTenseAndMaskControls();
+      renderVoiceControls();
+      renderPromptAndOptions();
+      renderDictionary();
+      renderVerbDictionary();
+    }
+
+    function renderStartupScreens() {
+      const loadingScreen = document.getElementById('startup-loading-screen');
+      const pickerScreen = document.getElementById('mode-picker-screen');
+      const meta = getCurrentLangMeta();
+
+      if (loadingScreen) {
+        loadingScreen.classList.toggle('hidden', state.startupStage !== 'loading');
+      }
+      if (pickerScreen) {
+        const showPicker = state.startupStage === 'picker';
+        pickerScreen.classList.toggle('hidden', !showPicker);
+        pickerScreen.classList.toggle('flex', showPicker);
+      }
+
+      document.querySelectorAll('#picker-lang-switcher button[data-picker-lang]').forEach((btn) => {
+        const code = btn.getAttribute('data-picker-lang');
+        btn.classList.toggle('is-active', code === state.lang);
+      });
+
+      const enRuLabel = document.getElementById('picker-label-en-ru');
+      const ruEnLabel = document.getElementById('picker-label-ru-en');
+      if (enRuLabel) enRuLabel.textContent = `${meta.targetCode} → RU`;
+      if (ruEnLabel) ruEnLabel.textContent = `RU → ${meta.targetCode}`;
+
+      document.querySelectorAll('#picker-modes-grid button[data-picker-mode]').forEach((btn) => {
+        const m = btn.getAttribute('data-picker-mode');
+        btn.classList.toggle('is-active', m === state.mode);
+      });
+
+      const pickerErrEl = document.getElementById('picker-db-error');
+      if (pickerErrEl) {
+        const hasErr = Boolean(state.backendError);
+        pickerErrEl.classList.toggle('hidden', !hasErr);
+        pickerErrEl.textContent = hasErr ? `ошибка связи с БД: ${state.backendError}` : '';
+      }
+    }
+
+    function launchTrainingWithMode(chosenMode) {
+      if (chosenMode && ['en-ru', 'ru-en', 'context', 'listen-write', 'dictation', 'spelling', 'irregular', 'irregular-context'].includes(chosenMode)) {
+        state.mode = chosenMode;
+      }
+      state.startupStage = 'ready';
+      rebuildQueueAndNext();
+    }
+
+    function renderLanguageButtons() {
+      const meta = getCurrentLangMeta();
+      document.querySelectorAll('#lang-switcher button[data-lang]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-lang') === state.lang);
+      });
+
+      const titleEl = document.getElementById('header-title');
+      if (titleEl) {
+        if (state.mode === 'irregular-context') {
+          titleEl.textContent = `Заучивание глаголов · ${meta.targetCode}`;
+        } else {
+          titleEl.textContent = `Заучивание слов · ${meta.targetCode}`;
+        }
+      }
+
+      const subtitleEl = document.getElementById('header-subtitle');
+      if (subtitleEl) {
+        const isNlVerbContext = state.lang === 'nl' && state.mode === 'irregular-context';
+        subtitleEl.classList.toggle('hidden', isNlVerbContext);
+        const track = getFsrsTrackForMode(state.mode);
+        const trackName = track === 'spelling' ? 'Написание' : 'Узнавание';
+        subtitleEl.textContent = `FSRS-6 (${trackName}) · ${state.category}`;
+      }
+
+      const btnEnRu = document.getElementById('mode-btn-en-ru');
+      const btnRuEn = document.getElementById('mode-btn-ru-en');
+      if (btnEnRu) btnEnRu.textContent = `${meta.targetCode} → RU`;
+      if (btnRuEn) btnRuEn.textContent = `RU → ${meta.targetCode}`;
+    }
+
+    function renderStats() {
+      const now = Date.now();
+      const track = getFsrsTrackForMode(state.mode);
+      const isVerbMode = state.mode === 'irregular' || state.mode === 'irregular-context';
+
+      let totalCount = 0;
+      let dueCount = 0;
+      let newCount = 0;
+
+      if (state.lang === 'nl' && state.mode === 'irregular-context') {
+        const nlVerbs = getActiveIrregularVerbs();
+        let dueFormsCount = 0;
+        let newFormsCount = 0;
+
+        nlVerbs.forEach((verb) => {
+          const specs = getVerbFormSpecs('nl');
+          specs.forEach((spec) => {
+            const c = getVerbFormFsrsContour(verb, spec.key, 'recognition', 'nl', now);
+            if (c.status === 'new' || (c.reps || 0) === 0) {
+              newFormsCount += 1;
+            } else if ((c.due || 0) <= now) {
+              dueFormsCount += 1;
+            }
+          });
+        });
+
+        totalCount = nlVerbs.length;
+        dueCount = dueFormsCount;
+        newCount = newFormsCount;
+      } else if (isVerbMode) {
+        const verbs = getActiveIrregularVerbs();
+        totalCount = verbs.length;
+        verbs.forEach((v) => {
+          const agg = getVerbAggregateDue(v, track, state.lang, now);
+          if (agg.hasNew) {
+            newCount += 1;
+            dueCount += 1;
+          } else if (agg.earliestDue <= now) {
+            dueCount += 1;
+          }
+        });
+      } else {
+        const vocab = getActiveVocab();
+        totalCount = vocab.length;
+        dueCount = vocab.filter((c) => isCardDue(c, now, track)).length;
+        newCount = vocab.filter((c) => getEntityFsrsContour(c, track, now).status === 'new').length;
+      }
+
+      const elTotal = document.getElementById('count-total');
+      const elDue = document.getElementById('count-due');
+      const elNew = document.getElementById('count-new');
+      if (elTotal) elTotal.textContent = String(totalCount);
+      if (elDue) elDue.textContent = String(dueCount);
+      if (elNew) elNew.textContent = String(newCount);
+
+      const attempts = state.cycleAttempts || 0;
+      const correctAttempts = state.cycleCorrectAttempts || 0;
+      const accuracy = attempts > 0 ? Math.round((correctAttempts / attempts) * 100) : 0;
+
+      const elCorrect = document.getElementById('stat-correct');
+      const elAccuracy = document.getElementById('stat-accuracy');
+      const elCycle = document.getElementById('stat-cycle');
+      if (elCorrect) elCorrect.textContent = String(correctAttempts);
+      if (elAccuracy) elAccuracy.textContent = `${accuracy}%`;
+      if (elCycle) elCycle.textContent = `Цикл #${state.cycleNumber}`;
+    }
+
+    function renderCategories() {
+      const container = document.getElementById('category-list');
+      if (!container) return;
+      const now = Date.now();
+      const track = getFsrsTrackForMode(state.mode);
+      const vocab = getActiveVocab();
+      container.innerHTML = '';
+
+      CATEGORIES.forEach((cat) => {
+        let count = 0;
+        if (cat === 'Все слова') count = vocab.length;
+        else if (cat === 'К повтору сейчас') count = vocab.filter((c) => isCardDue(c, now, track)).length;
+        else if (cat === 'Сложные (FSRS)') count = vocab.filter((c) => isCardDifficult(c, track)).length;
+        else count = vocab.filter((c) => c.category === cat).length;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `chip-btn rounded-xl px-2.5 py-1.5 text-xs font-medium cursor-pointer ${state.category === cat ? 'is-active' : ''}`;
+        btn.textContent = `${cat} (${count})`;
+        btn.addEventListener('click', () => {
+          state.category = cat;
+          state.practiceAhead = false;
+          state.cycleItemIds = [];
+          state.cycleReviewedIds = {};
+          state.cycleCorrectIds = {};
+          state.cycleAttempts = 0;
+          state.cycleCorrectAttempts = 0;
+          rebuildQueueAndNext();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderModes() {
+      document.querySelectorAll('#mode-switcher button[data-mode]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-mode') === state.mode);
+      });
+
+      const autoplayEl = document.getElementById('toggle-autoplay');
+      if (autoplayEl) autoplayEl.checked = Boolean(state.autoplay);
+
+      const retentionSlider = document.getElementById('retention-slider');
+      const retentionLabel = document.getElementById('retention-value-label');
+      const pct = Math.round(state.requestRetention * 100);
+      if (retentionSlider) retentionSlider.value = String(pct);
+      if (retentionLabel) retentionLabel.textContent = `${pct}%`;
+
+      const fbUrl = document.getElementById('fb-url');
+      const fbKey = document.getElementById('fb-api-key');
+      const fbEmail = document.getElementById('fb-email');
+      const fbPass = document.getElementById('fb-password');
+      if (fbUrl && document.activeElement !== fbUrl) fbUrl.value = state.backendUrl || '';
+      if (fbKey && document.activeElement !== fbKey) fbKey.value = state.firebaseApiKey || '';
+      if (fbEmail && document.activeElement !== fbEmail) fbEmail.value = state.firebaseEmail || '';
+      if (fbPass && document.activeElement !== fbPass) fbPass.value = state.firebasePassword || '';
+    }
+
+    function renderNlPronounFilter() {
+      const wrap = document.getElementById('nl-pronoun-filter-wrap');
+      const select = document.getElementById('nl-pronoun-filter');
+      if (!wrap || !select) return;
+      const show = state.lang === 'nl' && state.mode === 'irregular';
+      wrap.classList.toggle('hidden', !show);
+      wrap.classList.toggle('flex', show);
+      select.value = state.nlPronounFilter || 'all';
+    }
+
+    function renderNlTenseAndMaskControls() {
+      const tenseWrap = document.getElementById('nl-tense-filter-wrap');
+      const showTense = state.lang === 'nl' && state.mode === 'irregular-context';
+      if (tenseWrap) {
+        tenseWrap.classList.toggle('hidden', !showTense);
+        tenseWrap.classList.toggle('flex', showTense);
+      }
+
+      document.querySelectorAll('#nl-tense-filter-group button[data-tense-filter]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-tense-filter') === state.nlTenseFilter);
+      });
+
+      const maskWrap = document.getElementById('mask-target-wrap');
+      const showMask = state.lang === 'nl' && state.mode === 'irregular-context';
+      if (maskWrap) {
+        maskWrap.classList.toggle('hidden', !showMask);
+        maskWrap.classList.toggle('flex', showMask);
+      }
+
+      document.querySelectorAll('#mask-target-group button[data-mask-target]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-mask-target') === state.maskTargetMode);
+      });
+    }
+
+    function renderVoiceControls() {
+      const select = document.getElementById('voice-select');
+      const hint = document.getElementById('voice-hint');
+      if (!select) return;
+
+      const voices = getAvailableVoicesForLang(state.lang);
+      const activeVoice = pickBestVoice(state.lang);
+      select.innerHTML = '';
+
+      if (voices.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Системный голос по умолчанию';
+        select.appendChild(opt);
+        if (hint) hint.textContent = 'Голоса этого языка в браузере пока не найдены — используется системный синтез.';
+        return;
+      }
+
+      voices.forEach((v) => {
+        const opt = document.createElement('option');
+        opt.value = v.name;
+        opt.textContent = `${v.name} (${v.lang})`;
+        if (activeVoice && v.name === activeVoice.name) {
+          opt.selected = true;
+        }
+        select.appendChild(opt);
+      });
+
+      if (hint) {
+        hint.textContent = activeVoice
+          ? `Выбран голос: ${activeVoice.name} (${activeVoice.lang})`
+          : 'Используется голос по умолчанию.';
+      }
+    }
+
+    function formatActiveContourHeader(entity, track, scheduler, nowMs) {
+      const c = getEntityFsrsContour(entity, track, nowMs);
+      if (c.status === 'new' || (c.reps || 0) === 0) {
+        return getTrackLabel(track, true);
+      }
+      const elapsedDays = c.lastReview ? Math.max(0, (nowMs - c.lastReview) / 86400000) : 0;
+      const rPct = Math.round(scheduler.retrievability(elapsedDays, c.stability) * 100);
+      return `${getTrackLabel(track, false)} · S: ${(c.stability || 0).toFixed(1)}д · D: ${(c.difficulty || 5).toFixed(1)} · R: ${rPct}%`;
+    }
+
+    function formatActiveVerbFormContourHeader(verb, formKey, track, scheduler, nowMs, lang = state.lang) {
+      const c = getVerbFormFsrsContour(verb, formKey, track, lang, nowMs);
+      const formLabel = getVerbFormLabel(formKey, lang);
+      if (c.status === 'new' || (c.reps || 0) === 0) {
+        return `${formLabel} · ${getTrackLabel(track, true)}`;
+      }
+      const elapsedDays = c.lastReview ? Math.max(0, (nowMs - c.lastReview) / 86400000) : 0;
+      const rPct = Math.round(scheduler.retrievability(elapsedDays, c.stability) * 100);
+      return `${formLabel} · S: ${(c.stability || 0).toFixed(1)}д · D: ${(c.difficulty || 5).toFixed(1)} · R: ${rPct}%`;
+    }
+
+    function mapNlTenseDisplay(rawTense) {
+      const t = String(rawTense || '').trim().toLowerCase();
+      if (t === 'ott') return 'presens';
+      if (t === 'ovt') return 'Imperfectum';
+      if (t === 'vtt' || t === 'perfectum') return 'Perfectum';
+      return rawTense || '';
+    }
+
+    function mapNlNumberDisplay(rawSlot) {
+      const numCat = normalizeNumberCategory(rawSlot);
+      if (numCat === 'pluralis') return 'pluralis';
+      if (numCat === 'singularis') return 'singularis';
+      return NL_SLOT_LABELS[rawSlot] || rawSlot || '';
+    }
+
+    function renderCardGrammarBadges(verb, extraInfo = {}) {
+      const container = document.getElementById('card-grammar-badges');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (state.lang !== 'nl' || !verb) return;
+
+      const isNlContext = state.lang === 'nl' && state.mode === 'irregular-context';
+      const compactClass = isNlContext ? ' meta-badge-compact' : '';
+      const auxList = Array.isArray(verb.auxiliary)
+        ? verb.auxiliary
+        : (verb.auxiliary ? [verb.auxiliary] : []);
+
+      if (isNlContext && auxList.length > 0) {
+        auxList.forEach((auxItem) => {
+          const badge = document.createElement('span');
+          const isZijn = String(auxItem).toLowerCase() === 'zijn';
+          badge.className = `meta-badge ${isZijn ? 'meta-badge-aux-zijn' : 'meta-badge-aux'}${compactClass}`;
+          badge.textContent = auxItem;
+          container.appendChild(badge);
+        });
+      } else {
+        const auxLabel = formatAuxiliaryLabel(verb.auxiliary);
+        const auxBadge = document.createElement('span');
+        auxBadge.className = `meta-badge meta-badge-aux${compactClass}`;
+        auxBadge.textContent = isNlContext ? auxLabel : `aux: ${auxLabel}`;
+        container.appendChild(auxBadge);
+      }
+
+      const secondTagText = extraInfo.tense
+        ? (isNlContext ? mapNlTenseDisplay(extraInfo.tense) : extraInfo.tense)
+        : '';
+
+      if (secondTagText) {
+        const tenseBadge = document.createElement('span');
+        tenseBadge.className = `meta-badge${compactClass}`;
+        tenseBadge.textContent = secondTagText;
+        container.appendChild(tenseBadge);
+      }
+
+      if (extraInfo.slot) {
+        const thirdTagText = isNlContext
+          ? mapNlNumberDisplay(extraInfo.slot)
+          : (NL_SLOT_LABELS[extraInfo.slot] || extraInfo.slot);
+        const isDuplicateOfSecond =
+          Boolean(thirdTagText) &&
+          Boolean(secondTagText) &&
+          thirdTagText.trim().toLowerCase() === secondTagText.trim().toLowerCase();
+
+        if (thirdTagText && !isDuplicateOfSecond) {
+          const slotBadge = document.createElement('span');
+          slotBadge.className = `meta-badge${compactClass}`;
+          slotBadge.textContent = thirdTagText;
+          container.appendChild(slotBadge);
+        }
+      }
+    }
+
+    function renderPromptAndOptions() {
+      const activeView = document.getElementById('active-task-view');
+      const emptyView = document.getElementById('empty-state-view');
+      const badgesWrap = document.getElementById('card-grammar-badges');
+      const metaEl = document.getElementById('prompt-meta');
+      const textStack = document.getElementById('prompt-text-stack');
+      const mainEl = document.getElementById('prompt-main');
+      const subEl = document.getElementById('prompt-sub');
+
+      if (textStack && mainEl && subEl) {
+        if (state.lang === 'nl' && state.mode === 'irregular-context') {
+          textStack.appendChild(subEl);
+          textStack.appendChild(mainEl);
+        } else {
+          textStack.appendChild(mainEl);
+          textStack.appendChild(subEl);
+        }
+      }
+
+      const detailEl = document.getElementById('prompt-feedback-detail');
+      const choicesEl = document.getElementById('choices-container');
+      const inputWrap = document.getElementById('input-container');
+      const irrWrap = document.getElementById('irregular-forms-container');
+      const statusEl = document.getElementById('status-banner');
+      const aheadBadge = document.getElementById('ahead-badge');
+
+      const now = Date.now();
+      const scheduler = getScheduler();
+      const activeTrack = getFsrsTrackForMode(state.mode);
+
+      if (aheadBadge) {
+        aheadBadge.classList.toggle('hidden', !state.practiceAhead);
+      }
+
+      if (statusEl && !state.answered) {
+        statusEl.textContent = '';
+        statusEl.style.color = 'var(--text-muted)';
+      }
+
+      if (detailEl && !state.answered) {
+        detailEl.classList.add('hidden');
+        detailEl.innerHTML = '';
+      }
+
+      if (!state.currentItem || !state.currentTask) {
+        if (activeView) activeView.classList.add('hidden');
+        if (emptyView) {
+          emptyView.classList.remove('hidden');
+          emptyView.classList.add('flex');
+        }
+        const nextTextEl = document.getElementById('empty-next-review-text');
+        const pool = getFilteredCards(now, activeTrack);
+        const futureCards = pool
+          .filter((c) => {
+            const fsrs = getEntityFsrsContour(c, activeTrack, now);
+            return fsrs.status !== 'new' && (fsrs.due || 0) > now;
+          })
+          .sort((a, b) => (getEntityFsrsContour(a, activeTrack, now).due || 0) - (getEntityFsrsContour(b, activeTrack, now).due || 0));
+
+        if (nextTextEl) {
+          if (futureCards.length > 0) {
+            const nextDue = getEntityFsrsContour(futureCards[0], activeTrack, now).due || now;
+            const diffMin = Math.max(1, Math.round((nextDue - now) / 60000));
+            nextTextEl.textContent = `Ближайшее плановое повторение (${getTrackLabel(activeTrack)}) через ~${diffMin} мин (${futureCards[0].word}).`;
+          } else {
+            nextTextEl.textContent = 'Нет карточек к повтору в текущем разделе или данные на бэкенде отсутствуют.';
+          }
+        }
+        return;
+      }
+
+      if (activeView) activeView.classList.remove('hidden');
+      if (emptyView) {
+        emptyView.classList.add('hidden');
+        emptyView.classList.remove('flex');
+      }
+
+      if (choicesEl) {
+        choicesEl.innerHTML = '';
+        choicesEl.classList.add('hidden');
+      }
+      if (inputWrap) {
+        inputWrap.classList.add('hidden');
+        inputWrap.classList.remove('flex');
+      }
+      if (irrWrap) {
+        irrWrap.classList.add('hidden');
+        irrWrap.classList.remove('flex');
+      }
+
+      const diffPreview = document.getElementById('char-diff-preview');
+      if (diffPreview && !state.answered) {
+        diffPreview.classList.add('hidden');
+        diffPreview.innerHTML = '';
+      }
+
+      if (state.mode === 'irregular-context' && state.currentTask) {
+        const task = state.currentTask;
+        const formKey = task.formKey || getVerbFormKeyFromTenseSlot(task.tense, task.slot, state.lang);
+        if (badgesWrap) {
+          renderCardGrammarBadges(task.verb, { tense: task.tense, slot: task.slot });
+        }
+        if (metaEl) {
+          metaEl.textContent = state.lang === 'nl'
+            ? ''
+            : formatActiveVerbFormContourHeader(task.verb, formKey, 'recognition', scheduler, now, state.lang);
+        }
+        if (mainEl) {
+          if (state.answered) {
+            mainEl.innerHTML = renderHighlightedPhraseHtml(task.rawText || task.sentence, {
+              highlightTarget: true,
+              highlightAux: true,
+              pronoun: task.pronoun || '',
+              number: task.slot || ''
+            });
+          } else {
+            mainEl.textContent = task.maskedSentence;
+          }
+        }
+        if (subEl) {
+          if (state.lang === 'nl') {
+            const mappedTense = task.tense ? mapNlTenseDisplay(task.tense) : '';
+            const timeSpan = mappedTense
+              ? `<span class="text-xs whitespace-nowrap" style="color: var(--text-muted);">Время: ${escapeHtml(mappedTense)}</span>`
+              : '';
+            subEl.innerHTML = `
+              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span>${escapeHtml(task.translation)}</span>
+                ${timeSpan}
+              </div>
+            `;
+          } else {
+            const tensePart = task.tense ? `Время: ${task.tense} · цель: ${task.targetType || 'verb'} ` : '';
+            subEl.innerHTML = `
+              <div>${escapeHtml(task.translation)}</div>
+              <div class="text-xs mt-1" style="color: var(--text-muted);">${escapeHtml(tensePart)}глагол: ${escapeHtml(task.verb.lemma)}</div>
+            `;
+          }
+        }
+
+        if (choicesEl) {
+          choicesEl.classList.remove('hidden');
+          const options = buildIrregularContextOptions(task);
+          options.forEach((opt) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-option', opt);
+            btn.className = 'option-card rounded-2xl p-3.5 text-left text-sm font-semibold cursor-pointer';
+            btn.textContent = opt;
+            btn.addEventListener('click', () => handleIrregularContextAnswer(opt, btn));
+            choicesEl.appendChild(btn);
+          });
+        }
+        return;
+      }
+
+      if (state.mode === 'irregular' && state.currentTask) {
+        const task = state.currentTask;
+        const verb = task.verb;
+        if (badgesWrap) {
+          badgesWrap.innerHTML = `
+            <span id="prompt-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full"
+                  style="background-color: var(--accent-soft); color: var(--accent);">
+              Неправильные глаголы
+            </span>
+          `;
+          if (state.lang === 'nl') {
+            renderCardGrammarBadges(verb, { slot: task.pronounGroup });
+          }
+        }
+        if (metaEl) {
+          const primaryFormKey = task.fields[0]?.formKeys?.[0] || (state.lang === 'nl' ? 'ott:jij_u' : 'v1');
+          const contourStr = formatActiveVerbFormContourHeader(verb, primaryFormKey, 'spelling', scheduler, now, state.lang);
+          const extra = state.lang === 'nl' ? ` · ${task.pronounLabel}` : '';
+          metaEl.textContent = `${contourStr}${extra}`;
+        }
+        if (mainEl) mainEl.textContent = `${verb.lemma} — ${verb.ru}`;
+        if (subEl) {
+          const validEx = Array.isArray(verb.examples) ? verb.examples.find((ex) => !isExampleBroken(ex)) : null;
+          const ex0 = validEx ? stripMarkup(validEx.text || validEx.nl || '') : '';
+          subEl.textContent = ex0 ? `Пример: ${ex0}` : 'Введите нужные формы глагола';
+        }
+
+        if (irrWrap) {
+          irrWrap.classList.remove('hidden');
+          irrWrap.classList.add('flex');
+        }
+        const grid = document.getElementById('irregular-inputs-grid');
+        if (grid) {
+          grid.innerHTML = '';
+          task.fields.forEach((field) => {
+            const box = document.createElement('div');
+            box.className = 'flex flex-col gap-1';
+            const lbl = document.createElement('label');
+            lbl.htmlFor = `irr-input-${field.key}`;
+            lbl.className = 'text-xs font-medium flex items-center justify-between gap-1';
+            lbl.style.color = 'var(--text-muted)';
+
+            const fKey = Array.isArray(field.formKeys) && field.formKeys[0] ? field.formKeys[0] : 'v1';
+            const fContour = getVerbFormFsrsContour(verb, fKey, 'spelling', state.lang, now);
+            const fRatingStr = fContour.reps > 0 ? `S:${(fContour.stability || 0).toFixed(1)} D:${(fContour.difficulty || 5).toFixed(1)}` : 'нов.';
+            lbl.innerHTML = `<span>${escapeHtml(field.label)}</span><span class="text-[10px]">${escapeHtml(fRatingStr)}</span>`;
+
+            const inp = document.createElement('input');
+            inp.id = `irr-input-${field.key}`;
+            inp.type = 'text';
+            inp.autocomplete = 'off';
+            inp.autocapitalize = 'off';
+            inp.spellcheck = false;
+            inp.placeholder = field.placeholder;
+            inp.className = 'rounded-2xl px-3.5 py-2.5 text-sm outline-none';
+            inp.style.backgroundColor = 'var(--bg-soft)';
+            inp.style.color = 'var(--text-main)';
+            inp.style.border = '1.5px solid var(--border-subtle)';
+            inp.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleIrregularCheck();
+              }
+            });
+
+            box.appendChild(lbl);
+            box.appendChild(inp);
+            grid.appendChild(box);
+          });
+        }
+
+        const btnHint = document.getElementById('btn-toggle-en-hint');
+        const hintBox = document.getElementById('en-forms-hint-box');
+        if (btnHint) {
+          const showEnHint = state.lang === 'en';
+          btnHint.classList.toggle('hidden', !showEnHint);
+          btnHint.textContent = state.enHintVisible ? 'Скрыть подсказку' : '💡 Показать подсказку (3 формы)';
+        }
+        if (hintBox) {
+          if (state.lang === 'en' && state.enHintVisible) {
+            const f = verb.forms || {};
+            hintBox.classList.remove('hidden');
+            hintBox.innerHTML = `
+              <div>V1: <strong>${escapeHtml(f.v1 || '')}</strong> · V2: <strong>${escapeHtml(f.v2 || '')}</strong> · V3: <strong>${escapeHtml(f.v3 || '')}</strong></div>
+              <button type="button" id="btn-speak-3-forms" class="chip-btn rounded-xl px-3 py-1.5 text-xs font-semibold self-start cursor-pointer">
+                🔊 Озвучить 3 формы
+              </button>
+            `;
+            const speak3Btn = document.getElementById('btn-speak-3-forms');
+            if (speak3Btn) {
+              speak3Btn.addEventListener('click', () => {
+                speakText(`${f.v1 || ''}, ${f.v2 || ''}, ${f.v3 || ''}`, 'en');
+              });
+            }
+          } else {
+            hintBox.classList.add('hidden');
+            hintBox.innerHTML = '';
+          }
+        }
+        return;
+      }
+
+      const card = state.currentItem;
+      if (badgesWrap) {
+        badgesWrap.innerHTML = `
+          <span id="prompt-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full"
+                style="background-color: var(--accent-soft); color: var(--accent);">
+            ${escapeHtml(card.emoji || '📘')} ${escapeHtml(card.category || 'Словарь')}
+          </span>
+        `;
+      }
+      if (metaEl) {
+        metaEl.textContent = formatActiveContourHeader(card, activeTrack, scheduler, now);
+      }
+
+      if (state.mode === 'en-ru') {
+        if (mainEl) mainEl.textContent = card.word;
+        if (subEl) subEl.textContent = card.example || '';
+      } else if (state.mode === 'ru-en') {
+        if (mainEl) mainEl.textContent = card.ru;
+        if (subEl) subEl.textContent = card.exampleRu || '';
+      } else if (state.mode === 'context') {
+        if (mainEl) mainEl.textContent = state.currentTask.maskedSentence || card.word;
+        if (subEl) subEl.textContent = state.currentTask.exampleRu || card.ru;
+      } else if (state.mode === 'listen-write') {
+        if (mainEl) mainEl.textContent = card.word;
+        if (subEl) subEl.textContent = card.ru;
+      } else if (state.mode === 'dictation') {
+        if (mainEl) mainEl.textContent = state.answered ? card.word : '🎧 Прослушайте и запишите слово';
+        if (subEl) subEl.textContent = card.ru;
+      } else if (state.mode === 'spelling') {
+        if (mainEl) mainEl.textContent = card.ru;
+        if (subEl) subEl.textContent = card.exampleRu ? `Подсказка: ${card.exampleRu}` : 'Напишите слово на изучаемом языке';
+      }
+
+      if (state.currentTask.kind === 'choices' && choicesEl) {
+        choicesEl.classList.remove('hidden');
+        state.currentTask.options.forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-option', opt);
+          btn.className = 'option-card rounded-2xl p-3.5 text-left text-sm font-semibold cursor-pointer';
+          btn.textContent = opt;
+          btn.addEventListener('click', () => handleChoiceAnswer(opt, btn));
+          choicesEl.appendChild(btn);
+        });
+      } else if (state.currentTask.kind === 'input' && inputWrap) {
+        inputWrap.classList.remove('hidden');
+        inputWrap.classList.add('flex');
+        const inp = document.getElementById('answer-input');
+        if (inp) {
+          inp.disabled = false;
+          inp.value = '';
+          inp.style.borderColor = 'var(--border-subtle)';
+          inp.placeholder = `Введите на ${getCurrentLangMeta().targetCode}...`;
+          setTimeout(() => inp.focus(), 20);
+        }
+      }
+    }
+
+    function renderDictionary() {
+      const meta = getCurrentLangMeta();
+      const vocab = getActiveVocab();
+      const titleEl = document.getElementById('dict-title');
+      const countBadge = document.getElementById('dict-count-badge');
+      const chevron = document.getElementById('dict-chevron');
+      const listEl = document.getElementById('dictionary-list');
+
+      if (titleEl) titleEl.textContent = `Словарь · ${meta.targetCode}`;
+      if (countBadge) countBadge.textContent = String(vocab.length);
+      if (chevron) chevron.textContent = state.dictExpanded ? '▾' : '▸';
+
+      if (!listEl) return;
+      listEl.classList.toggle('hidden', !state.dictExpanded);
+      listEl.classList.toggle('flex', state.dictExpanded);
+      if (!state.dictExpanded) return;
+
+      const scheduler = getScheduler();
+      const now = Date.now();
+      listEl.innerHTML = '';
+
+      vocab.forEach((card) => {
+        if (!card || typeof card !== 'object') return;
+        const rec = getEntityFsrsContour(card, 'recognition', now);
+        const spell = getEntityFsrsContour(card, 'spelling', now);
+
+        const formatContourSummary = (c) => {
+          if (c.status === 'new' || (c.reps || 0) === 0) return 'новая';
+          const elapsedDays = c.lastReview ? Math.max(0, (now - c.lastReview) / 86400000) : 0;
+          const rPct = Math.round(scheduler.retrievability(elapsedDays, c.stability) * 100);
+          return `S:${(c.stability || 0).toFixed(1)}д D:${(c.difficulty || 5).toFixed(1)} R:${rPct}%`;
+        };
+
+        const row = document.createElement('div');
+        row.className = 'rounded-xl p-2.5 flex items-start justify-between gap-2 text-xs';
+        row.style.backgroundColor = 'var(--bg-card)';
+        row.style.border = '1px solid var(--border-subtle)';
+
+        row.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold truncate">${escapeHtml(card.emoji || '📘')} ${escapeHtml(card.word || '')}</div>
+            <div class="truncate" style="color: var(--text-muted);">${escapeHtml(card.ru || '')}</div>
+            <div class="text-[11px] mt-0.5 flex flex-wrap gap-x-2" style="color: var(--text-muted);">
+              <span>👁 Узнавание: ${escapeHtml(formatContourSummary(rec))}</span>
+              <span>✍️ Написание: ${escapeHtml(formatContourSummary(spell))}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-action="speak" class="chip-btn rounded-lg px-2 py-1 cursor-pointer" title="Озвучить">🔊</button>
+          </div>
+        `;
+
+        row.querySelector('[data-action="speak"]').addEventListener('click', () => {
+          speakText(card.word, state.lang);
+        });
+
+        listEl.appendChild(row);
+      });
+    }
+
+    function bindEvents() {
+      document.getElementById('btn-open-drawer')?.addEventListener('click', () => setDrawerOpen(true));
+      document.getElementById('btn-picker-open-menu')?.addEventListener('click', () => setDrawerOpen(true));
+      document.getElementById('btn-close-drawer')?.addEventListener('click', () => setDrawerOpen(false));
+      document.getElementById('drawer-backdrop')?.addEventListener('click', () => setDrawerOpen(false));
+
+      document.querySelectorAll('#picker-lang-switcher button[data-picker-lang]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextLang = btn.getAttribute('data-picker-lang');
+          if (!nextLang || !LANG_META[nextLang]) return;
+          state.lang = nextLang;
+          ensureValidVerbDictTabForLang(nextLang);
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('#picker-modes-grid button[data-picker-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const chosenMode = btn.getAttribute('data-picker-mode');
+          launchTrainingWithMode(chosenMode);
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.drawerOpen) {
+          setDrawerOpen(false);
+        }
+      });
+
+      document.querySelectorAll('#lang-switcher button[data-lang]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextLang = btn.getAttribute('data-lang');
+          if (!nextLang || !LANG_META[nextLang]) return;
+          state.lang = nextLang;
+          ensureValidVerbDictTabForLang(nextLang);
+          state.practiceAhead = false;
+          state.cycleItemIds = [];
+          state.cycleReviewedIds = {};
+          state.cycleCorrectIds = {};
+          state.cycleAttempts = 0;
+          state.cycleCorrectAttempts = 0;
+          if (state.startupStage === 'ready') {
+            rebuildQueueAndNext();
+          } else {
+            renderAll();
+          }
+        });
+      });
+
+      document.querySelectorAll('#mode-switcher button[data-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextMode = btn.getAttribute('data-mode');
+          if (!nextMode) return;
+          state.mode = nextMode;
+          state.practiceAhead = false;
+          state.cycleItemIds = [];
+          state.cycleReviewedIds = {};
+          state.cycleCorrectIds = {};
+          state.cycleAttempts = 0;
+          state.cycleCorrectAttempts = 0;
+          if (state.startupStage !== 'ready') {
+            launchTrainingWithMode(nextMode);
+          } else {
+            rebuildQueueAndNext();
+          }
+        });
+      });
+
+      document.getElementById('toggle-autoplay')?.addEventListener('change', (e) => {
+        state.autoplay = Boolean(e.target.checked);
+      });
+
+      document.getElementById('nl-pronoun-filter')?.addEventListener('change', (e) => {
+        state.nlPronounFilter = e.target.value || 'all';
+        if (state.startupStage === 'ready') {
+          rebuildQueueAndNext();
+        }
+      });
+
+      document.querySelectorAll('#nl-tense-filter-group button[data-tense-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-tense-filter');
+          if (!val || !['all', 'ott', 'ovt', 'perfectum'].includes(val)) return;
+          state.nlTenseFilter = val;
+          if (state.startupStage === 'ready') {
+            rebuildQueueAndNext();
+          } else {
+            renderAll();
+          }
+        });
+      });
+
+      document.querySelectorAll('#mask-target-group button[data-mask-target]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-mask-target');
+          if (!val || !['auto', 'verb', 'aux'].includes(val)) return;
+          state.maskTargetMode = val;
+          if (state.startupStage === 'ready') {
+            rebuildQueueAndNext();
+          } else {
+            renderAll();
+          }
+        });
+      });
+
+      document.getElementById('btn-toggle-verb-dict')?.addEventListener('click', () => {
+        state.verbDictExpanded = !state.verbDictExpanded;
+        renderVerbDictionary();
+      });
+
+      document.getElementById('voice-select')?.addEventListener('change', (e) => {
+        state.selectedVoices[state.lang] = e.target.value || '';
+        renderVoiceControls();
+        if (state.currentItem) {
+          const textToSpeak = state.currentTask?.rawText || state.currentTask?.speechText || state.currentItem.word || state.currentItem.lemma;
+          if (textToSpeak) speakText(textToSpeak, state.lang);
+        }
+      });
+
+      document.getElementById('btn-toggle-dict')?.addEventListener('click', () => {
+        state.dictExpanded = !state.dictExpanded;
+        renderDictionary();
+      });
+
+      document.getElementById('retention-slider')?.addEventListener('input', (e) => {
+        const pct = Number(e.target.value || 90);
+        state.requestRetention = Math.min(0.97, Math.max(0.80, pct / 100));
+        const label = document.getElementById('retention-value-label');
+        if (label) label.textContent = `${pct}%`;
+      });
+
+      document.getElementById('fb-url')?.addEventListener('change', (e) => {
+        state.backendUrl = e.target.value.trim();
+      });
+      document.getElementById('fb-api-key')?.addEventListener('change', (e) => {
+        state.firebaseApiKey = e.target.value.trim();
+        state.firebaseIdToken = '';
+        state.firebaseUid = '';
+      });
+      document.getElementById('fb-email')?.addEventListener('change', (e) => {
+        state.firebaseEmail = e.target.value.trim();
+        state.firebaseIdToken = '';
+        state.firebaseUid = '';
+      });
+      document.getElementById('fb-password')?.addEventListener('change', (e) => {
+        state.firebasePassword = e.target.value;
+        state.firebaseIdToken = '';
+        state.firebaseUid = '';
+      });
+
+      document.getElementById('btn-fb-pull')?.addEventListener('click', () => pullFromBackend(false));
+      document.getElementById('btn-fb-push')?.addEventListener('click', () => pushAllFsrsMetricsToBackend(['en', 'nl', 'fr']));
+
+      document.getElementById('btn-speak')?.addEventListener('click', () => {
+        if (state.mode === 'irregular-context' && state.currentTask) {
+          speakText(state.currentTask.rawText || state.currentTask.sentence, state.lang, null, {
+            pronoun: state.currentTask.pronoun || '',
+            number: state.currentTask.slot || ''
+          });
+          return;
+        }
+        if (state.mode === 'irregular' && state.currentTask) {
+          speakText(state.currentTask.speechText || state.currentTask.verb.lemma, state.lang);
+          return;
+        }
+        if (state.currentTask && state.currentTask.speechText) {
+          speakText(state.currentTask.speechText, state.lang);
+        } else if (state.currentItem && state.currentItem.word) {
+          speakText(state.currentItem.word, state.lang);
+        }
+      });
+
+      document.getElementById('btn-check-input')?.addEventListener('click', handleInputAnswer);
+      document.getElementById('answer-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (state.answered) {
+            goToNextCard();
+          } else {
+            handleInputAnswer();
+          }
+        }
+      });
+
+      document.getElementById('btn-check-irregular')?.addEventListener('click', () => handleIrregularCheck(false));
+      document.getElementById('btn-toggle-en-hint')?.addEventListener('click', () => {
+        state.enHintVisible = !state.enHintVisible;
+        renderPromptAndOptions();
+      });
+
+      document.getElementById('btn-dont-know')?.addEventListener('click', handleDontKnow);
+      document.getElementById('btn-next')?.addEventListener('click', goToNextCard);
+
+      document.getElementById('btn-practice-ahead')?.addEventListener('click', () => {
+        state.practiceAhead = true;
+        rebuildQueueAndNext();
+      });
+      document.getElementById('btn-show-all-words')?.addEventListener('click', () => {
+        state.category = 'Все слова';
+        state.practiceAhead = false;
+        rebuildQueueAndNext();
+      });
+    }
+
+    async function initApp() {
+      bindEvents();
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.onvoiceschanged = () => {
+          renderVoiceControls();
+        };
+      }
+
+      state.startupStage = 'loading';
+      renderAll();
+
+      const finishLoadingToPicker = () => {
+        if (startupTimer !== null) {
+          clearTimeout(startupTimer);
+          startupTimer = null;
+        }
+        if (state.startupStage === 'loading') {
+          state.startupStage = 'picker';
+          renderStartupScreens();
+        }
+      };
+
+      if (startupTimer !== null) clearTimeout(startupTimer);
+      startupTimer = setTimeout(finishLoadingToPicker, 8000);
+
+      if (state.backendUrl && state.firebaseApiKey && state.firebaseEmail && state.firebasePassword) {
+        await pullFromBackend(true);
+      } else {
+        state.backendError = 'Отсутствуют параметры подключения к Firebase.';
+      }
+
+      finishLoadingToPicker();
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
