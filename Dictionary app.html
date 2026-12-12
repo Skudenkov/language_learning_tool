@@ -1,0 +1,2012 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Утилита управления словарями · En / NL / Fr + Неправильные глаголы (FSRS-6 по формам)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-page: #f4f6fb;
+      --bg-card: #ffffff;
+      --bg-soft: #eef2f7;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-subtle: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --aux-bg: #f3e8ff;
+      --aux-text: #6b21a8;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --shadow-card: 0 12px 32px -12px rgba(15, 23, 42, 0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-page: #0b1120;
+        --bg-card: #111827;
+        --bg-soft: #1e293b;
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+        --border-subtle: #283548;
+        --accent: #3b82f6;
+        --accent-soft: rgba(59, 130, 246, 0.18);
+        --aux-bg: rgba(126, 34, 206, 0.28);
+        --aux-text: #d8b4fe;
+        --ok-bg: rgba(22, 101, 52, 0.3);
+        --ok-text: #86efac;
+        --err-bg: rgba(153, 27, 27, 0.3);
+        --err-text: #fca5a5;
+        --warn-bg: rgba(146, 64, 14, 0.32);
+        --warn-text: #fcd34d;
+        --shadow-card: 0 16px 36px -14px rgba(0, 0, 0, 0.65);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+
+    .card-surface {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+    }
+
+    .soft-surface {
+      background-color: var(--bg-soft);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .tab-btn {
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      transition: all 0.14s ease;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .tab-btn.is-active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .input-field {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      outline: none;
+      transition: border-color 0.14s ease;
+    }
+
+    .input-field:focus {
+      border-color: var(--accent);
+    }
+
+    .mark-main {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      padding: 0.05rem 0.32rem;
+      border-radius: 0.35rem;
+      font-weight: 700;
+    }
+
+    .mark-aux {
+      background-color: var(--aux-bg);
+      color: var(--aux-text);
+      padding: 0.05rem 0.32rem;
+      border-radius: 0.35rem;
+      font-weight: 700;
+    }
+
+    table th {
+      user-select: none;
+    }
+
+    tbody tr:hover {
+      background-color: var(--accent-soft);
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6">
+  <div class="max-w-7xl mx-auto flex flex-col gap-4">
+    <!-- Шапка утилиты -->
+    <header class="card-surface rounded-3xl p-4 sm:p-6 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold m-0">
+            Утилита управления словарём · Firebase RTDB
+          </h1>
+          <p class="text-xs sm:text-sm m-0 mt-1" style="color: var(--text-muted);">
+            Поформенный FSRS-6 (<code>fsrs.forms[formKey]</code> · 👁 / ✍️), разметка <code>[[глагол]]</code>, <code>{{hebben/zijn}}</code> и сетка 7 примеров NL
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-toggle-conn" type="button"
+                  class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
+            ⚙️ Подключение к Firebase
+          </button>
+          <button id="btn-pull-all" type="button"
+                  class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
+            ⬇ Загрузить из БД
+          </button>
+          <button id="btn-push-tab" type="button"
+                  class="tab-btn is-active rounded-2xl px-4 py-2 text-xs font-semibold cursor-pointer">
+            ⬆ Сохранить вкладку в БД
+          </button>
+        </div>
+      </div>
+
+      <!-- Сворачиваемая панель подключения к Firebase -->
+      <div id="conn-panel" class="soft-surface rounded-2xl p-4 flex flex-col gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div class="flex flex-col gap-1">
+            <label for="cfg-db-url" class="text-xs font-medium" style="color: var(--text-muted);">Database URL</label>
+            <input id="cfg-db-url" type="text" class="input-field rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="cfg-api-key" class="text-xs font-medium" style="color: var(--text-muted);">Web API Key</label>
+            <input id="cfg-api-key" type="text" class="input-field rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="cfg-email" class="text-xs font-medium" style="color: var(--text-muted);">Email</label>
+            <input id="cfg-email" type="email" class="input-field rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="cfg-password" class="text-xs font-medium" style="color: var(--text-muted);">Пароль</label>
+            <input id="cfg-password" type="password" class="input-field rounded-xl px-3 py-2 text-xs" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="conn-status" style="color: var(--text-muted);">Готово к подключению.</div>
+          <div class="flex items-center gap-2">
+            <span id="uid-badge" class="px-2.5 py-1 rounded-full hidden"
+                  style="background-color: var(--accent-soft); color: var(--accent);"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Вкладки языковых пар и неправильных глаголов -->
+      <div class="flex flex-col gap-2">
+        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+          Разделы базы данных (верхний уровень)
+        </div>
+        <div id="tabs-bar" class="flex flex-wrap gap-2" role="tablist">
+          <button type="button" data-tab="en-ru" class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+            🇬🇧 EN ↔ RU <span class="opacity-75 text-xs" id="badge-en-ru">(0)</span>
+          </button>
+          <button type="button" data-tab="nl-ru" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+            🇳🇱 NL ↔ RU <span class="opacity-75 text-xs" id="badge-nl-ru">(0)</span>
+          </button>
+          <button type="button" data-tab="fr-ru" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+            🇫🇷 FR ↔ RU <span class="opacity-75 text-xs" id="badge-fr-ru">(0)</span>
+          </button>
+          <button type="button" data-tab="irr-en" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+            ⚡ Глаголы EN <span class="opacity-75 text-xs" id="badge-irr-en">(0)</span>
+          </button>
+          <button type="button" data-tab="irr-nl" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+            ⚡ Глаголы NL <span class="opacity-75 text-xs" id="badge-irr-nl">(0)</span>
+          </button>
+          <button type="button" data-tab="irr-fr" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+            ⚡ Глаголы FR <span class="opacity-75 text-xs" id="badge-irr-fr">(0)</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Панель инструментов текущей вкладки -->
+    <section class="card-surface rounded-3xl p-4 sm:p-6 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+          <input id="search-input" type="search" placeholder="Поиск по слову, переводу, формам или примеру..."
+                 class="input-field rounded-2xl px-3.5 py-2 text-xs sm:text-sm flex-1 min-w-[200px]" />
+
+          <select id="filter-select" class="input-field rounded-2xl px-3 py-2 text-xs sm:text-sm">
+            <option value="all">Все записи</option>
+          </select>
+
+          <select id="sort-select" class="input-field rounded-2xl px-3 py-2 text-xs sm:text-sm">
+            <option value="default">Сортировка: по порядку</option>
+            <option value="alpha-asc">По алфавиту (A → Z)</option>
+            <option value="alpha-desc">По алфавиту (Z → A)</option>
+            <option value="difficulty-desc">Сложные сверху (D)</option>
+            <option value="stability-asc">Слабые сверху (S)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-add-row" type="button"
+                  class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
+            + Добавить запись
+          </button>
+          <button id="btn-export-csv" type="button"
+                  class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
+            📤 CSV
+          </button>
+          <button id="btn-export-json" type="button"
+                  class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
+            📤 JSON
+          </button>
+          <label class="tab-btn rounded-2xl px-3 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1">
+            📥 Импорт CSV/JSON
+            <input id="file-import" type="file" accept=".csv,.json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Сводка по вкладке -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-1" style="color: var(--text-muted);">
+        <div>
+          Узел БД: <code id="node-path-label" class="font-mono font-semibold" style="color: var(--text-main);"></code>
+          · Показано: <strong id="visible-count" style="color: var(--text-main);">0</strong> из <strong id="total-count" style="color: var(--text-main);">0</strong>
+        </div>
+        <div id="dirty-indicator" class="hidden font-semibold px-2.5 py-0.5 rounded-full"
+             style="background-color: var(--warn-bg); color: var(--warn-text);">
+          Есть несохранённые изменения
+        </div>
+      </div>
+
+      <!-- Таблица словаря / глаголов -->
+      <div class="overflow-x-auto rounded-2xl" style="border: 1px solid var(--border-subtle);">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead id="table-head" style="background-color: var(--bg-soft); border-bottom: 1px solid var(--border-subtle);"></thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Модальное окно добавления / редактирования записи -->
+  <div id="edit-modal" class="hidden fixed inset-0 z-50 items-center justify-center p-4"
+       style="background-color: rgba(2, 6, 23, 0.58); backdrop-filter: blur(2px);">
+    <div class="card-surface rounded-3xl p-5 sm:p-6 max-w-4xl w-full max-h-[92vh] overflow-y-auto flex flex-col gap-4">
+      <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-subtle);">
+        <h2 id="modal-title" class="text-base sm:text-lg font-bold m-0">Редактирование записи</h2>
+        <button id="btn-close-modal" type="button"
+                class="tab-btn rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
+          ✕ Закрыть
+        </button>
+      </div>
+
+      <form id="edit-form" class="flex flex-col gap-3">
+        <div id="modal-fields" class="flex flex-col gap-3"></div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
+          <button id="btn-cancel-modal" type="button"
+                  class="tab-btn rounded-2xl px-4 py-2 text-xs font-semibold cursor-pointer">
+            Отмена
+          </button>
+          <button type="submit"
+                  class="tab-btn is-active rounded-2xl px-5 py-2 text-xs font-semibold cursor-pointer">
+            Сохранить
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Конфигурация Firebase с учётными данными пользователя.
+     */
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB6dGxdy9XvPR6Vzs3qUB2sL_WP4GASK3k",
+      authDomain: "backend-for-dictionary.firebaseapp.com",
+      databaseURL: "https://backend-for-dictionary-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "backend-for-dictionary",
+      storageBucket: "backend-for-dictionary.firebasestorage.app",
+      messagingSenderId: "322654671133",
+      appId: "1:322654671133:web:9b5ee007cee8f5259591f4",
+      email: "skydenkov@gmail.com",
+      password: "12qazewq!!!!!qgsdv_FasQ!!"
+    };
+
+    const TAB_META = {
+      'en-ru': { kind: 'vocab', lang: 'en', speechLang: 'en-US', label: 'EN ↔ RU', node: 'En_vocab_trainer', arrayKey: 'words' },
+      'nl-ru': { kind: 'vocab', lang: 'nl', speechLang: 'nl-NL', label: 'NL ↔ RU', node: 'Nl_vocab_trainer', arrayKey: 'words' },
+      'fr-ru': { kind: 'vocab', lang: 'fr', speechLang: 'fr-FR', label: 'FR ↔ RU', node: 'Fr_vocab_trainer', arrayKey: 'words' },
+      'irr-en': { kind: 'verbs', lang: 'en', speechLang: 'en-US', label: 'Глаголы EN', node: 'Irregular_verbs_en', arrayKey: 'verbs' },
+      'irr-nl': { kind: 'verbs', lang: 'nl', speechLang: 'nl-NL', label: 'Глаголы NL', node: 'Irregular_verbs_nl', arrayKey: 'verbs' },
+      'irr-fr': { kind: 'verbs', lang: 'fr', speechLang: 'fr-FR', label: 'Глаголы FR', node: 'Irregular_verbs_fr', arrayKey: 'verbs' }
+    };
+
+    const VERB_FORM_KEYS_BY_LANG = {
+      nl: [
+        'ott:ik',
+        'ott:jij_u',
+        'ott:hij_zij_het',
+        'ott:wij_jullie_zij',
+        'ovt:sg',
+        'ovt:pl',
+        'perfectum:perfectum'
+      ],
+      en: ['v1', 'v2', 'v3'],
+      fr: ['v1', 'v2', 'v3']
+    };
+
+    const FORM_KEY_LABELS = {
+      'ott:ik': 'OTT · ik',
+      'ott:jij_u': 'OTT · jij/u',
+      'ott:hij_zij_het': 'OTT · hij/zij/het',
+      'ott:wij_jullie_zij': 'OTT · wij/jullie/zij',
+      'ovt:sg': 'OVT · sg',
+      'ovt:pl': 'OVT · pl',
+      'perfectum:perfectum': 'Perfectum',
+      v1: 'V1',
+      v2: 'V2',
+      v3: 'V3'
+    };
+
+    // Стандартная 7-слотовая сетка примеров для нидерландских неправильных глаголов:
+    // 4 ott + 2 ovt + 1 perfectum
+    const NL_EXAMPLE_SLOTS = [
+      { key: 'ott-ik', formKey: 'ott:ik', tense: 'ott', person: 'ik', label: 'OTT · ik', hint: 'Ik [[...]] ...' },
+      { key: 'ott-jij', formKey: 'ott:jij_u', tense: 'ott', person: 'jij/u', label: 'OTT · jij / u', hint: 'Jij [[...]] ... / [[...]] jij ...?' },
+      { key: 'ott-hij', formKey: 'ott:hij_zij_het', tense: 'ott', person: 'hij/zij/het', label: 'OTT · hij / zij / het', hint: 'Hij [[...]] ...' },
+      { key: 'ott-wij', formKey: 'ott:wij_jullie_zij', tense: 'ott', person: 'wij/jullie/zij', label: 'OTT · wij / jullie / zij', hint: 'Wij [[...]] ...' },
+      { key: 'ovt-sg', formKey: 'ovt:sg', tense: 'ovt', person: 'sg', label: 'OVT · ед. число (sg)', hint: 'Gisteren [[...]] ik ...' },
+      { key: 'ovt-pl', formKey: 'ovt:pl', tense: 'ovt', person: 'pl', label: 'OVT · мн. число (pl)', hint: 'Gisteren [[...]] wij ...' },
+      { key: 'perfectum', formKey: 'perfectum:perfectum', tense: 'perfectum', person: 'all', label: 'Perfectum (+ {{hebben/zijn}})', hint: 'Ik {{heb/ben}} ... [[ge...]].' }
+    ];
+
+    const TOPIC_CATEGORIES = [
+      'Текст и структура',
+      'Оценка и проблемы',
+      'Люди и качества',
+      'Разговорные и образные'
+    ];
+
+    const STORAGE_KEY = 'dict_table_utility_v2';
+
+    const state = {
+      activeTab: 'irr-nl',
+      search: '',
+      filter: 'all',
+      sort: 'default',
+      connPanelOpen: false,
+
+      dbUrl: DEFAULT_FIREBASE_CONFIG.databaseURL,
+      apiKey: DEFAULT_FIREBASE_CONFIG.apiKey,
+      email: DEFAULT_FIREBASE_CONFIG.email,
+      password: DEFAULT_FIREBASE_CONFIG.password,
+      idToken: '',
+      uid: '',
+      tokenExpiresAt: 0,
+
+      data: {
+        'en-ru': [],
+        'nl-ru': [],
+        'fr-ru': [],
+        'irr-en': [],
+        'irr-nl': [],
+        'irr-fr': []
+      },
+      dirtyTabs: {},
+      editingIndex: null
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatMarkedSentenceHtml(rawText) {
+      let html = escapeHtml(String(rawText || ''));
+      html = html.replace(/\[\[([^\[\]]+)\]\]/g, '<span class="mark-main">[[$1]]</span>');
+      html = html.replace(/\{\{([^{}]+)\}\}/g, '<span class="mark-aux">{{$1}}</span>');
+      return html;
+    }
+
+    function stripMarkersForSpeech(rawText) {
+      return String(rawText || '')
+        .replace(/\[\[([^\[\]]+)\]\]/g, '$1')
+        .replace(/\{\{([^{}]+)\}\}/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function speakText(rawText, langCode) {
+      const clean = stripMarkersForSpeech(rawText);
+      if (!clean || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = langCode || 'nl-NL';
+      window.speechSynthesis.speak(utter);
+    }
+
+    function validateNlVerbExamples(item) {
+      const exList = Array.isArray(item.examples) ? item.examples : [];
+      const issues = [];
+
+      if (exList.length < 7) {
+        issues.push(`Примеров: ${exList.length}/7`);
+      }
+
+      const ottCount = exList.filter((e) => (e.tense || '').toLowerCase() === 'ott').length;
+      const ovtCount = exList.filter((e) => (e.tense || '').toLowerCase() === 'ovt').length;
+      const perfList = exList.filter((e) => (e.tense || '').toLowerCase() === 'perfectum');
+
+      if (ottCount < 4) issues.push(`OTT: ${ottCount}/4`);
+      if (ovtCount < 2) issues.push(`OVT: ${ovtCount}/2`);
+      if (perfList.length < 1) issues.push('Нет Perfectum');
+
+      const missingMain = exList.filter((e) => e.nl && !/\[\[[^\[\]]+\]\]/.test(e.nl)).length;
+      if (missingMain > 0) issues.push(`Без [[маски]]: ${missingMain}`);
+
+      const missingAux = perfList.filter((e) => e.nl && !/\{\{[^{}]+\}\}/.test(e.nl)).length;
+      if (missingAux > 0) issues.push('Perfectum без {{hebben/zijn}}');
+
+      return issues;
+    }
+
+    function computeRetrievability(contour, now = Date.now()) {
+      if (!contour || typeof contour.stability !== 'number' || contour.stability <= 0) {
+        return null;
+      }
+      if (!contour.lastReview || typeof contour.lastReview !== 'number') {
+        return typeof contour.retrievability === 'number' ? contour.retrievability : null;
+      }
+      const elapsedDays = Math.max(0, (now - contour.lastReview) / 86400000);
+      // FSRS-6 power forgetting curve approximation (decay = 0.5)
+      const factor = Math.pow(0.9, -2) - 1;
+      return Math.pow(1 + factor * (elapsedDays / contour.stability), -0.5);
+    }
+
+    function createFsrsContour(raw = {}, fallback = null, now = Date.now()) {
+      const s = raw && typeof raw === 'object' ? raw : {};
+      const fb = fallback && typeof fallback === 'object' ? fallback : {};
+      const hasOwn = typeof s.stability === 'number' || typeof s.difficulty === 'number' || typeof s.reps === 'number' || typeof s.lastReview === 'number';
+      const src = hasOwn ? s : fb;
+
+      const stability = typeof src.stability === 'number' ? src.stability : 0;
+      const difficulty = typeof src.difficulty === 'number' ? src.difficulty : 5.0;
+      const reps = typeof src.reps === 'number' ? src.reps : 0;
+      const lapses = typeof src.lapses === 'number' ? src.lapses : 0;
+      const lastReview = typeof src.lastReview === 'number' ? src.lastReview : null;
+      const due = typeof src.due === 'number' ? src.due : now;
+      const status = src.status || (reps > 0 ? 'review' : 'new');
+
+      const contour = {
+        status,
+        stability,
+        difficulty,
+        reps,
+        lapses,
+        lastReview,
+        due
+      };
+      const r = computeRetrievability(contour, now);
+      if (typeof r === 'number') {
+        contour.retrievability = Number(r.toFixed(2));
+      } else if (typeof src.retrievability === 'number') {
+        contour.retrievability = src.retrievability;
+      }
+      return contour;
+    }
+
+    function normalizeFsrsPair(item, fallbackPair = null, now = Date.now()) {
+      const nested = item && item.fsrs && typeof item.fsrs === 'object' ? item.fsrs : {};
+      const recSrc = nested.recognition || (nested.stability !== undefined ? nested : item) || {};
+      const spellSrc = nested.spelling || nested.recognition || recSrc || {};
+      return {
+        recognition: createFsrsContour(recSrc, fallbackPair?.recognition || null, now),
+        spelling: createFsrsContour(spellSrc, fallbackPair?.spelling || null, now)
+      };
+    }
+
+    /**
+     * Мягкая миграция поформенной модели FSRS-6 для глаголов:
+     * verb.fsrs.forms[formKey] -> { recognition, spelling, lastReview }
+     */
+    function normalizeVerbFormsFsrs(obj, lang = 'en', fallbackPair = null, now = Date.now()) {
+      const formKeys = VERB_FORM_KEYS_BY_LANG[lang] || ['v1', 'v2', 'v3'];
+      const nestedFsrs = obj && obj.fsrs && typeof obj.fsrs === 'object' ? obj.fsrs : {};
+      const rawForms = nestedFsrs.forms && typeof nestedFsrs.forms === 'object' ? nestedFsrs.forms : {};
+
+      const verbLevelFallback = fallbackPair || {
+        recognition: createFsrsContour(nestedFsrs.recognition || nestedFsrs, null, now),
+        spelling: createFsrsContour(nestedFsrs.spelling || nestedFsrs.recognition || nestedFsrs, null, now)
+      };
+
+      const formsMap = {};
+      formKeys.forEach((formKey) => {
+        const rawForm = rawForms[formKey] && typeof rawForms[formKey] === 'object' ? rawForms[formKey] : {};
+        const rec = createFsrsContour(rawForm.recognition || rawForm, verbLevelFallback.recognition, now);
+        const spell = createFsrsContour(rawForm.spelling || rawForm.recognition || rawForm, verbLevelFallback.spelling, now);
+        const lastReview = typeof rawForm.lastReview === 'number'
+          ? rawForm.lastReview
+          : Math.max(rec.lastReview || 0, spell.lastReview || 0) || null;
+
+        formsMap[formKey] = {
+          recognition: rec,
+          spelling: spell,
+          lastReview
+        };
+      });
+
+      // Сохраняем также любые дополнительные ключи форм, если они уже были в базе
+      Object.keys(rawForms).forEach((extraKey) => {
+        if (formsMap[extraKey]) return;
+        const rawForm = rawForms[extraKey] && typeof rawForms[extraKey] === 'object' ? rawForms[extraKey] : {};
+        const rec = createFsrsContour(rawForm.recognition || rawForm, verbLevelFallback.recognition, now);
+        const spell = createFsrsContour(rawForm.spelling || rawForm.recognition || rawForm, verbLevelFallback.spelling, now);
+        const lastReview = typeof rawForm.lastReview === 'number'
+          ? rawForm.lastReview
+          : Math.max(rec.lastReview || 0, spell.lastReview || 0) || null;
+        formsMap[extraKey] = { recognition: rec, spelling: spell, lastReview };
+      });
+
+      return {
+        ...verbLevelFallback,
+        forms: formsMap
+      };
+    }
+
+    /**
+     * Слияние поформенного FSRS при синхронизации/миграции с приоритетом более свежего lastReview по каждой форме.
+     */
+    function mergeVerbFormsFsrs(existingVerbFsrs, incomingVerbFsrs, lang = 'en', now = Date.now()) {
+      const a = normalizeVerbFormsFsrs({ fsrs: existingVerbFsrs }, lang, null, now);
+      const b = normalizeVerbFormsFsrs({ fsrs: incomingVerbFsrs }, lang, a, now);
+      const allKeys = new Set([
+        ...(VERB_FORM_KEYS_BY_LANG[lang] || []),
+        ...Object.keys(a.forms || {}),
+        ...Object.keys(b.forms || {})
+      ]);
+
+      const mergedForms = {};
+      allKeys.forEach((formKey) => {
+        const fa = a.forms[formKey] || { recognition: a.recognition, spelling: a.spelling, lastReview: null };
+        const fb = b.forms[formKey] || { recognition: b.recognition, spelling: b.spelling, lastReview: null };
+
+        const recA = fa.recognition?.lastReview || 0;
+        const recB = fb.recognition?.lastReview || 0;
+        const chosenRec = recB > recA
+          ? fb.recognition
+          : (recA > recB ? fa.recognition : ((fb.recognition?.reps || 0) > (fa.recognition?.reps || 0) ? fb.recognition : fa.recognition));
+
+        const spellA = fa.spelling?.lastReview || 0;
+        const spellB = fb.spelling?.lastReview || 0;
+        const chosenSpell = spellB > spellA
+          ? fb.spelling
+          : (spellA > spellB ? fa.spelling : ((fb.spelling?.reps || 0) > (fa.spelling?.reps || 0) ? fb.spelling : fa.spelling));
+
+        const lastReview = Math.max(
+          fa.lastReview || 0,
+          fb.lastReview || 0,
+          chosenRec?.lastReview || 0,
+          chosenSpell?.lastReview || 0
+        ) || null;
+
+        mergedForms[formKey] = {
+          recognition: createFsrsContour(chosenRec, null, now),
+          spelling: createFsrsContour(chosenSpell, null, now),
+          lastReview
+        };
+      });
+
+      const recBase = (b.recognition?.lastReview || 0) > (a.recognition?.lastReview || 0) ? b.recognition : a.recognition;
+      const spellBase = (b.spelling?.lastReview || 0) > (a.spelling?.lastReview || 0) ? b.spelling : a.spelling;
+
+      return {
+        recognition: createFsrsContour(recBase, null, now),
+        spelling: createFsrsContour(spellBase, null, now),
+        forms: mergedForms
+      };
+    }
+
+    function normalizeVocabCard(raw, lang = 'en') {
+      const obj = raw && typeof raw === 'object' ? raw : {};
+      return {
+        id: obj.id || `${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        word: String(obj.word || '').trim(),
+        ru: String(obj.ru || '').trim(),
+        category: String(obj.category || 'Текст и структура').trim(),
+        emoji: String(obj.emoji || '📘').trim(),
+        example: String(obj.example || '').trim(),
+        exampleRu: String(obj.exampleRu || '').trim(),
+        fsrs: normalizeFsrsPair(obj)
+      };
+    }
+
+    function normalizeAuxiliaryList(rawAux, lang = 'nl') {
+      if (Array.isArray(rawAux) && rawAux.length > 0) {
+        return rawAux.map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+      }
+      if (typeof rawAux === 'string' && rawAux.trim()) {
+        return rawAux.split(/[,/]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+      }
+      return lang === 'nl' ? ['hebben'] : undefined;
+    }
+
+    function normalizeVerbItem(raw, lang = 'en') {
+      const obj = raw && typeof raw === 'object' ? raw : {};
+      const forms = obj.forms && typeof obj.forms === 'object' ? { ...obj.forms } : {};
+      if (!forms.v1 && obj.lemma) forms.v1 = obj.lemma;
+
+      const examples = Array.isArray(obj.examples)
+        ? obj.examples.map((ex) => ({
+            tense: String(ex.tense || '').trim().toLowerCase(),
+            person: String(ex.person || '').trim(),
+            nl: String(ex.nl || '').trim(),
+            ru: String(ex.ru || '').trim()
+          }))
+        : [];
+
+      const fsrs = normalizeVerbFormsFsrs(obj, lang);
+
+      return {
+        ...obj,
+        id: obj.id || `irr-${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        lemma: String(obj.lemma || forms.v1 || '').trim(),
+        ru: String(obj.ru || '').trim(),
+        auxiliary: normalizeAuxiliaryList(obj.auxiliary, lang),
+        separablePrefix: obj.separablePrefix ?? null,
+        forms,
+        examples,
+        distractors: Array.isArray(obj.distractors) ? obj.distractors : undefined,
+        conjugation: obj.conjugation || undefined,
+        fsrs
+      };
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          activeTab: state.activeTab,
+          dbUrl: state.dbUrl,
+          apiKey: state.apiKey,
+          email: state.email,
+          password: state.password,
+          data: state.data
+        }));
+      } catch (e) {
+        console.warn('Не удалось сохранить локальный кэш:', e);
+      }
+    }
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.activeTab && TAB_META[parsed.activeTab]) state.activeTab = parsed.activeTab;
+        if (parsed.dbUrl) state.dbUrl = parsed.dbUrl;
+        if (parsed.apiKey) state.apiKey = parsed.apiKey;
+        if (parsed.email) state.email = parsed.email;
+        if (parsed.password) state.password = parsed.password;
+        if (parsed.data && typeof parsed.data === 'object') {
+          Object.keys(TAB_META).forEach((tabKey) => {
+            const meta = TAB_META[tabKey];
+            const list = parsed.data[tabKey];
+            if (Array.isArray(list)) {
+              state.data[tabKey] = meta.kind === 'vocab'
+                ? list.map((x) => normalizeVocabCard(x, meta.lang))
+                : list.map((x) => normalizeVerbItem(x, meta.lang));
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('Ошибка чтения локального кэша:', e);
+      }
+    }
+
+    function setStatus(text, isError = false) {
+      const el = document.getElementById('conn-status');
+      if (!el) return;
+      el.textContent = text;
+      el.style.color = isError ? 'var(--err-text)' : 'var(--text-muted)';
+    }
+
+    async function authenticateFirebase(force = false) {
+      const apiKey = (state.apiKey || '').trim();
+      const email = (state.email || '').trim();
+      const password = state.password || '';
+      if (!apiKey || !email || !password) {
+        throw new Error('Заполните API Key, Email и пароль.');
+      }
+
+      const now = Date.now();
+      if (!force && state.idToken && state.tokenExpiresAt > now + 30000) {
+        return { idToken: state.idToken, uid: state.uid };
+      }
+
+      const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, returnSecureToken: true })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.idToken) {
+        throw new Error(json.error?.message || `Ошибка авторизации (${res.status})`);
+      }
+
+      state.idToken = json.idToken;
+      state.uid = json.localId || '';
+      state.tokenExpiresAt = now + Number(json.expiresIn || 3600) * 1000;
+
+      const uidBadge = document.getElementById('uid-badge');
+      if (uidBadge && state.uid) {
+        uidBadge.textContent = `UID: ${state.uid}`;
+        uidBadge.classList.remove('hidden');
+      }
+
+      return { idToken: state.idToken, uid: state.uid };
+    }
+
+    function buildNodeEndpoint(nodeName, auth) {
+      const base = (state.dbUrl || '').trim().replace(/\/+$/, '');
+      const prefix = auth && auth.uid ? `/users/${encodeURIComponent(auth.uid)}` : '';
+      const q = auth && auth.idToken ? `?auth=${encodeURIComponent(auth.idToken)}` : '';
+      return {
+        fullUrl: `${base}${prefix}/${nodeName}.json${q}`,
+        displayPath: `${prefix}/${nodeName}`
+      };
+    }
+
+    function mergeVerbListWithExisting(incomingList, existingList, lang) {
+      const existingById = new Map((existingList || []).map((v) => [v.id, v]));
+      return incomingList.map((rawVerb) => {
+        const norm = normalizeVerbItem(rawVerb, lang);
+        const prev = existingById.get(norm.id);
+        if (!prev) return norm;
+        return {
+          ...norm,
+          fsrs: mergeVerbFormsFsrs(prev.fsrs, norm.fsrs, lang)
+        };
+      });
+    }
+
+    async function pullAllFromFirebase() {
+      setStatus('Подключение и загрузка всех разделов из Firebase...');
+      try {
+        const auth = await authenticateFirebase();
+        const keys = Object.keys(TAB_META);
+
+        await Promise.all(keys.map(async (tabKey) => {
+          const meta = TAB_META[tabKey];
+          const { fullUrl } = buildNodeEndpoint(meta.node, auth);
+          const res = await fetch(fullUrl);
+          if (!res.ok) return;
+          const payload = await res.json();
+          if (!payload) {
+            state.data[tabKey] = [];
+            return;
+          }
+
+          let rawList = [];
+          if (Array.isArray(payload)) {
+            rawList = payload;
+          } else if (Array.isArray(payload[meta.arrayKey])) {
+            rawList = payload[meta.arrayKey];
+          } else if (Array.isArray(payload.cards)) {
+            rawList = payload.cards;
+          } else if (typeof payload === 'object') {
+            rawList = Object.values(payload).filter((v) => v && typeof v === 'object' && !Array.isArray(v));
+          }
+
+          if (meta.kind === 'vocab') {
+            state.data[tabKey] = rawList
+              .filter((x) => x && (x.word || x.ru))
+              .map((x) => normalizeVocabCard(x, meta.lang));
+          } else {
+            const filteredVerbs = rawList.filter((x) => x && (x.lemma || x.ru || x.forms));
+            state.data[tabKey] = mergeVerbListWithExisting(filteredVerbs, state.data[tabKey], meta.lang);
+          }
+
+          delete state.dirtyTabs[tabKey];
+        }));
+
+        saveLocalCache();
+        renderAll();
+        setStatus(`Загружено из Firebase (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
+      } catch (err) {
+        setStatus(`Ошибка загрузки: ${err.message || err}`, true);
+      }
+    }
+
+    async function pushActiveTabToFirebase() {
+      const tabKey = state.activeTab;
+      const meta = TAB_META[tabKey];
+      setStatus(`Сохранение раздела «${meta.label}» в Firebase...`);
+
+      try {
+        const auth = await authenticateFirebase();
+        const { fullUrl, displayPath } = buildNodeEndpoint(meta.node, auth);
+        const now = Date.now();
+
+        let itemsToSave = state.data[tabKey] || [];
+        if (meta.kind === 'verbs') {
+          const getRes = await fetch(fullUrl);
+          if (getRes.ok) {
+            const remotePayload = await getRes.json();
+            const remoteList = Array.isArray(remotePayload)
+              ? remotePayload
+              : (Array.isArray(remotePayload?.[meta.arrayKey]) ? remotePayload[meta.arrayKey] : []);
+            itemsToSave = mergeVerbListWithExisting(itemsToSave, remoteList, meta.lang);
+            state.data[tabKey] = itemsToSave;
+          }
+        }
+
+        const bodyObj = {
+          updatedAt: now,
+          lang: meta.lang,
+          [meta.arrayKey]: itemsToSave
+        };
+
+        const res = await fetch(fullUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bodyObj)
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        delete state.dirtyTabs[tabKey];
+        saveLocalCache();
+        renderAll();
+        setStatus(`Раздел «${meta.label}» сохранён в ${displayPath} (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })})`);
+      } catch (err) {
+        setStatus(`Ошибка сохранения: ${err.message || err}`, true);
+      }
+    }
+
+    function markTabDirty(tabKey = state.activeTab) {
+      state.dirtyTabs[tabKey] = true;
+      saveLocalCache();
+    }
+
+    function formatContourCompact(contour) {
+      if (!contour) return 'нов.';
+      const reps = Number(contour.reps || 0);
+      if (reps <= 0 && !contour.lastReview) return 'нов.';
+      const s = Number(contour.stability || 0).toFixed(1);
+      const d = Number(contour.difficulty || 5).toFixed(1);
+      const rVal = computeRetrievability(contour);
+      const rStr = typeof rVal === 'number' ? ` R:${Math.round(rVal * 100)}%` : '';
+      return `S:${s} D:${d}${rStr}`;
+    }
+
+    function formatFsrsSummary(item) {
+      const rec = item.fsrs?.recognition || {};
+      const spell = item.fsrs?.spelling || {};
+      return `👁 ${formatContourCompact(rec)} · ✍️ ${formatContourCompact(spell)}`;
+    }
+
+    function renderVerbPerFormFsrsHtml(item, lang) {
+      const keys = VERB_FORM_KEYS_BY_LANG[lang] || ['v1', 'v2', 'v3'];
+      const formsFsrs = item.fsrs?.forms || {};
+
+      return `
+        <div class="flex flex-col gap-1">
+          ${keys.map((fk) => {
+            const entry = formsFsrs[fk] || {};
+            const recStr = formatContourCompact(entry.recognition);
+            const spellStr = formatContourCompact(entry.spelling);
+            const label = FORM_KEY_LABELS[fk] || fk;
+            return `
+              <div class="px-2 py-1 rounded-lg text-[11px] leading-tight" style="background-color: var(--bg-soft);">
+                <div class="font-semibold" style="color: var(--text-main);">${escapeHtml(label)}</div>
+                <div style="color: var(--text-muted);">👁 ${escapeHtml(recStr)}</div>
+                <div style="color: var(--text-muted);">✍️ ${escapeHtml(spellStr)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function getFilteredAndSortedRows() {
+      const tabKey = state.activeTab;
+      const meta = TAB_META[tabKey];
+      const list = state.data[tabKey] || [];
+      const q = state.search.trim().toLowerCase();
+
+      const indexed = list.map((item, idx) => ({ item, idx }));
+
+      const filtered = indexed.filter(({ item }) => {
+        if (meta.kind === 'vocab') {
+          if (state.filter !== 'all' && item.category !== state.filter) return false;
+          if (!q) return true;
+          return (
+            item.word.toLowerCase().includes(q) ||
+            item.ru.toLowerCase().includes(q) ||
+            item.category.toLowerCase().includes(q) ||
+            item.example.toLowerCase().includes(q) ||
+            item.exampleRu.toLowerCase().includes(q)
+          );
+        } else {
+          const auxList = item.auxiliary || [];
+          const nlIssues = meta.lang === 'nl' ? validateNlVerbExamples(item) : [];
+          if (state.filter === 'aux-hebben' && !auxList.includes('hebben')) return false;
+          if (state.filter === 'aux-zijn' && !auxList.includes('zijn')) return false;
+          if (state.filter === 'needs-markup' && nlIssues.length === 0) return false;
+          if (state.filter === 'no-examples' && Array.isArray(item.examples) && item.examples.length > 0) return false;
+
+          if (!q) return true;
+          const formsStr = Object.values(item.forms || {}).join(' ').toLowerCase();
+          const exStr = (item.examples || []).map((e) => `${e.nl} ${e.ru} ${e.tense} ${e.person}`).join(' ').toLowerCase();
+          const auxStr = auxList.join(' ').toLowerCase();
+          return (
+            item.lemma.toLowerCase().includes(q) ||
+            item.ru.toLowerCase().includes(q) ||
+            auxStr.includes(q) ||
+            formsStr.includes(q) ||
+            exStr.includes(q)
+          );
+        }
+      });
+
+      const getKey = (item) => (meta.kind === 'vocab' ? item.word : item.lemma).toLowerCase();
+      const getDiff = (item) => {
+        if (meta.kind === 'verbs' && item.fsrs?.forms) {
+          const vals = Object.values(item.fsrs.forms).flatMap((f) => [
+            f.recognition?.difficulty ?? 5,
+            f.spelling?.difficulty ?? 5
+          ]);
+          return vals.length ? Math.max(...vals) : 5;
+        }
+        return Math.max(item.fsrs?.recognition?.difficulty || 5, item.fsrs?.spelling?.difficulty || 5);
+      };
+      const getStab = (item) => {
+        if (meta.kind === 'verbs' && item.fsrs?.forms) {
+          const vals = Object.values(item.fsrs.forms).flatMap((f) => [
+            f.recognition?.stability ?? 0,
+            f.spelling?.stability ?? 0
+          ]);
+          return vals.length ? Math.min(...vals) : 0;
+        }
+        return Math.min(item.fsrs?.recognition?.stability || 0, item.fsrs?.spelling?.stability || 0);
+      };
+
+      if (state.sort === 'alpha-asc') {
+        filtered.sort((a, b) => getKey(a.item).localeCompare(getKey(b.item)));
+      } else if (state.sort === 'alpha-desc') {
+        filtered.sort((a, b) => getKey(b.item).localeCompare(getKey(a.item)));
+      } else if (state.sort === 'difficulty-desc') {
+        filtered.sort((a, b) => getDiff(b.item) - getDiff(a.item));
+      } else if (state.sort === 'stability-asc') {
+        filtered.sort((a, b) => getStab(a.item) - getStab(b.item));
+      }
+
+      return filtered;
+    }
+
+    function renderFilterOptions() {
+      const sel = document.getElementById('filter-select');
+      if (!sel) return;
+      const meta = TAB_META[state.activeTab];
+      const currentVal = state.filter;
+      sel.innerHTML = '';
+
+      if (meta.kind === 'vocab') {
+        const cats = new Set(TOPIC_CATEGORIES);
+        (state.data[state.activeTab] || []).forEach((c) => {
+          if (c.category) cats.add(c.category);
+        });
+        const opts = [{ value: 'all', label: 'Все категории' }, ...Array.from(cats).map((c) => ({ value: c, label: c }))];
+        opts.forEach((o) => {
+          const opt = document.createElement('option');
+          opt.value = o.value;
+          opt.textContent = o.label;
+          sel.appendChild(opt);
+        });
+      } else {
+        const opts = meta.lang === 'nl'
+          ? [
+              { value: 'all', label: 'Все глаголы NL' },
+              { value: 'needs-markup', label: 'Требуют разметки / не все 7 примеров' },
+              { value: 'aux-hebben', label: 'Вспомогательный: hebben' },
+              { value: 'aux-zijn', label: 'Вспомогательный: zijn' },
+              { value: 'no-examples', label: 'Без примеров' }
+            ]
+          : [
+              { value: 'all', label: 'Все глаголы' },
+              { value: 'no-examples', label: 'Без примеров' }
+            ];
+        opts.forEach((o) => {
+          const opt = document.createElement('option');
+          opt.value = o.value;
+          opt.textContent = o.label;
+          sel.appendChild(opt);
+        });
+      }
+
+      if (Array.from(sel.options).some((o) => o.value === currentVal)) {
+        sel.value = currentVal;
+      } else {
+        state.filter = 'all';
+        sel.value = 'all';
+      }
+    }
+
+    function renderTable() {
+      const thead = document.getElementById('table-head');
+      const tbody = document.getElementById('table-body');
+      if (!thead || !tbody) return;
+
+      const meta = TAB_META[state.activeTab];
+      const rows = getFilteredAndSortedRows();
+
+      const totalEl = document.getElementById('total-count');
+      const visEl = document.getElementById('visible-count');
+      if (totalEl) totalEl.textContent = String((state.data[state.activeTab] || []).length);
+      if (visEl) visEl.textContent = String(rows.length);
+
+      if (meta.kind === 'vocab') {
+        thead.innerHTML = `
+          <tr>
+            <th class="py-3 px-3 font-semibold w-12">#</th>
+            <th class="py-3 px-3 font-semibold">Слово / фраза (${meta.lang.toUpperCase()})</th>
+            <th class="py-3 px-3 font-semibold">Перевод (RU)</th>
+            <th class="py-3 px-3 font-semibold">Категория</th>
+            <th class="py-3 px-3 font-semibold">Пример с разметкой [[...]]</th>
+            <th class="py-3 px-3 font-semibold">FSRS-6</th>
+            <th class="py-3 px-3 font-semibold text-right w-28">Действия</th>
+          </tr>
+        `;
+
+        if (rows.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="7" class="py-8 px-4 text-center text-xs sm:text-sm" style="color: var(--text-muted);">
+                Записей не найдено. Нажмите «⬇ Загрузить из БД» или «+ Добавить запись».
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = rows.map(({ item, idx }, rowNum) => `
+          <tr style="border-bottom: 1px solid var(--border-subtle);">
+            <td class="py-2.5 px-3 text-xs" style="color: var(--text-muted);">${rowNum + 1}</td>
+            <td class="py-2.5 px-3 font-semibold">
+              <span>${escapeHtml(item.emoji || '📘')}</span> ${escapeHtml(item.word)}
+            </td>
+            <td class="py-2.5 px-3">${escapeHtml(item.ru)}</td>
+            <td class="py-2.5 px-3 text-xs">
+              <span class="px-2.5 py-1 rounded-full" style="background-color: var(--bg-soft);">
+                ${escapeHtml(item.category)}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-xs max-w-xs">
+              ${item.example ? `<div>${formatMarkedSentenceHtml(item.example)}</div>` : '<span style="color: var(--text-muted);">—</span>'}
+              ${item.exampleRu ? `<div style="color: var(--text-muted);">${escapeHtml(item.exampleRu)}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-3 text-xs whitespace-nowrap" style="color: var(--text-muted);">
+              ${escapeHtml(formatFsrsSummary(item))}
+            </td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              <button type="button" data-action="edit" data-idx="${idx}" title="Редактировать"
+                      class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer mr-1">✎</button>
+              <button type="button" data-action="delete" data-idx="${idx}" title="Удалить"
+                      class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer">🗑</button>
+            </td>
+          </tr>
+        `).join('');
+      } else {
+        const isNl = meta.lang === 'nl';
+        thead.innerHTML = `
+          <tr>
+            <th class="py-3 px-3 font-semibold w-12">#</th>
+            <th class="py-3 px-3 font-semibold">Глагол${isNl ? ' + Auxiliary' : ''}</th>
+            <th class="py-3 px-3 font-semibold">Перевод (RU)</th>
+            <th class="py-3 px-3 font-semibold">${isNl ? 'Формы (OTT / OVT / Voltooid)' : 'Формы (V1 / V2 / V3)'}</th>
+            <th class="py-3 px-3 font-semibold">${isNl ? 'Примеры (4 OTT + 2 OVT + 1 Perf)' : 'Примеры'}</th>
+            <th class="py-3 px-3 font-semibold">FSRS-6 по формам (👁 / ✍️)</th>
+            <th class="py-3 px-3 font-semibold text-right w-28">Действия</th>
+          </tr>
+        `;
+
+        if (rows.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="7" class="py-8 px-4 text-center text-xs sm:text-sm" style="color: var(--text-muted);">
+                Глаголов не найдено. Нажмите «⬇ Загрузить из БД» или «+ Добавить запись».
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = rows.map(({ item, idx }, rowNum) => {
+          const f = item.forms || {};
+          const auxList = item.auxiliary || ['hebben'];
+          const auxBadgesHtml = isNl
+            ? `<div class="mt-1 flex flex-wrap gap-1">${auxList.map((a) => `
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                      style="background-color: var(--aux-bg); color: var(--aux-text);">
+                  ${escapeHtml(a)}
+                </span>`).join('')}</div>`
+            : '';
+
+          const nlIssues = isNl ? validateNlVerbExamples(item) : [];
+          const statusBadgeHtml = isNl
+            ? (nlIssues.length === 0
+                ? `<div class="mt-1"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background: var(--ok-bg); color: var(--ok-text);">✓ 7/7 размечено</span></div>`
+                : `<div class="mt-1 flex flex-wrap gap-1">${nlIssues.map((iss) => `
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background: var(--warn-bg); color: var(--warn-text);">${escapeHtml(iss)}</span>`).join('')}</div>`)
+            : '';
+
+          const formsHtml = isNl
+            ? `<div>OTT (ik/jij/wij): <strong>${escapeHtml(f.presIk || '—')}</strong> / <strong>${escapeHtml(f.presJij || '—')}</strong> / <strong>${escapeHtml(f.presWij || '—')}</strong></div>
+               <div>OVT (sg/pl): <strong>${escapeHtml(f.pastSg || '—')}</strong> / <strong>${escapeHtml(f.pastPl || '—')}</strong></div>
+               <div>Voltooid: <strong>${escapeHtml(f.participle || '—')}</strong></div>`
+            : `<div>V1: <strong>${escapeHtml(f.v1 || item.lemma)}</strong> · V2: <strong>${escapeHtml(f.v2 || '—')}</strong> · V3: <strong>${escapeHtml(f.v3 || '—')}</strong></div>`;
+
+          const exList = Array.isArray(item.examples) ? item.examples : [];
+          const exHtml = exList.length > 0
+            ? exList.map((ex, exIdx) => `
+                <div class="mb-1.5 last:mb-0 flex items-start gap-1.5">
+                  <button type="button" data-action="speak-ex" data-idx="${idx}" data-ex-idx="${exIdx}" title="Озвучить без маркеров"
+                          class="tab-btn rounded px-1.5 py-0.5 text-[10px] cursor-pointer shrink-0">🔊</button>
+                  <div>
+                    ${ex.tense ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase mr-1" style="background: var(--bg-soft); color: var(--text-muted);">${escapeHtml(ex.tense)}${ex.person ? `·${escapeHtml(ex.person)}` : ''}</span>` : ''}
+                    <span>${formatMarkedSentenceHtml(ex.nl)}</span>
+                    ${ex.ru ? `<span style="color: var(--text-muted);"> — ${escapeHtml(ex.ru)}</span>` : ''}
+                  </div>
+                </div>
+              `).join('')
+            : '<span style="color: var(--text-muted);">Нет примеров</span>';
+
+          return `
+            <tr style="border-bottom: 1px solid var(--border-subtle);">
+              <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}</td>
+              <td class="py-2.5 px-3 align-top">
+                <div class="font-semibold">${escapeHtml(item.lemma)}</div>
+                ${auxBadgesHtml}
+                ${statusBadgeHtml}
+              </td>
+              <td class="py-2.5 px-3 align-top">${escapeHtml(item.ru)}</td>
+              <td class="py-2.5 px-3 text-xs align-top leading-relaxed">${formsHtml}</td>
+              <td class="py-2.5 px-3 text-xs align-top max-w-md">${exHtml}</td>
+              <td class="py-2.5 px-3 align-top min-w-[175px]">${renderVerbPerFormFsrsHtml(item, meta.lang)}</td>
+              <td class="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                <button type="button" data-action="edit" data-idx="${idx}" title="Редактировать"
+                        class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer mr-1">✎</button>
+                <button type="button" data-action="delete" data-idx="${idx}" title="Удалить"
+                        class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer">🗑</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderAll() {
+      const connPanel = document.getElementById('conn-panel');
+      if (connPanel) {
+        connPanel.classList.toggle('hidden', !state.connPanelOpen);
+        connPanel.classList.toggle('flex', state.connPanelOpen);
+      }
+
+      document.getElementById('cfg-db-url').value = state.dbUrl;
+      document.getElementById('cfg-api-key').value = state.apiKey;
+      document.getElementById('cfg-email').value = state.email;
+      document.getElementById('cfg-password').value = state.password;
+
+      Object.keys(TAB_META).forEach((tabKey) => {
+        const badge = document.getElementById(`badge-${tabKey}`);
+        if (badge) {
+          const dirtyDot = state.dirtyTabs[tabKey] ? ' *' : '';
+          badge.textContent = `(${(state.data[tabKey] || []).length}${dirtyDot})`;
+        }
+      });
+
+      document.querySelectorAll('#tabs-bar button[data-tab]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-tab') === state.activeTab);
+      });
+
+      const meta = TAB_META[state.activeTab];
+      const prefix = state.uid ? `/users/${state.uid}` : '';
+      const nodeLabel = document.getElementById('node-path-label');
+      if (nodeLabel) nodeLabel.textContent = `${prefix}/${meta.node}`;
+
+      const dirtyInd = document.getElementById('dirty-indicator');
+      if (dirtyInd) {
+        dirtyInd.classList.toggle('hidden', !state.dirtyTabs[state.activeTab]);
+      }
+
+      renderFilterOptions();
+      renderTable();
+    }
+
+    function mapNlExamplesToSlots(existingExamples = []) {
+      const used = new Set();
+      return NL_EXAMPLE_SLOTS.map((slot, slotIdx) => {
+        let matchIdx = existingExamples.findIndex((ex, idx) =>
+          !used.has(idx) &&
+          (ex.tense || '').toLowerCase() === slot.tense &&
+          (ex.person || '').toLowerCase() === slot.person.toLowerCase()
+        );
+        if (matchIdx === -1) {
+          matchIdx = existingExamples.findIndex((ex, idx) =>
+            !used.has(idx) && (ex.tense || '').toLowerCase() === slot.tense
+          );
+        }
+        if (matchIdx === -1 && existingExamples[slotIdx] && !used.has(slotIdx)) {
+          matchIdx = slotIdx;
+        }
+        if (matchIdx !== -1) {
+          used.add(matchIdx);
+          return { ...slot, nl: existingExamples[matchIdx].nl || '', ru: existingExamples[matchIdx].ru || '' };
+        }
+        return { ...slot, nl: '', ru: '' };
+      });
+    }
+
+    function renderPerFormFsrsEditor(item, lang) {
+      const keys = VERB_FORM_KEYS_BY_LANG[lang] || ['v1', 'v2', 'v3'];
+      const formsFsrs = item.fsrs?.forms || {};
+
+      return `
+        <div class="soft-surface rounded-2xl p-3 flex flex-col gap-2">
+          <div class="text-xs font-semibold">
+            Поформенный FSRS-6 (<code>fsrs.forms[formKey]</code>) · 👁 Узнавание и ✍️ Написание
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${keys.map((fk) => {
+              const entry = formsFsrs[fk] || {};
+              const rec = entry.recognition || {};
+              const spell = entry.spelling || {};
+              const label = FORM_KEY_LABELS[fk] || fk;
+              return `
+                <div class="p-2.5 rounded-xl flex flex-col gap-1.5" style="background-color: var(--bg-card); border: 1px solid var(--border-subtle);">
+                  <div class="text-xs font-bold">${escapeHtml(label)} <span class="font-mono font-normal text-[11px]" style="color: var(--text-muted);">(${escapeHtml(fk)})</span></div>
+                  <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+                    <div class="font-semibold flex items-center" style="color: var(--text-muted);">👁 Rec</div>
+                    <label class="flex flex-col gap-0.5">
+                      <span style="color: var(--text-muted);">S</span>
+                      <input type="number" step="0.1" min="0" data-fsrs-form="${fk}" data-contour="recognition" data-field="stability"
+                             value="${Number(rec.stability || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
+                    </label>
+                    <label class="flex flex-col gap-0.5">
+                      <span style="color: var(--text-muted);">D</span>
+                      <input type="number" step="0.1" min="1" max="10" data-fsrs-form="${fk}" data-contour="recognition" data-field="difficulty"
+                             value="${Number(rec.difficulty ?? 5)}" class="input-field rounded-lg px-2 py-1 text-xs" />
+                    </label>
+                    <label class="flex flex-col gap-0.5">
+                      <span style="color: var(--text-muted);">Reps</span>
+                      <input type="number" step="1" min="0" data-fsrs-form="${fk}" data-contour="recognition" data-field="reps"
+                             value="${Number(rec.reps || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
+                    </label>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+                    <div class="font-semibold flex items-center" style="color: var(--text-muted);">✍️ Spell</div>
+                    <label class="flex flex-col gap-0.5">
+                      <span style="color: var(--text-muted);">S</span>
+                      <input type="number" step="0.1" min="0" data-fsrs-form="${fk}" data-contour="spelling" data-field="stability"
+                             value="${Number(spell.stability || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
+                    </label>
+                    <label class="flex flex-col gap-0.5">
+                      <span style="color: var(--text-muted);">D</span>
+                      <input type="number" step="0.1" min="1" max="10" data-fsrs-form="${fk}" data-contour="spelling" data-field="difficulty"
+                             value="${Number(spell.difficulty ?? 5)}" class="input-field rounded-lg px-2 py-1 text-xs" />
+                    </label>
+                    <label class="flex flex-col gap-0.5">
+                      <span style="color: var(--text-muted);">Reps</span>
+                      <input type="number" step="1" min="0" data-fsrs-form="${fk}" data-contour="spelling" data-field="reps"
+                             value="${Number(spell.reps || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
+                    </label>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function collectPerFormFsrsFromModal(existingItem, lang) {
+      const now = Date.now();
+      const baseFsrs = normalizeVerbFormsFsrs(existingItem || {}, lang, null, now);
+      const keys = VERB_FORM_KEYS_BY_LANG[lang] || ['v1', 'v2', 'v3'];
+      const nextForms = { ...(baseFsrs.forms || {}) };
+
+      keys.forEach((fk) => {
+        const prevForm = nextForms[fk] || {
+          recognition: createFsrsContour({}, baseFsrs.recognition, now),
+          spelling: createFsrsContour({}, baseFsrs.spelling, now),
+          lastReview: null
+        };
+
+        const readNum = (contour, field, fallback) => {
+          const el = document.querySelector(`[data-fsrs-form="${fk}"][data-contour="${contour}"][data-field="${field}"]`);
+          if (!el) return fallback;
+          const n = Number(el.value);
+          return Number.isFinite(n) ? n : fallback;
+        };
+
+        const recStab = readNum('recognition', 'stability', prevForm.recognition.stability ?? 0);
+        const recDiff = readNum('recognition', 'difficulty', prevForm.recognition.difficulty ?? 5);
+        const recReps = Math.max(0, Math.round(readNum('recognition', 'reps', prevForm.recognition.reps ?? 0)));
+
+        const spellStab = readNum('spelling', 'stability', prevForm.spelling.stability ?? 0);
+        const spellDiff = readNum('spelling', 'difficulty', prevForm.spelling.difficulty ?? 5);
+        const spellReps = Math.max(0, Math.round(readNum('spelling', 'reps', prevForm.spelling.reps ?? 0)));
+
+        const recChanged = recStab !== (prevForm.recognition.stability ?? 0) ||
+          recDiff !== (prevForm.recognition.difficulty ?? 5) ||
+          recReps !== (prevForm.recognition.reps ?? 0);
+        const spellChanged = spellStab !== (prevForm.spelling.stability ?? 0) ||
+          spellDiff !== (prevForm.spelling.difficulty ?? 5) ||
+          spellReps !== (prevForm.spelling.reps ?? 0);
+
+        const recLastReview = recChanged ? now : (prevForm.recognition.lastReview ?? null);
+        const spellLastReview = spellChanged ? now : (prevForm.spelling.lastReview ?? null);
+
+        const nextRec = createFsrsContour({
+          ...prevForm.recognition,
+          stability: recStab,
+          difficulty: recDiff,
+          reps: recReps,
+          status: recReps > 0 ? (prevForm.recognition.status === 'new' ? 'review' : prevForm.recognition.status) : 'new',
+          lastReview: recLastReview
+        }, null, now);
+
+        const nextSpell = createFsrsContour({
+          ...prevForm.spelling,
+          stability: spellStab,
+          difficulty: spellDiff,
+          reps: spellReps,
+          status: spellReps > 0 ? (prevForm.spelling.status === 'new' ? 'review' : prevForm.spelling.status) : 'new',
+          lastReview: spellLastReview
+        }, null, now);
+
+        nextForms[fk] = {
+          recognition: nextRec,
+          spelling: nextSpell,
+          lastReview: Math.max(prevForm.lastReview || 0, recLastReview || 0, spellLastReview || 0) || null
+        };
+      });
+
+      return {
+        ...baseFsrs,
+        forms: nextForms
+      };
+    }
+
+    function openEditModal(index = null) {
+      state.editingIndex = index;
+      const modal = document.getElementById('edit-modal');
+      const titleEl = document.getElementById('modal-title');
+      const fieldsEl = document.getElementById('modal-fields');
+      if (!modal || !fieldsEl) return;
+
+      const meta = TAB_META[state.activeTab];
+      const existing = index !== null ? state.data[state.activeTab][index] : null;
+      titleEl.textContent = existing
+        ? `Редактирование (${meta.label})`
+        : `Новая запись (${meta.label})`;
+
+      if (meta.kind === 'vocab') {
+        const item = existing || normalizeVocabCard({}, meta.lang);
+        fieldsEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div class="sm:col-span-3 flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Слово или фраза (${meta.lang.toUpperCase()}) *</label>
+              <input id="f-word" type="text" required value="${escapeHtml(item.word)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Эмодзи</label>
+              <input id="f-emoji" type="text" value="${escapeHtml(item.emoji)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium" style="color: var(--text-muted);">Перевод на русский *</label>
+            <input id="f-ru" type="text" required value="${escapeHtml(item.ru)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium" style="color: var(--text-muted);">Категория</label>
+            <input id="f-category" list="cat-suggestions" type="text" value="${escapeHtml(item.category)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            <datalist id="cat-suggestions">
+              ${TOPIC_CATEGORIES.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
+            </datalist>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium" style="color: var(--text-muted);">Пример предложения (${meta.lang.toUpperCase()}) — выделите целевое слово как <code>[[слово]]</code></label>
+            <input id="f-example" type="text" value="${escapeHtml(item.example)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium" style="color: var(--text-muted);">Перевод примера (RU)</label>
+            <input id="f-example-ru" type="text" value="${escapeHtml(item.exampleRu)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+          </div>
+        `;
+      } else if (meta.lang === 'nl') {
+        const item = existing || normalizeVerbItem({}, 'nl');
+        const f = item.forms || {};
+        const auxList = item.auxiliary || ['hebben'];
+        const hasHebben = auxList.includes('hebben');
+        const hasZijn = auxList.includes('zijn');
+        const slots = mapNlExamplesToSlots(item.examples || []);
+
+        fieldsEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Инфинитив (lemma) *</label>
+              <input id="f-lemma" type="text" required value="${escapeHtml(item.lemma)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Перевод на русский *</label>
+              <input id="f-ru" type="text" required value="${escapeHtml(item.ru)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Вспомогательный глагол (верхний уровень)</label>
+              <div class="flex items-center gap-3 py-2 px-3 rounded-xl soft-surface text-xs font-semibold">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input id="f-aux-hebben" type="checkbox" ${hasHebben ? 'checked' : ''} /> hebben
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input id="f-aux-zijn" type="checkbox" ${hasZijn ? 'checked' : ''} /> zijn
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+            <div class="flex flex-col gap-1">
+              <label class="text-[11px] font-medium" style="color: var(--text-muted);">OTT (ik)</label>
+              <input id="f-pres-ik" type="text" value="${escapeHtml(f.presIk || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-[11px] font-medium" style="color: var(--text-muted);">OTT (jij/hij)</label>
+              <input id="f-pres-jij" type="text" value="${escapeHtml(f.presJij || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-[11px] font-medium" style="color: var(--text-muted);">OTT (wij/zij)</label>
+              <input id="f-pres-wij" type="text" value="${escapeHtml(f.presWij || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-[11px] font-medium" style="color: var(--text-muted);">OVT (sg)</label>
+              <input id="f-past-sg" type="text" value="${escapeHtml(f.pastSg || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-[11px] font-medium" style="color: var(--text-muted);">OVT (pl)</label>
+              <input id="f-past-pl" type="text" value="${escapeHtml(f.pastPl || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-[11px] font-medium" style="color: var(--text-muted);">Voltooid</label>
+              <input id="f-participle" type="text" value="${escapeHtml(f.participle || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
+            </div>
+          </div>
+
+          <div class="soft-surface rounded-2xl p-3 flex flex-col gap-2.5">
+            <div class="text-xs font-semibold">
+              Сетка из 7 примеров (4 OTT + 2 OVT + 1 Perfectum) · Размечайте <code>[[глагол]]</code> и <code>{{hebben/zijn}}</code>
+            </div>
+            ${slots.map((slot) => `
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <div class="sm:col-span-3 text-xs font-semibold" style="color: var(--text-muted);">
+                  ${escapeHtml(slot.label)}
+                </div>
+                <div class="sm:col-span-5">
+                  <input type="text" data-slot-nl="${slot.key}" placeholder="${escapeHtml(slot.hint)}"
+                         value="${escapeHtml(slot.nl)}" class="input-field rounded-xl px-2.5 py-1.5 text-xs w-full" />
+                </div>
+                <div class="sm:col-span-4">
+                  <input type="text" data-slot-ru="${slot.key}" placeholder="Перевод на русский"
+                         value="${escapeHtml(slot.ru)}" class="input-field rounded-xl px-2.5 py-1.5 text-xs w-full" />
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          ${renderPerFormFsrsEditor(item, 'nl')}
+        `;
+      } else {
+        const item = existing || normalizeVerbItem({}, meta.lang);
+        const f = item.forms || {};
+        const examplesJson = (item.examples || [])
+          .map((e) => `${e.nl} | ${e.ru}`)
+          .join('\n');
+
+        fieldsEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Начальная форма (V1 / Infinitif) *</label>
+              <input id="f-lemma" type="text" required value="${escapeHtml(item.lemma)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Перевод на русский *</label>
+              <input id="f-ru" type="text" required value="${escapeHtml(item.ru)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Форма 1 (V1)</label>
+              <input id="f-v1" type="text" value="${escapeHtml(f.v1 || item.lemma)}" class="input-field rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Форма 2 (V2 / Imparfait)</label>
+              <input id="f-v2" type="text" value="${escapeHtml(f.v2 || '')}" class="input-field rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium" style="color: var(--text-muted);">Форма 3 (V3 / Participe)</label>
+              <input id="f-v3" type="text" value="${escapeHtml(f.v3 || '')}" class="input-field rounded-xl px-3 py-2 text-xs" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium" style="color: var(--text-muted);">
+              Примеры (по одному на строку: <code>Предложение с [[формой]] | Перевод RU</code>)
+            </label>
+            <textarea id="f-examples" rows="4" class="input-field rounded-xl px-3 py-2 text-xs font-mono">${escapeHtml(examplesJson)}</textarea>
+          </div>
+          ${renderPerFormFsrsEditor(item, meta.lang)}
+        `;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      const modal = document.getElementById('edit-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      state.editingIndex = null;
+    }
+
+    function parseExamplesLines(rawText, existingExamples = []) {
+      const lines = String(rawText || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      return lines.map((line, i) => {
+        const parts = line.split('|').map((p) => p.trim());
+        const prev = existingExamples[i] || {};
+        return {
+          tense: prev.tense || '',
+          person: prev.person || '',
+          nl: parts[0] || '',
+          ru: parts[1] || ''
+        };
+      });
+    }
+
+    function handleModalSubmit(e) {
+      e.preventDefault();
+      const meta = TAB_META[state.activeTab];
+      const list = state.data[state.activeTab];
+      const existing = state.editingIndex !== null ? list[state.editingIndex] : null;
+
+      if (meta.kind === 'vocab') {
+        const updated = normalizeVocabCard({
+          ...(existing || {}),
+          word: document.getElementById('f-word').value,
+          emoji: document.getElementById('f-emoji').value || '📘',
+          ru: document.getElementById('f-ru').value,
+          category: document.getElementById('f-category').value || 'Текст и структура',
+          example: document.getElementById('f-example').value,
+          exampleRu: document.getElementById('f-example-ru').value
+        }, meta.lang);
+
+        if (existing) list[state.editingIndex] = updated;
+        else list.unshift(updated);
+      } else if (meta.lang === 'nl') {
+        const lemma = document.getElementById('f-lemma').value.trim();
+        const ru = document.getElementById('f-ru').value.trim();
+        const presIk = document.getElementById('f-pres-ik').value.trim();
+        const presJij = document.getElementById('f-pres-jij').value.trim();
+        const presWij = document.getElementById('f-pres-wij').value.trim();
+        const pastSg = document.getElementById('f-past-sg').value.trim();
+        const pastPl = document.getElementById('f-past-pl').value.trim();
+        const participle = document.getElementById('f-participle').value.trim();
+
+        const auxArr = [];
+        if (document.getElementById('f-aux-hebben').checked) auxArr.push('hebben');
+        if (document.getElementById('f-aux-zijn').checked) auxArr.push('zijn');
+        if (auxArr.length === 0) auxArr.push('hebben');
+
+        const examples = [];
+        NL_EXAMPLE_SLOTS.forEach((slot) => {
+          const nlVal = (document.querySelector(`[data-slot-nl="${slot.key}"]`)?.value || '').trim();
+          const ruVal = (document.querySelector(`[data-slot-ru="${slot.key}"]`)?.value || '').trim();
+          if (nlVal || ruVal) {
+            examples.push({
+              tense: slot.tense,
+              person: slot.person,
+              nl: nlVal,
+              ru: ruVal
+            });
+          }
+        });
+
+        const nextFsrs = collectPerFormFsrsFromModal(existing, 'nl');
+
+        const updated = normalizeVerbItem({
+          ...(existing || {}),
+          lemma,
+          ru,
+          auxiliary: auxArr,
+          forms: {
+            ...(existing?.forms || {}),
+            v1: lemma,
+            presIk,
+            presJij,
+            presU: presJij,
+            presHij: presJij,
+            presWij: presWij || lemma,
+            presZijPl: presWij || lemma,
+            pastSg,
+            pastPl,
+            participle
+          },
+          examples,
+          fsrs: nextFsrs
+        }, 'nl');
+
+        if (existing) list[state.editingIndex] = updated;
+        else list.unshift(updated);
+      } else {
+        const lemma = document.getElementById('f-lemma').value.trim();
+        const ru = document.getElementById('f-ru').value.trim();
+        const v1 = document.getElementById('f-v1').value.trim() || lemma;
+        const v2 = document.getElementById('f-v2').value.trim();
+        const v3 = document.getElementById('f-v3').value.trim();
+        const examples = parseExamplesLines(
+          document.getElementById('f-examples').value,
+          existing ? existing.examples : []
+        );
+        const nextFsrs = collectPerFormFsrsFromModal(existing, meta.lang);
+
+        const updated = normalizeVerbItem({
+          ...(existing || {}),
+          lemma,
+          ru,
+          forms: {
+            ...(existing?.forms || {}),
+            v1,
+            v2,
+            v3
+          },
+          examples,
+          fsrs: nextFsrs
+        }, meta.lang);
+
+        if (existing) list[state.editingIndex] = updated;
+        else list.unshift(updated);
+      }
+
+      markTabDirty(state.activeTab);
+      closeEditModal();
+      renderAll();
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCurrentTabCsv() {
+      const meta = TAB_META[state.activeTab];
+      const list = state.data[state.activeTab] || [];
+      const escCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+      let lines = [];
+      if (meta.kind === 'vocab') {
+        lines.push(['id', 'word', 'ru', 'category', 'emoji', 'example', 'exampleRu'].join(','));
+        list.forEach((c) => {
+          lines.push([c.id, c.word, c.ru, c.category, c.emoji, c.example, c.exampleRu].map(escCsv).join(','));
+        });
+      } else if (meta.lang === 'nl') {
+        lines.push(['id', 'lemma', 'ru', 'auxiliary', 'presIk', 'presJij', 'presWij', 'pastSg', 'pastPl', 'participle', 'examplesJson', 'fsrsFormsJson'].join(','));
+        list.forEach((v) => {
+          const f = v.forms || {};
+          lines.push([
+            v.id, v.lemma, v.ru, (v.auxiliary || ['hebben']).join('/'),
+            f.presIk, f.presJij, f.presWij, f.pastSg, f.pastPl, f.participle,
+            JSON.stringify(v.examples || []),
+            JSON.stringify(v.fsrs?.forms || {})
+          ].map(escCsv).join(','));
+        });
+      } else {
+        lines.push(['id', 'lemma', 'ru', 'v1', 'v2', 'v3', 'examplesJson', 'fsrsFormsJson'].join(','));
+        list.forEach((v) => {
+          const f = v.forms || {};
+          lines.push([
+            v.id, v.lemma, v.ru, f.v1, f.v2, f.v3,
+            JSON.stringify(v.examples || []),
+            JSON.stringify(v.fsrs?.forms || {})
+          ].map(escCsv).join(','));
+        });
+      }
+
+      downloadFile(`${meta.node}.csv`, '\uFEFF' + lines.join('\n'), 'text/csv;charset=utf-8;');
+    }
+
+    function exportCurrentTabJson() {
+      const meta = TAB_META[state.activeTab];
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        node: meta.node,
+        [meta.arrayKey]: state.data[state.activeTab] || []
+      };
+      downloadFile(`${meta.node}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;');
+    }
+
+    function parseCsvRows(text) {
+      const rows = [];
+      let row = [];
+      let cell = '';
+      let inQuotes = false;
+      const clean = text.replace(/^\uFEFF/, '');
+
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i];
+        const next = clean[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            cell += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cell += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          row.push(cell);
+          cell = '';
+        } else if (ch === '\n' || (ch === '\r' && next === '\n')) {
+          if (ch === '\r') i++;
+          row.push(cell);
+          if (row.some((c) => c.trim() !== '')) rows.push(row);
+          row = [];
+          cell = '';
+        } else {
+          cell += ch;
+        }
+      }
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell);
+        if (row.some((c) => c.trim() !== '')) rows.push(row);
+      }
+      return rows;
+    }
+
+    function handleFileImport(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const meta = TAB_META[state.activeTab];
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        try {
+          const text = String(reader.result || '');
+          let importedItems = [];
+
+          if (file.name.toLowerCase().endsWith('.json')) {
+            const parsed = JSON.parse(text);
+            const rawList = Array.isArray(parsed)
+              ? parsed
+              : (Array.isArray(parsed[meta.arrayKey]) ? parsed[meta.arrayKey] : Object.values(parsed));
+            importedItems = meta.kind === 'vocab'
+              ? rawList.filter((x) => x && (x.word || x.ru)).map((x) => normalizeVocabCard(x, meta.lang))
+              : rawList.filter((x) => x && (x.lemma || x.ru)).map((x) => normalizeVerbItem(x, meta.lang));
+          } else {
+            const rows = parseCsvRows(text);
+            if (rows.length < 2) throw new Error('Файл CSV пуст.');
+            const headers = rows[0].map((h) => h.trim());
+            const objs = rows.slice(1).map((r) => {
+              const obj = {};
+              headers.forEach((h, idx) => { obj[h] = (r[idx] || '').trim(); });
+              return obj;
+            });
+
+            if (meta.kind === 'vocab') {
+              importedItems = objs
+                .filter((o) => o.word || o.ru)
+                .map((o) => normalizeVocabCard(o, meta.lang));
+            } else if (meta.lang === 'nl') {
+              importedItems = objs
+                .filter((o) => o.lemma || o.ru)
+                .map((o) => {
+                  let parsedExamples = [];
+                  let parsedFormsFsrs = undefined;
+                  if (o.examplesJson) {
+                    try { parsedExamples = JSON.parse(o.examplesJson); } catch (err) {}
+                  }
+                  if (o.fsrsFormsJson) {
+                    try { parsedFormsFsrs = JSON.parse(o.fsrsFormsJson); } catch (err) {}
+                  }
+                  return normalizeVerbItem({
+                    id: o.id,
+                    lemma: o.lemma,
+                    ru: o.ru,
+                    auxiliary: o.auxiliary ? o.auxiliary.split('/').map((s) => s.trim()) : ['hebben'],
+                    forms: {
+                      v1: o.lemma,
+                      presIk: o.presIk || '',
+                      presJij: o.presJij || '',
+                      presU: o.presJij || '',
+                      presHij: o.presJij || '',
+                      presWij: o.presWij || o.lemma,
+                      presZijPl: o.presWij || o.lemma,
+                      pastSg: o.pastSg || '',
+                      pastPl: o.pastPl || '',
+                      participle: o.participle || ''
+                    },
+                    examples: parsedExamples,
+                    fsrs: parsedFormsFsrs ? { forms: parsedFormsFsrs } : undefined
+                  }, 'nl');
+                });
+            } else {
+              importedItems = objs
+                .filter((o) => o.lemma || o.ru)
+                .map((o) => {
+                  let parsedExamples = [];
+                  let parsedFormsFsrs = undefined;
+                  if (o.examplesJson) {
+                    try { parsedExamples = JSON.parse(o.examplesJson); } catch (err) {}
+                  }
+                  if (o.fsrsFormsJson) {
+                    try { parsedFormsFsrs = JSON.parse(o.fsrsFormsJson); } catch (err) {}
+                  }
+                  return normalizeVerbItem({
+                    id: o.id,
+                    lemma: o.lemma,
+                    ru: o.ru,
+                    forms: { v1: o.v1 || o.lemma, v2: o.v2 || '', v3: o.v3 || '' },
+                    examples: parsedExamples,
+                    fsrs: parsedFormsFsrs ? { forms: parsedFormsFsrs } : undefined
+                  }, meta.lang);
+                });
+            }
+          }
+
+          if (importedItems.length === 0) {
+            throw new Error('Не удалось распознать записи в файле.');
+          }
+
+          state.data[state.activeTab] = meta.kind === 'verbs'
+            ? mergeVerbListWithExisting(importedItems, state.data[state.activeTab], meta.lang)
+            : importedItems;
+          markTabDirty(state.activeTab);
+          renderAll();
+          setStatus(`Импортировано записей: ${importedItems.length}. Нажмите «⬆ Сохранить вкладку в БД» для записи на сервер.`);
+        } catch (err) {
+          setStatus(`Ошибка импорта: ${err.message || err}`, true);
+        } finally {
+          e.target.value = '';
+        }
+      };
+
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function bindEvents() {
+      document.getElementById('btn-toggle-conn').addEventListener('click', () => {
+        state.connPanelOpen = !state.connPanelOpen;
+        renderAll();
+      });
+
+      document.getElementById('cfg-db-url').addEventListener('change', (e) => {
+        state.dbUrl = e.target.value.trim();
+        saveLocalCache();
+      });
+      document.getElementById('cfg-api-key').addEventListener('change', (e) => {
+        state.apiKey = e.target.value.trim();
+        state.idToken = '';
+        saveLocalCache();
+      });
+      document.getElementById('cfg-email').addEventListener('change', (e) => {
+        state.email = e.target.value.trim();
+        state.idToken = '';
+        saveLocalCache();
+      });
+      document.getElementById('cfg-password').addEventListener('change', (e) => {
+        state.password = e.target.value;
+        state.idToken = '';
+        saveLocalCache();
+      });
+
+      document.getElementById('btn-pull-all').addEventListener('click', () => pullAllFromFirebase());
+      document.getElementById('btn-push-tab').addEventListener('click', () => pushActiveTabToFirebase());
+
+      document.querySelectorAll('#tabs-bar button[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-tab');
+          if (!TAB_META[tab]) return;
+          state.activeTab = tab;
+          state.filter = 'all';
+          saveLocalCache();
+          renderAll();
+        });
+      });
+
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderTable();
+      });
+
+      document.getElementById('filter-select').addEventListener('change', (e) => {
+        state.filter = e.target.value;
+        renderTable();
+      });
+
+      document.getElementById('sort-select').addEventListener('change', (e) => {
+        state.sort = e.target.value;
+        renderTable();
+      });
+
+      document.getElementById('btn-add-row').addEventListener('click', () => openEditModal(null));
+      document.getElementById('btn-close-modal').addEventListener('click', () => closeEditModal());
+      document.getElementById('btn-cancel-modal').addEventListener('click', () => closeEditModal());
+      document.getElementById('edit-form').addEventListener('submit', handleModalSubmit);
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => exportCurrentTabCsv());
+      document.getElementById('btn-export-json').addEventListener('click', () => exportCurrentTabJson());
+      document.getElementById('file-import').addEventListener('change', handleFileImport);
+
+      document.getElementById('table-body').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const idx = Number(btn.getAttribute('data-idx'));
+        if (!Number.isInteger(idx)) return;
+
+        if (action === 'edit') {
+          openEditModal(idx);
+        } else if (action === 'delete') {
+          state.data[state.activeTab].splice(idx, 1);
+          markTabDirty(state.activeTab);
+          renderAll();
+        } else if (action === 'speak-ex') {
+          const exIdx = Number(btn.getAttribute('data-ex-idx'));
+          const item = state.data[state.activeTab][idx];
+          const ex = item && item.examples && item.examples[exIdx];
+          if (ex && ex.nl) {
+            speakText(ex.nl, TAB_META[state.activeTab].speechLang);
+          }
+        }
+      });
+    }
+
+    async function init() {
+      loadLocalCache();
+      bindEvents();
+      renderAll();
+      await pullAllFromFirebase();
+    }
+
+    init();
+  </script>
+</body>
+</html>
