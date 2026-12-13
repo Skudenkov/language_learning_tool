@@ -147,7 +147,7 @@ test('Старое название, пропуск и три попытки п�
   await page.goto('/trainer-стабильный.html');
   await page.locator('#open-sentences').click();
   await expect(page.locator('#sentence-course option:checked')).toHaveText('Mond4');
-  const skip = page.getByRole('button', { name: 'Пропустить', exact: true });
+  const skip = page.getByRole('button', { name: '🤷 Не знаю', exact: true });
   const action = page.locator('#sentence-action');
   await skip.click();
   await expect(page.locator('#sentence-status')).toContainText(task.answers[0]);
