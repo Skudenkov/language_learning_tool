@@ -1,0 +1,12 @@
+#!/bin/zsh
+set -u
+
+APP_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+TARGET="$APP_ROOT/Dictionary app.html"
+
+if [[ ! -f "$TARGET" ]]; then
+  osascript -e 'display alert "Language Learning Tool" message "Не найден файл Dictionary app.html рядом с приложением." as critical'
+  exit 1
+fi
+
+open "$TARGET"
