@@ -2,6 +2,15 @@
   const el = id => document.getElementById(id);
   const input = el('sentence-input');
   const action = el('sentence-action');
+  const skip = el('sentence-skip');
+  const feedback = el('sentence-feedback');
+  let mistakes = 0;
+  const titles = new Map([
+    ['H3 • Een dag uit mijn leven', 'Sch3 • Een dag uit mijn leven'],
+    ['H4 • Wie was dat?', 'Sch4 • Wie was dat?'],
+    ['H4 • Helemaal zen', 'Mond4 • Helemaal zen'],
+    ['H6 • Artiesten in', 'Mond4']
+  ]);
   const status = el('sentence-status');
   const normalize = text => text.normalize('NFC').toLowerCase().replace(/[’‘]/g, "'").replace(/[.,!?]/g, '').trim().replace(/\s+/g, ' ');
   const course = el('sentence-course');
@@ -98,7 +107,7 @@
         return button;
       }));
     }
-    action.disabled = !typing && bank.length > 0;
+    action.disabled = !passed && !typing && bank.length > 0;
   }
 
   function showTask() {
@@ -120,11 +129,72 @@
       if (bank.join(' ') === task.answers[0]) bank.push(bank.shift());
     }
     passed = false;
+    mistakes = 0;
+    feedback.replaceChildren();
+    skip.hidden = false;
     action.hidden = false;
     action.textContent = 'Проверить';
     drawWords();
     if (typing) input.focus();
   }
+
+  // Align words so one omission does not mark the rest of the sentence wrong.
+  function alignWords(words, expected) {
+    const rows = [expected.map((_, j) => j + 1)];
+    rows[0].unshift(0);
+    for (const word of words) {
+      const prev = rows.at(-1);
+      const row = [rows.length];
+      expected.forEach((target, j) => row.push(Math.min(
+        prev[j] + Number(word !== target), prev[j + 1] + 1, row[j] + 1
+      )));
+      rows.push(row);
+    }
+    let i = words.length, j = expected.length;
+    const distance = rows[i][j];
+    const parts = [];
+    while (i || j) {
+      const same = words[i - 1] === expected[j - 1];
+      if (i && j && rows[i][j] === rows[i - 1][j - 1] + Number(!same)) {
+        parts.push({ word: words[--i], same });
+        j--;
+      } else if (i && rows[i][j] === rows[i - 1][j] + 1) {
+        parts.push({ word: words[--i], same: false });
+      } else {
+        parts.push({ word: '___', same: false });
+        j--;
+      }
+    }
+    return { distance, parts: parts.reverse() };
+  }
+
+  function showFeedback(answer, answers) {
+    const words = answer ? answer.split(' ') : [];
+    const best = answers.map(value => alignWords(words, normalize(value).split(' ')))
+      .sort((a, b) => a.distance - b.distance)[0];
+    for (const { word, same } of best.parts) {
+      const span = document.createElement('span');
+      span.textContent = word;
+      span.style.color = same ? 'var(--ok-text)' : 'var(--err-text)';
+      if (!same) span.style.background = 'var(--err-bg)';
+      feedback.append(span, ' ');
+    }
+  }
+
+  function finishTask() {
+    passed = true;
+    input.disabled = true;
+    skip.hidden = true;
+    action.textContent = 'Далее →';
+    drawWords();
+  }
+
+  skip.onclick = () => {
+    feedback.replaceChildren();
+    status.textContent = 'Правильный ответ: ' + currentTask().answers[0];
+    finishTask();
+    action.focus();
+  };
 
   function check() {
     if (passed) {
@@ -139,6 +209,8 @@
     const answer = normalize(typing ? input.value : selected.join(' '));
     passed = task.answers.some(value => normalize(value) === answer);
     status.textContent = passed ? 'Верно!' : task.hint;
+    feedback.replaceChildren();
+    if (!passed && typing && ++mistakes <= 3) showFeedback(answer, task.answers);
     if (!passed && mode.value === 'rule') {
       status.textContent = task.hint + ' Ответ: ' + task.answers[0] + '. Вопрос повторится в конце.';
       if (!retry.has(index)) {
@@ -146,11 +218,7 @@
         lessons.push(lessons[index]);
       }
     }
-    if (passed) {
-      input.disabled = true;
-      action.textContent = 'Дальше →';
-      drawWords();
-    }
+    if (passed) finishTask();
   }
   action.onclick = check;
   input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) check(); };
@@ -161,7 +229,8 @@
     el('sentence-progress').textContent = '';
     for (const id of ['sentence-answer', 'sentence-bank', 'sentence-phrase', 'sentence-hint']) el(id).replaceChildren();
     el('sentence-answer').hidden = true;
-    input.hidden = action.hidden = true;
+    feedback.replaceChildren();
+    input.hidden = action.hidden = skip.hidden = true;
     status.textContent = 'Загрузка заданий…';
     try {
       const auth = await ensureFirebaseAuth();
@@ -171,6 +240,7 @@
       catalog = (Array.isArray(data) ? data : []).filter(lesson =>
         [lesson?.build, lesson?.write].every(task => typeof task?.prompt === 'string' && typeof task.hint === 'string' &&
           Array.isArray(task.answers) && task.answers.length && task.answers.every(a => typeof a === 'string' && a.trim())));
+      catalog = catalog.map(item => ({ ...item, source: titles.get(item.source) || item.source }));
       if (!catalog.length) { status.textContent = 'В словаре пока нет заданий на конструкции.'; return; }
       for (const title of new Set(catalog.map(item => item.source || 'Базовые конструкции'))) course.add(new Option(title, title));
       mode.disabled = course.disabled = false;
