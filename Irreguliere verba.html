@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Irreguliere verba</title>
+  <script src="shared.js"></script>
+  <script src="firebase-client.js"></script>
+  <style>
+    :root { font-family: Inter, system-ui, sans-serif; color: #172033; background: #f4f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; }
+    main { max-width: 1180px; margin: auto; }
+    .card { background: white; border: 1px solid #dfe5ef; border-radius: 18px; padding: 20px; box-shadow: 0 10px 28px #1c31520d; }
+    h1 { margin: 0; font-size: 13px; font-weight: 600; color: #172033; }
+    .muted, #status { color: #64748b; font-size: 13px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 20px 0 14px; }
+    .group { display: inline-flex; gap: 4px; padding: 4px; background: #eef2f7; border-radius: 12px; }
+    button { border: 1px solid #d6deea; background: white; color: #172033; border-radius: 9px; padding: 8px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+    button:hover { border-color: #2563eb; }
+    button.active { background: #2563eb; color: white; border-color: #2563eb; }
+    .spacer { flex: 1; }
+    .settings { display: none; margin: 0 0 14px; padding: 14px; background: #f8fafc; border: 1px solid #dfe5ef; border-radius: 14px; }
+    .settings.open { display: block; }
+    .settings-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+    label { display: flex; flex-direction: column; gap: 5px; color: #64748b; font-size: 12px; }
+    input { width: 100%; padding: 9px 10px; border: 1px solid #d6deea; border-radius: 9px; color: #172033; font: inherit; font-size: 13px; background: white; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    th { text-align: left; background: #f8fafc; color: #475569; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid #e8edf4; vertical-align: top; }
+    th + th, td + td { border-left: 1px solid #e1e7f0; }
+    th { border-right: 1px solid #e1e7f0; }
+    td { font-size: 14px; }
+    tbody tr:hover { background: #f8fbff; }
+    .empty { padding: 35px; text-align: center; color: #64748b; }
+    .column-settings { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .column-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid #d6deea; border-radius: 9px; background: white; cursor: grab; font-size: 12px; }
+    .column-chip.dragging { opacity: .45; }
+    .column-chip input { width: auto; }
+    .filter-title { margin-top: 14px; font-size: 12px; font-weight: 700; color: #475569; }
+    .filters { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+    @media (max-width: 600px) { body { padding: 12px; } .card { padding: 14px; } }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <h1>Irreguliere verba</h1>
+    <div class="toolbar">
+      <div class="group" aria-label="Число">
+        <button data-number="singularis" class="active">singularis</button>
+        <button data-number="pluralis">pluralis</button>
+      </div>
+      <div class="group" aria-label="Форма лица">
+        <button data-person="ik" class="active">ik</button>
+        <button data-person="jij">jij</button>
+        <button data-person="u">u</button>
+        <button data-person="hij">hij / zij / het</button>
+        <button data-person="wij">wij / jullie / zij</button>
+      </div>
+      <span class="spacer"></span>
+      <button id="settings-toggle" title="Настройки подключения" aria-expanded="false">⚙️</button>
+    </div>
+    <div id="settings" class="settings">
+      <div class="filter-title">Разделы и фильтры</div>
+      <div id="filters" class="filters"></div>
+      <div class="settings-grid">
+        <label>Строка подключения (Database URL)<input id="database-url" type="url"></label>
+        <label>Логин<input id="database-email" type="email"></label>
+        <label>Пароль<input id="database-password" type="password"></label>
+      </div>
+      <div class="toolbar" style="margin: 12px 0 0"><button id="settings-save" class="active">Сохранить параметры</button><button id="reload">↻ Загрузить</button><span class="muted">Параметры сохраняются только в этом браузере.</span></div>
+      <div class="muted" style="margin-top: 12px">Столбцы: перетаскивайте названия для изменения порядка, снимайте флажок для скрытия.</div>
+      <div id="column-settings" class="column-settings"></div>
+      <div id="status">Загрузка...</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead id="table-head"></thead>
+        <tbody id="rows"><tr><td colspan="5" class="empty">Загрузка...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+  const DEFAULT_CONFIG = {
+    apiKey: 'AIzaSyB6dGxdy9XvPR6Vzs3qUB2sL_WP4GASK3k',
+    databaseURL: 'https://backend-for-dictionary-default-rtdb.europe-west1.firebasedatabase.app',
+    email: 'skydenkov@gmail.com', password: '12qazewq!!!!!qgsdv_FasQ!!'
+  };
+  let savedConfig = {};
+  try { savedConfig = JSON.parse(localStorage.getItem('irreguliere-verba-connection') || '{}'); } catch (_error) { savedConfig = {}; }
+  const CONFIG = { ...DEFAULT_CONFIG, ...savedConfig };
+  const defaultColumns = [
+    { id: 'lemma', label: 'Infinitief', visible: true },
+    { id: 'ru', label: 'Перевод', visible: true },
+    { id: 'present', label: 'Het present', visible: true },
+    { id: 'perfectum', label: 'Het perfectum', visible: true },
+    { id: 'imperfectum', label: 'Het inperfectum', visible: true }
+  ];
+  let savedColumns = null;
+  try { savedColumns = JSON.parse(localStorage.getItem('irreguliere-verba-columns') || 'null'); } catch (_error) { savedColumns = null; }
+  const state = { number: 'singularis', person: 'ik', verbs: [], filter: 'all', columns: Array.isArray(savedColumns) ? savedColumns : defaultColumns };
+  const esc = window.escapeHtml;
+  const text = (value, fallback = '—') => String(value ?? '').trim() || fallback;
+  const formsOf = v => (v && typeof v.forms === 'object' ? v.forms : v);
+  function form(v, ...keys) {
+    const f = formsOf(v) || {};
+    for (const key of keys) if (f[key] !== undefined && String(f[key]).trim()) return f[key];
+    return '';
+  }
+  function present(v) {
+    const p = state.person;
+    return p === 'ik' ? form(v, 'presIk', 'presentIk', 'ottIk', 'ik')
+      : p === 'jij' ? form(v, 'presJij', 'presentJij', 'ottJij', 'jij', 'presJijU')
+      : p === 'u' ? form(v, 'presU', 'presentU', 'ottU', 'u', 'presJij')
+      : p === 'hij' ? form(v, 'presHij', 'presZij', 'presHijZijHet', 'presentHij', 'ottHij', 'hij_zij_het')
+      : form(v, 'presWij', 'presZijPl', 'presentWij', 'ottWij', 'wij_jullie_zij');
+  }
+  function render() {
+    const rows = document.getElementById('rows');
+    const columns = state.columns.filter(c => c.visible);
+    document.getElementById('table-head').innerHTML = `<tr>${columns.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr>`;
+    const verbs = filteredVerbs();
+    if (!verbs.length) { rows.innerHTML = `<tr><td colspan="${Math.max(columns.length, 1)}" class="empty">Глаголы не найдены</td></tr>`; return; }
+    rows.innerHTML = verbs.map(v => {
+      const f = formsOf(v) || {};
+      const past = state.number === 'singularis'
+        ? form(v, 'pastSg', 'imperfectumSg', 'ovtSg', 'ovt:sg')
+        : form(v, 'pastPl', 'imperfectumPl', 'ovtPl', 'ovt:pl');
+      const values = { lemma: `<strong>${esc(text(v.lemma || f.v1))}</strong>`, ru: esc(text(v.ru || v.translation)), present: esc(text(present(v))), perfectum: esc(text(form(v, 'participle', 'perfectum', 'voltooidDeelwoord', 'v3'))), imperfectum: esc(text(past)) };
+      return `<tr>${columns.map(c => `<td>${values[c.id]}</td>`).join('')}</tr>`;
+    }).join('');
+  }
+  const VERB_FORM_KEYS = ['ott:ik', 'ott:jij_u', 'ott:hij_zij_het', 'ott:wij_jullie_zij', 'ovt:sg', 'ovt:pl', 'perfectum:perfectum'];
+  function categoryOf(v) { return String(v.category || '').trim(); }
+  function contoursOf(v) {
+    const forms = v && v.fsrs && v.fsrs.forms;
+    if (!forms || typeof forms !== 'object') return [];
+    return VERB_FORM_KEYS.flatMap(key => {
+      const form = forms[key];
+      if (!form || typeof form !== 'object') return [];
+      const spelling = form.spelling;
+      return spelling && typeof spelling === 'object' ? [spelling] : [];
+    });
+  }
+  function isDue(v) {
+    const now = Date.now();
+    const contours = contoursOf(v);
+    return contours.some(c => c.status === 'new' || (c.due || 0) <= now);
+  }
+  function isHard(v) {
+    return contoursOf(v).some(c => (c.lapses || 0) > 0 || (c.difficulty || 5) >= 6.8);
+  }
+  function filteredVerbs() {
+    if (state.filter === 'due') return state.verbs.filter(isDue);
+    if (state.filter === 'hard') return state.verbs.filter(isHard);
+    if (state.filter.startsWith('category:')) return state.verbs.filter(v => categoryOf(v) === state.filter.slice(9));
+    return state.verbs;
+  }
+  function renderFilters() {
+    const categories = ['Текст и структура', 'Оценка и проблемы', 'Люди и качества', 'Разговорные и образные'];
+    const items = [
+      ['all', `Все слова (${state.verbs.length})`],
+      ['due', `К повтору сейчас (${state.verbs.filter(isDue).length})`],
+      ['hard', `Сложные (FSRS) (${state.verbs.filter(isHard).length})`],
+      ...categories.map(c => [`category:${c}`, `${c} (${state.verbs.filter(v => categoryOf(v) === c).length})`])
+    ];
+    document.getElementById('filters').innerHTML = items.map(([id, label]) => `<button type="button" class="${state.filter === id ? 'active' : ''}" data-filter="${esc(id)}">${esc(label)}</button>`).join('');
+    document.querySelectorAll('[data-filter]').forEach(button => button.onclick = () => { state.filter = button.dataset.filter; renderFilters(); render(); });
+  }
+  function renderColumnSettings() {
+    document.getElementById('column-settings').innerHTML = state.columns.map((c, i) => `<label class="column-chip" draggable="true" data-column-index="${i}"><span>☷</span><input type="checkbox" data-column-visible="${c.id}" ${c.visible ? 'checked' : ''}>${esc(c.label)}</label>`).join('');
+    document.querySelectorAll('[data-column-visible]').forEach(input => input.onchange = () => { state.columns.find(c => c.id === input.dataset.columnVisible).visible = input.checked; saveColumns(); render(); });
+    let dragged;
+    document.querySelectorAll('[data-column-index]').forEach(chip => {
+      chip.ondragstart = () => { dragged = Number(chip.dataset.columnIndex); chip.classList.add('dragging'); };
+      chip.ondragend = () => chip.classList.remove('dragging');
+      chip.ondragover = event => event.preventDefault();
+      chip.ondrop = event => { event.preventDefault(); const target = Number(chip.dataset.columnIndex); if (dragged === target) return; const [item] = state.columns.splice(dragged, 1); state.columns.splice(target, 0, item); saveColumns(); renderColumnSettings(); render(); };
+    });
+  }
+  function saveColumns() { try { localStorage.setItem('irreguliere-verba-columns', JSON.stringify(state.columns)); } catch (_error) {} }
+  async function load() {
+    const status = document.getElementById('status'); status.textContent = 'Загрузка из Firebase...';
+    try {
+      const auth = await FirebaseClient.signInWithPassword(CONFIG);
+      const url = FirebaseClient.nodeUrl({ baseUrl: CONFIG.databaseURL, uid: auth.uid, idToken: auth.idToken, nodeName: 'Irregular_verbs_nl' });
+      const payload = await FirebaseClient.requestJson(url);
+      const list = Array.isArray(payload) ? payload : Array.isArray(payload?.verbs) ? payload.verbs : Object.values(payload || {});
+      state.verbs = list.filter(v => v && typeof v === 'object' && (v.lemma || v.forms)).sort((a, b) => String(a.lemma || '').localeCompare(String(b.lemma || ''), 'nl'));
+      status.textContent = `Загружено: ${state.verbs.length}`; renderFilters(); render();
+    } catch (error) { status.textContent = `Ошибка загрузки: ${error.message || error}`; document.getElementById('rows').innerHTML = '<tr><td colspan="5" class="empty">Не удалось загрузить данные</td></tr>'; }
+  }
+  function fillSettings() {
+    document.getElementById('database-url').value = CONFIG.databaseURL;
+    document.getElementById('database-email').value = CONFIG.email;
+    document.getElementById('database-password').value = CONFIG.password;
+  }
+  document.getElementById('settings-toggle').onclick = () => {
+    const panel = document.getElementById('settings');
+    const open = panel.classList.toggle('open');
+    document.getElementById('settings-toggle').setAttribute('aria-expanded', String(open));
+  };
+  document.getElementById('settings-save').onclick = () => {
+    CONFIG.databaseURL = document.getElementById('database-url').value.trim();
+    CONFIG.email = document.getElementById('database-email').value.trim();
+    CONFIG.password = document.getElementById('database-password').value;
+    try { localStorage.setItem('irreguliere-verba-connection', JSON.stringify(CONFIG)); } catch (_error) { /* file:// may disable storage */ }
+    document.getElementById('status').textContent = 'Параметры подключения сохранены.';
+  };
+  document.querySelectorAll('[data-number]').forEach(b => b.onclick = () => { state.number = b.dataset.number; document.querySelectorAll('[data-number]').forEach(x => x.classList.toggle('active', x === b)); render(); });
+  document.querySelectorAll('[data-person]').forEach(b => b.onclick = () => { state.person = b.dataset.person; document.querySelectorAll('[data-person]').forEach(x => x.classList.toggle('active', x === b)); render(); });
+  document.getElementById('reload').onclick = load; fillSettings(); renderFilters(); renderColumnSettings(); render(); load();
+</script>
+</body>
+</html>
