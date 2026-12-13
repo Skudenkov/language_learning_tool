@@ -20,7 +20,8 @@
         "lees ik"
       ],
       "hint": "Группу времени считаем одной позицией; затем идут личный глагол и подлежащее."
-    }
+    },
+    "topic": "Порядок слов: прямой"
   },
   {
     "build": {
@@ -44,7 +45,8 @@
         "Gisteren werkte ik."
       ],
       "hint": "Вынесенное вперёд обстоятельство занимает место перед глаголом; ik переходит за werkte."
-    }
+    },
+    "topic": "Инверсия с обстоятельством времени"
   },
   {
     "build": {
@@ -67,7 +69,8 @@
         "Toen ik klein was"
       ],
       "hint": "В главном предложении was стоит после ik, а в придаточном — после klein."
-    }
+    },
+    "topic": "Придаточное с toen"
   },
   {
     "build": {
@@ -90,7 +93,8 @@
         "terwijl"
       ],
       "hint": "За союзом terwijl идёт целое предложение с подлежащим и глаголом."
-    }
+    },
+    "topic": "Одновременность: terwijl"
   },
   {
     "build": {
@@ -114,7 +118,8 @@
         "omdat ik ziek was"
       ],
       "hint": "После omdat личная форма was уходит в конец придаточного."
-    }
+    },
+    "topic": "Причина: omdat"
   },
   {
     "build": {
@@ -138,7 +143,8 @@
         "Wij haasten ons."
       ],
       "hint": "У глагола меняется число, а возвратным местоимением для wij будет ons."
-    }
+    },
+    "topic": "Возвратный глагол"
   },
   {
     "build": {
@@ -161,7 +167,8 @@
         "Ontspan je!"
       ],
       "hint": "В команде подлежащее исчезает, но возвратное je остаётся."
-    }
+    },
+    "topic": "Imperatief"
   },
   {
     "source": "Sch3 • Een dag uit mijn leven",
@@ -185,7 +192,8 @@
         "Eerst poetste ik mijn tanden."
       ],
       "hint": "После Eerst глагол poetste остаётся на второй позиции."
-    }
+    },
+    "topic": "Инверсия и последовательность"
   },
   {
     "source": "Sch3 • Een dag uit mijn leven",
@@ -209,7 +217,8 @@
         "luisterden"
       ],
       "hint": "В imperfectum множественное число отличается окончанием -n: luisterde → luisterden."
-    }
+    },
+    "topic": "Imperfectum: число"
   },
   {
     "source": "Sch3 • Een dag uit mijn leven",
@@ -233,7 +242,8 @@
         "De kinderen vervelen zich."
       ],
       "hint": "Дети — третье лицо множественного числа; здесь нужно zich, а не ons."
-    }
+    },
+    "topic": "Возвратный глагол"
   },
   {
     "source": "Sch4 • Wie was dat?",
@@ -257,7 +267,8 @@
         "klein was"
       ],
       "hint": "Признак klein ставится перед личным глаголом was."
-    }
+    },
+    "topic": "Придаточное с toen"
   },
   {
     "source": "Sch4 • Wie was dat?",
@@ -281,7 +292,8 @@
         "ging de bel"
       ],
       "hint": "Начальное придаточное уже заняло первую позицию. Главное начинается с ging."
-    }
+    },
+    "topic": "Одновременность: terwijl"
   },
   {
     "source": "Sch4 • Wie was dat?",
@@ -305,7 +317,8 @@
         "tijdens de wedstrijd"
       ],
       "hint": "Tijdens — предлог: после него достаточно именной группы."
-    }
+    },
+    "topic": "Предлог tijdens"
   },
   {
     "source": "Mond4 • Helemaal zen",
@@ -329,7 +342,8 @@
         "Na het werk ontspannen we ons."
       ],
       "hint": "После обстоятельства порядок такой: ontspannen + we + ons."
-    }
+    },
+    "topic": "Возвратный глагол с инверсией"
   },
   {
     "source": "Mond4 • Helemaal zen",
@@ -353,7 +367,8 @@
         "Geef je lichaam rust!"
       ],
       "hint": "Основа geven пишется geef с долгим ee; в обычной команде -t не добавляется."
-    }
+    },
+    "topic": "Imperatief"
   },
   {
     "source": "Mond4 • Helemaal zen",
@@ -377,7 +392,8 @@
         "Ik wandel omdat ik stress heb."
       ],
       "hint": "В придаточном дополнение stress идёт перед heb."
-    }
+    },
+    "topic": "Причина: omdat"
   },
   {
     "source": "Mond4",
@@ -401,7 +417,8 @@
         "Later schilderde Frida portretten."
       ],
       "hint": "После Later не ставим Frida сразу: место перед подлежащим занимает schilderde."
-    }
+    },
+    "topic": "Инверсия с обстоятельством времени"
   },
   {
     "source": "Mond4",
@@ -427,7 +444,8 @@
         "omdat ik van muziek houd"
       ],
       "hint": "Предлог van остаётся рядом с muziek, а hou или houd переходит в конец."
-    }
+    },
+    "topic": "Причина: omdat"
   },
   {
     "source": "Mond4",
@@ -451,7 +469,8 @@
         "toen"
       ],
       "hint": "Toen вводит придаточное об отдельном моменте в прошлом; tijdens требует именной группы."
-    }
+    },
+    "topic": "Придаточное с toen"
   },
   {
     "source": "Sch3 • Een dag uit mijn leven",
@@ -793,7 +812,7 @@
   },
   {
     "source": "Mond4 • Helemaal zen",
-    "topic": "Отделяемый императив",
+    "topic": "Imperatief",
     "build": {
       "prompt": "Сделай глубокий вдох. Используй diep inademen.",
       "answers": [
@@ -1472,7 +1491,8 @@
         "zich"
       ],
       "hint": "Для 3-го лица единственного числа (hij/zij/u) возвратное местоимение всегда zich."
-    }
+    },
+    "topic": "Возвратный глагол"
   },
   {
     "build": {
@@ -1496,7 +1516,8 @@
         "Jullie haasten je naar school."
       ],
       "hint": "Форма глагола haasten остаётся прежней, а ons меняется на je."
-    }
+    },
+    "topic": "Возвратность: we и jullie"
   },
   {
     "build": {
@@ -1520,7 +1541,8 @@
         "verveelde"
       ],
       "hint": "l не входит в SoFT KeTcHUP → основа verveel + de = verveelde."
-    }
+    },
+    "topic": "Возвратный глагол в imperfectum"
   },
   {
     "build": {
@@ -1547,7 +1569,8 @@
         "schrijft zich in"
       ],
       "hint": "Личный глагол schrijft, затем возвратное местоимение zich, затем отделяемая приставка in."
-    }
+    },
+    "topic": "Возвратный глагол с отделяемой приставкой"
   },
   {
     "build": {
@@ -1573,7 +1596,8 @@
         "waste"
       ],
       "hint": "Основа was оканчивается на s (из SoFT KeTcHUP) → добавляем -te: waste."
-    }
+    },
+    "topic": "Возвратный глагол в imperfectum"
   },
   {
     "build": {
@@ -1598,7 +1622,8 @@
         "amuseerde"
       ],
       "hint": "Буква r не входит в SoFT KeTcHUP, поэтому окончание -de."
-    }
+    },
+    "topic": "Imperfectum: -te / -de"
   },
   {
     "build": {
@@ -1623,7 +1648,8 @@
         "douchte"
       ],
       "hint": "ch входит в SoFT KeTcHUP → douch + te = douchte."
-    }
+    },
+    "topic": "Возвратный глагол в imperfectum"
   },
   {
     "build": {
@@ -1648,7 +1674,8 @@
         "installeerde"
       ],
       "hint": "r не входит в SoFT KeTcHUP → installeerde."
-    }
+    },
+    "topic": "Imperfectum: -te / -de"
   },
   {
     "build": {
@@ -1672,7 +1699,8 @@
         "voel jij je"
       ],
       "hint": "После Hoe идёт глагол voel (без -t перед je), затем подлежащее je и возвратное местоимение je."
-    }
+    },
+    "topic": "Возвратный вопрос"
   },
   {
     "build": {
@@ -1698,7 +1726,8 @@
         "mij"
       ],
       "hint": "Для ik возвратное местоимение — me (или mij)."
-    }
+    },
+    "topic": "Возвратность и модальный глагол"
   },
   {
     "build": {
@@ -1722,7 +1751,8 @@
         "je je"
       ],
       "hint": "Первое je — подлежащее «ты», второе je — возвратное местоимение."
-    }
+    },
+    "topic": "Возвратный вопрос"
   },
   {
     "build": {
@@ -1750,7 +1780,8 @@
         "mij"
       ],
       "hint": "Для ik возвратное местоимение — me (или mij)."
-    }
+    },
+    "topic": "Возвратный глагол с отделяемой приставкой"
   },
   {
     "build": {
@@ -1774,7 +1805,8 @@
         "je"
       ],
       "hint": "С jullie всегда используется je."
-    }
+    },
+    "topic": "Возвратность: we и jullie"
   },
   {
     "build": {
@@ -1798,7 +1830,8 @@
         "amuseer"
       ],
       "hint": "Убираем -en и сохраняем долгий звук ee: amuseer."
-    }
+    },
+    "topic": "Возвратный глагол"
   },
   {
     "build": {
@@ -1822,7 +1855,8 @@
         "douchte Dana zich"
       ],
       "hint": "Сначала личный глагол, затем подлежащее, затем возвратное местоимение zich."
-    }
+    },
+    "topic": "Возвратность и инверсия"
   },
   {
     "build": {
@@ -1845,7 +1879,8 @@
         "Eerst studeerde Felix op school."
       ],
       "hint": "Eerst занимает 1-ю позицию, поэтому studeerde и Felix меняются местами."
-    }
+    },
+    "topic": "Инверсия и последовательность"
   },
   {
     "build": {
@@ -1869,7 +1904,8 @@
         "Dan maakte hij"
       ],
       "hint": "Structuurwoord → личный глагол → подлежащее."
-    }
+    },
+    "topic": "Инверсия и последовательность"
   },
   {
     "build": {
@@ -1893,7 +1929,8 @@
         "Hij huurde daarna een huis."
       ],
       "hint": "При обычном порядке: подлежащее (Hij) + глагол (huurde) + structuurwoord (daarna)."
-    }
+    },
+    "topic": "Инверсия и последовательность"
   },
   {
     "build": {
@@ -1917,7 +1954,8 @@
         "luisterde hij"
       ],
       "hint": "После ondertussen нужна инверсия: сначала глагол, потом подлежащее."
-    }
+    },
+    "topic": "Одновременность: ondertussen"
   },
   {
     "build": {
@@ -1942,7 +1980,8 @@
         "terwijl"
       ],
       "hint": "Перед целым предложением с подлежащим и глаголом (ik poetste) используется союз terwijl."
-    }
+    },
+    "topic": "Выбор: terwijl / tijdens"
   },
   {
     "build": {
@@ -1966,7 +2005,8 @@
         "tijdens"
       ],
       "hint": "Tijdens — предлог, он используется перед существительным (het koken), а terwijl — перед предложением с глаголом."
-    }
+    },
+    "topic": "Выбор: terwijl / tijdens"
   },
   {
     "build": {
@@ -1989,7 +2029,8 @@
         "Ten slotte wandelde Dana"
       ],
       "hint": "Ten slotte (1) → глагол wandelde (2) → подлежащее Dana (3)."
-    }
+    },
+    "topic": "Инверсия и последовательность"
   },
   {
     "build": {
@@ -2012,7 +2053,8 @@
         "sportte"
       ],
       "hint": "t входит в SoFT KeTcHUP → sport + te = sportte (две t)."
-    }
+    },
+    "topic": "Инверсия и imperfectum"
   },
   {
     "build": {
@@ -2035,7 +2077,8 @@
         "Daarna speelde Evelyn gitaar."
       ],
       "hint": "Daarna переносится в начало, а speelde остаётся на 2-м месте перед Evelyn."
-    }
+    },
+    "topic": "Инверсия и последовательность"
   },
   {
     "build": {
@@ -2061,7 +2104,8 @@
         "tijdens"
       ],
       "hint": "de reis — существительное, поэтому используется предлог tijdens."
-    }
+    },
+    "topic": "Выбор: terwijl / tijdens"
   },
   {
     "build": {
@@ -2085,7 +2129,8 @@
         "Eerst"
       ],
       "hint": "Для первого действия в последовательности используется Eerst."
-    }
+    },
+    "topic": "Инверсия и последовательность"
   },
   {
     "build": {
@@ -2110,7 +2155,8 @@
         "Zij dansten dan op het feest."
       ],
       "hint": "Подлежащее Ze на 1-м месте, затем глагол dansten, затем structuurwoord dan."
-    }
+    },
+    "topic": "Инверсия и последовательность"
   },
   {
     "build": {
@@ -2133,7 +2179,8 @@
         "werkte ik thuis"
       ],
       "hint": "После ondertussen сначала идёт глагол werkte, затем подлежащее ik."
-    }
+    },
+    "topic": "Одновременность: terwijl и ondertussen"
   },
   {
     "build": {
@@ -2157,7 +2204,8 @@
         "Ten slotte"
       ],
       "hint": "Для завершающего действия в рассказе используется Ten slotte."
-    }
+    },
+    "topic": "Инверсия и последовательность"
   },
   {
     "build": {
@@ -2180,6 +2228,343 @@
         "Na het eten kijk ik een beetje televisie."
       ],
       "hint": "Выносим Na het eten вперёд и ставим kijk перед ik."
+    },
+    "topic": "Инверсия и последовательность"
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste een halfuur lopen.",
+      "answers": [
+        "Loop een halfuur."
+      ],
+      "hint": "Используй основу глагола lopen (без -en и без подлежащего)."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste een halfuur lopen.",
+      "answers": [
+        "Loop een halfuur."
+      ],
+      "hint": "Используй основу глагола lopen (без -en и без подлежащего)."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste een halfuur lopen.",
+      "answers": [
+        "Loop een halfuur."
+      ],
+      "hint": "Используй основу глагола lopen (без -en и без подлежащего)."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste met een vriend wandelen.",
+      "answers": [
+        "Wandel met een vriend."
+      ],
+      "hint": "Используй основу глагола wandelen (без -en)."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste met een vriend wandelen.",
+      "answers": [
+        "Wandel met een vriend."
+      ],
+      "hint": "Используй основу глагола wandelen (без -en)."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste met een vriend wandelen.",
+      "answers": [
+        "Wandel met een vriend."
+      ],
+      "hint": "Используй основу глагола wandelen (без -en)."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste de trap nemen.",
+      "answers": [
+        "Neem de trap."
+      ],
+      "hint": "Основа глагола nemen с долгим гласным пишется с двумя e: neem."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste de trap nemen.",
+      "answers": [
+        "Neem de trap."
+      ],
+      "hint": "Основа глагола nemen с долгим гласным пишется с двумя e: neem."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste de trap nemen.",
+      "answers": [
+        "Neem de trap."
+      ],
+      "hint": "Основа глагола nemen с долгим гласным пишется с двумя e: neem."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste voldoende slapen.",
+      "answers": [
+        "Slaap voldoende."
+      ],
+      "hint": "Основа глагола slapen с долгим гласным пишется с двумя a: slaap."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste voldoende slapen.",
+      "answers": [
+        "Slaap voldoende."
+      ],
+      "hint": "Основа глагола slapen с долгим гласным пишется с двумя a: slaap."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste voldoende slapen.",
+      "answers": [
+        "Slaap voldoende."
+      ],
+      "hint": "Основа глагола slapen с долгим гласным пишется с двумя a: slaap."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste mediteren.",
+      "answers": [
+        "Mediteer."
+      ],
+      "hint": "Основа глагола mediteren с долгим гласным пишется с двумя e: mediteer."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste mediteren.",
+      "answers": [
+        "Mediteer."
+      ],
+      "hint": "Основа глагола mediteren с долгим гласным пишется с двумя e: mediteer."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste mediteren.",
+      "answers": [
+        "Mediteer."
+      ],
+      "hint": "Основа глагола mediteren с долгим гласным пишется с двумя e: mediteer."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste aan yoga doen.",
+      "answers": [
+        "Doe aan yoga."
+      ],
+      "hint": "Для глагола doen повелительная форма — основа doe."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste aan yoga doen.",
+      "answers": [
+        "Doe aan yoga."
+      ],
+      "hint": "Для глагола doen повелительная форма — основа doe."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste aan yoga doen.",
+      "answers": [
+        "Doe aan yoga."
+      ],
+      "hint": "Для глагола doen повелительная форма — основа doe."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste ademhalingsoefeningen doen.",
+      "answers": [
+        "Doe ademhalingsoefeningen."
+      ],
+      "hint": "Повелительная форма от doen — doe, подлежащее не нужно."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste ademhalingsoefeningen doen.",
+      "answers": [
+        "Doe ademhalingsoefeningen."
+      ],
+      "hint": "Повелительная форма от doen — doe, подлежащее не нужно."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste ademhalingsoefeningen doen.",
+      "answers": [
+        "Doe ademhalingsoefeningen."
+      ],
+      "hint": "Повелительная форма от doen — doe, подлежащее не нужно."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste je gsm af en toe wegleggen.",
+      "answers": [
+        "Leg je gsm af en toe weg."
+      ],
+      "hint": "У глагола wegleggen отделяемая приставка weg уходит в конец предложения."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste je gsm af en toe wegleggen.",
+      "answers": [
+        "Leg je gsm af en toe weg."
+      ],
+      "hint": "У глагола wegleggen отделяемая приставка weg уходит в конец предложения."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste je gsm af en toe wegleggen.",
+      "answers": [
+        "Leg je gsm af en toe weg."
+      ],
+      "hint": "У глагола wegleggen отделяемая приставка weg уходит в конец предложения."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste een boek lezen.",
+      "answers": [
+        "Lees een boek."
+      ],
+      "hint": "Основа глагола lezen: долгий гласный (ee) и z меняется на s -> lees."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste een boek lezen.",
+      "answers": [
+        "Lees een boek."
+      ],
+      "hint": "Основа глагола lezen: долгий гласный (ee) и z меняется на s -> lees."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste een boek lezen.",
+      "answers": [
+        "Lees een boek."
+      ],
+      "hint": "Основа глагола lezen: долгий гласный (ee) и z меняется на s -> lees."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste je kinderen knuffelen.",
+      "answers": [
+        "Knuffel je kinderen."
+      ],
+      "hint": "Используй основу глагола knuffelen (без -en)."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste je kinderen knuffelen.",
+      "answers": [
+        "Knuffel je kinderen."
+      ],
+      "hint": "Используй основу глагола knuffelen (без -en)."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste je kinderen knuffelen.",
+      "answers": [
+        "Knuffel je kinderen."
+      ],
+      "hint": "Используй основу глагола knuffelen (без -en)."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste naar muziek luisteren.",
+      "answers": [
+        "Luister naar muziek."
+      ],
+      "hint": "Используй основу глагола luisteren (без -en)."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste naar muziek luisteren.",
+      "answers": [
+        "Luister naar muziek."
+      ],
+      "hint": "Используй основу глагола luisteren (без -en)."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste naar muziek luisteren.",
+      "answers": [
+        "Luister naar muziek."
+      ],
+      "hint": "Используй основу глагола luisteren (без -en)."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste een gezelschapsspel spelen.",
+      "answers": [
+        "Speel een gezelschapsspel."
+      ],
+      "hint": "Основа глагола spelen с долгим гласным пишется с двумя e: speel."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste een gezelschapsspel spelen.",
+      "answers": [
+        "Speel een gezelschapsspel."
+      ],
+      "hint": "Основа глагола spelen с долгим гласным пишется с двумя e: speel."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste een gezelschapsspel spelen.",
+      "answers": [
+        "Speel een gezelschapsspel."
+      ],
+      "hint": "Основа глагола spelen с долгим гласным пишется с двумя e: speel."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste tekenlessen nemen.",
+      "answers": [
+        "Neem tekenlessen."
+      ],
+      "hint": "Основа глагола nemen с долгим гласным пишется с двумя e: neem."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste tekenlessen nemen.",
+      "answers": [
+        "Neem tekenlessen."
+      ],
+      "hint": "Основа глагола nemen с долгим гласным пишется с двумя e: neem."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste tekenlessen nemen.",
+      "answers": [
+        "Neem tekenlessen."
+      ],
+      "hint": "Основа глагола nemen с долгим гласным пишется с двумя e: neem."
+    }
+  },
+  {
+    "topic": "Imperatief",
+    "build": {
+      "prompt": "Imperatief voor: Je kunt het beste gaan pottenbakken.",
+      "answers": [
+        "Ga pottenbakken."
+      ],
+      "hint": "Повелительная форма от gaan — основа ga, второй глагол остаётся в инфинитиве в конце."
+    },
+    "write": {
+      "prompt": "Imperatief voor: Je kunt het beste gaan pottenbakken.",
+      "answers": [
+        "Ga pottenbakken."
+      ],
+      "hint": "Повелительная форма от gaan — основа ga, второй глагол остаётся в инфинитиве в конце."
+    },
+    "rule": {
+      "prompt": "Imperatief voor: Je kunt het beste gaan pottenbakken.",
+      "answers": [
+        "Ga pottenbakken."
+      ],
+      "hint": "Повелительная форма от gaan — основа ga, второй глагол остаётся в инфинитиве в конце."
     }
   }
 ]
