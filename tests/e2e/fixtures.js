@@ -1,0 +1,33 @@
+import { test as base, expect } from '@playwright/test';
+
+export const vocab = { words: [
+  { id: 'w1', word: 'apple', ru: 'яблоко', category: 'Еда', example: 'I eat an apple.', exampleRu: 'Я ем яблоко.', fsrs: {} },
+  { id: 'w2', word: 'book', ru: 'книга', category: 'Учёба', fsrs: {} },
+  { id: 'w3', word: 'house', ru: 'дом', category: 'Дом', fsrs: {} },
+  { id: 'w4', word: 'water', ru: 'вода', category: 'Еда', fsrs: {} }
+] };
+
+export const verbs = { verbs: [{ id: 'v1', lemma: 'go', ru: 'идти', forms: { v1: 'go', v2: 'went', v3: 'gone', pres3sg: 'goes' }, examples: [{ en: 'I [[go]] home.', ru: 'Я иду домой.', tense: 'present' }], fsrs: { forms: {} } }] };
+export const nlVerbs = { verbs: [{ id: 'nl1', lemma: 'komen', ru: 'приходить', auxiliary: ['zijn'], forms: { presIk: 'kom', presJij: 'komt', presU: 'komt', presWij: 'komen', presZijPl: 'komen', pastSg: 'kwam', pastPl: 'kwamen', participle: 'gekomen' }, examples: [{ nl: 'Ik [[kom]] vandaag.', ru: 'Я прихожу сегодня.', tense: 'ott', slot: 'ik' }, { nl: 'Ik {{ben}} [[gekomen]].', ru: 'Я пришёл.', tense: 'perfectum', slot: 'perfectum' }], fsrs: { forms: {} } }] };
+
+export const test = base.extend({
+  mockBackend: async ({ page }, use) => {
+    page.on('pageerror', (error) => console.log('PAGE_ERROR', error.message));
+    await page.route('**/*', async (route) => {
+      const url = route.request().url();
+      if (url.includes('identitytoolkit.googleapis.com')) {
+        await route.fulfill({ json: { idToken: 'test-token', localId: 'test-user', expiresIn: '3600' } }); return;
+      }
+      if (url.includes('firebaseio.com') || url.includes('firebasedatabase.app')) {
+        const node = ['En_vocab_trainer', 'Nl_vocab_trainer', 'Fr_vocab_trainer', 'Irregular_verbs_en', 'Irregular_verbs_nl', 'Irregular_verbs_fr'].find((name) => url.includes(`/${name}.json`));
+        const payload = node?.endsWith('_vocab_trainer') ? vocab : node === 'Irregular_verbs_nl' ? nlVerbs : node?.startsWith('Irregular_verbs_') ? verbs : { words: [] };
+        await route.fulfill({ json: payload }); return;
+      }
+      if (url.startsWith('http://127.0.0.1:4173')) { await route.continue(); return; }
+      await route.abort();
+    });
+    await use(page);
+  }
+});
+
+export { expect };

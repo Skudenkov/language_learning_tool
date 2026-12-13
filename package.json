@@ -4,9 +4,11 @@
   "version": "1.0.0",
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "vitest": "^3.2.4"
   }
 }

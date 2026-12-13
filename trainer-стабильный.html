@@ -1865,8 +1865,8 @@
       }
 
       const targetInfo = extractTargetFormFromExample(verb, ex, rawText);
-      const answer = targetInfo && targetInfo.answer ? targetInfo.answer : (verb.lemma || '');
-      const formKey = targetInfo && targetInfo.formKey ? targetInfo.formKey : 'v2';
+      const answer = targetInfo && targetInfo.answer ? targetInfo.answer : '';
+      const formKey = targetInfo && targetInfo.formKey ? targetInfo.formKey : '';
       return {
         broken: broken || !rawText,
         rawText,
@@ -1983,9 +1983,7 @@
         }
       }
 
-      const fallback = f.participle || f.pastSg || f.presIk || f.v2 || f.v3 || verb.lemma;
-      const fallbackKey = f.v3 && fallback === f.v3 ? 'v3' : (f.v2 && fallback === f.v2 ? 'v2' : 'v1');
-      return { answer: fallback, tense: (ex && ex.tense) || '', formKey: fallbackKey };
+      return { answer: '', tense: (ex && ex.tense) || '', formKey: '' };
     }
 
     function maskSentenceWithBlank(sentence, answer) {
@@ -2267,10 +2265,10 @@
         };
 
         const presByGroup = {
-          jij: f.presJij || f.presIk || verb.lemma,
-          u: f.presU || f.presJij || verb.lemma,
-          wij: f.presWij || f.v1 || verb.lemma,
-          zij_pl: f.presZijPl || f.presWij || f.v1 || verb.lemma
+          jij: f.presJij,
+          u: f.presU,
+          wij: f.presWij,
+          zij_pl: f.presZijPl
         };
 
         const ottFormKeyByGroup = {
@@ -2280,11 +2278,11 @@
           zij_pl: 'ott:wij_jullie_zij'
         };
 
-        const auxList = Array.isArray(verb.auxiliary) && verb.auxiliary.length > 0
-          ? verb.auxiliary
-          : (typeof verb.auxiliary === 'string' && verb.auxiliary ? [verb.auxiliary] : ['hebben']);
+        const auxList = Array.isArray(verb.auxiliary)
+          ? verb.auxiliary.filter(Boolean)
+          : (typeof verb.auxiliary === 'string' && verb.auxiliary ? [verb.auxiliary] : []);
         const auxLabel = auxList.join(' / ');
-        const participle = f.participle || verb.lemma;
+        const participle = f.participle;
 
         return {
           kind: 'irregular',
@@ -2316,7 +2314,7 @@
               acceptedPrefixes: auxList
             }
           ],
-          speechText: `${verb.lemma}. ${presByGroup[chosenGroup]}. ${f.pastSg || ''}. ${auxList[0]} ${participle}`
+          speechText: `${verb.lemma}. ${presByGroup[chosenGroup] || ''}. ${f.pastSg || ''}. ${auxList[0] || ''} ${participle || ''}`
         };
       }
 
@@ -2326,11 +2324,11 @@
           lang: 'fr',
           verb,
           fields: [
-            { key: 'v1', formKeys: ['v1'], label: 'Infinitif', placeholder: 'Infinitif', expected: f.v1 || verb.lemma },
+            { key: 'v1', formKeys: ['v1'], label: 'Infinitif', placeholder: 'Infinitif', expected: f.v1 || '' },
             { key: 'v2', formKeys: ['v2'], label: 'Imparfait', placeholder: 'Imparfait (je)', expected: f.v2 || '' },
             { key: 'v3', formKeys: ['v3'], label: 'Participe passé', placeholder: 'Participe passé', expected: f.v3 || '' }
           ],
-          speechText: `${f.v1 || verb.lemma}, ${f.v2 || ''}, ${f.v3 || ''}`
+          speechText: `${f.v1 || ''}, ${f.v2 || ''}, ${f.v3 || ''}`
         };
       }
 
@@ -2339,11 +2337,11 @@
         lang: 'en',
         verb,
         fields: [
-          { key: 'v1', formKeys: ['v1'], label: 'V1 (Infinitive)', placeholder: 'V1', expected: f.v1 || verb.lemma },
+          { key: 'v1', formKeys: ['v1'], label: 'V1 (Infinitive)', placeholder: 'V1', expected: f.v1 || '' },
           { key: 'v2', formKeys: ['v2'], label: 'V2 (Past Simple)', placeholder: 'V2', expected: f.v2 || '' },
           { key: 'v3', formKeys: ['v3'], label: 'V3 (Participle)', placeholder: 'V3', expected: f.v3 || '' }
         ],
-        speechText: `${f.v1 || verb.lemma}, ${f.v2 || ''}, ${f.v3 || ''}`
+        speechText: `${f.v1 || ''}, ${f.v2 || ''}, ${f.v3 || ''}`
       };
     }
 
@@ -2813,19 +2811,17 @@
 
       if (lang === 'nl') {
         const perfectumFromConj = conj.perfectum && conj.perfectum[tabKey];
-        const aux = Array.isArray(verb.auxiliary) && verb.auxiliary.length > 0
-          ? verb.auxiliary[0]
-          : (typeof verb.auxiliary === 'string' && verb.auxiliary ? verb.auxiliary : 'hebben');
+        const aux = Array.isArray(verb.auxiliary) ? verb.auxiliary[0] : verb.auxiliary;
         const part = f.participle || '';
-        const perfectum = perfectumFromConj || (part ? `${aux} ${part}` : '—');
+        const perfectum = perfectumFromConj || (aux && part ? `${aux} ${part}` : '—');
 
         const imperfectumFromConj = conj.imperfectum && conj.imperfectum[tabKey];
         let imperfectum = imperfectumFromConj || '';
         if (!imperfectum) {
           if (tabKey === 'wij_jullie_zij') {
-            imperfectum = f.pastPl || f.pastSg || f.v2 || '—';
+            imperfectum = f.pastPl || '—';
           } else {
-            imperfectum = f.pastSg || f.v2 || f.pastPl || '—';
+            imperfectum = f.pastSg || '—';
           }
         }
 
@@ -2852,16 +2848,15 @@
         const v1 = f.v1 || verb.lemma || '—';
         const v2 = f.v2 || '—';
         const v3 = f.v3 || '—';
-        const infBase = v1.replace(/er$/i, '');
 
         let tabForm = v1;
         let tabFormKey = 'v1';
         if (tabKey === 'tu') {
-          tabForm = f.presTu || (v1.endsWith('er') ? `${infBase}es` : v1);
+          tabForm = f.presTu || '—';
         } else if (tabKey === 'il_elle_on') {
-          tabForm = f.presIl || (v1.endsWith('er') ? `${infBase}e` : v1);
+          tabForm = f.presIl || '—';
         } else if (tabKey === 'nous_vous_ils') {
-          tabForm = f.presNous || (v1.endsWith('er') ? `${infBase}ons` : v1);
+          tabForm = f.presNous || '—';
         } else if (tabKey === 'participe_passe') {
           tabForm = v3;
           tabFormKey = 'v3';
@@ -2882,9 +2877,7 @@
       const v1 = f.v1 || verb.lemma || '—';
       const v2 = f.v2 || '—';
       const v3 = f.v3 || '—';
-      const thirdSg = f.pres3sg || (v1.endsWith('s') || v1.endsWith('x') || v1.endsWith('z') || v1.endsWith('ch') || v1.endsWith('sh') || v1.endsWith('o')
-        ? `${v1}es`
-        : `${v1}s`);
+      const thirdSg = f.pres3sg || '—';
 
       let tabForm = v1;
       let tabFormKey = 'v1';
