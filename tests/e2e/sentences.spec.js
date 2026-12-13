@@ -2,6 +2,33 @@ import { test, expect } from './fixtures.js';
 import { readFileSync } from 'node:fs';
 
 const catalog = JSON.parse(readFileSync('Sentence_tasks_nl.json', 'utf8'));
+test('Подсказка разбирает текущее задание и закрывается при переходе', async ({ page, mockBackend }) => {
+  const lesson = catalog[0];
+  await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
+  await page.goto('/trainer-стабильный.html');
+  await page.locator('#open-sentences').click();
+  const toggle = page.locator('#sentence-help-toggle');
+  const panel = page.locator('#sentence-help');
+  await expect(panel).toBeHidden();
+  await toggle.click();
+  await expect(panel).toContainText('Imperfectum');
+  await expect(panel).toContainText('werken → werkte');
+  await expect(panel).toContainText('Порядок слов: SVI');
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await toggle.click();
+  await page.locator('#sentence-skip').click();
+  await page.locator('#sentence-action').click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(panel).toContainText('koken → kookte');
+  await page.locator('#sentence-mode').selectOption('rule');
+  await expect(panel).toBeHidden();
+  await toggle.click();
+  await expect(panel).toContainText('lezen → lees');
+  await expect(panel).toContainText('Presens');
+});
+
 for (const connector of ['Dan', 'Daarna']) {
   test('Средний шаг рассказа: ' + connector, async ({ page, mockBackend }) => {
     const lesson = catalog.find(item => item.rule?.prompt.includes('___ aten we.'));

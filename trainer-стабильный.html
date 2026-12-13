@@ -732,8 +732,12 @@
       </div>
     </section>
     <section id="sentences" hidden aria-labelledby="header-title" tabindex="-1" class="trainer-card rounded-3xl p-5 sm:p-7">
-    <p id="sentence-progress" class="text-xs" style="color:var(--text-muted)"></p>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p id="sentence-progress" class="text-xs" style="color:var(--text-muted)"></p>
+      <button id="sentence-help-toggle" type="button" class="chip-btn rounded-xl px-3 py-2 text-xs font-semibold" aria-expanded="false" aria-controls="sentence-help" hidden>💡 Подсказка</button>
+    </div>
     <p id="sentence-prompt" class="text-xl sm:text-2xl font-bold leading-snug"><span id="sentence-phrase"></span> <span id="sentence-hint"></span></p>
+    <div id="sentence-help" class="soft-surface rounded-2xl px-4 py-3 text-sm leading-relaxed" hidden></div>
     <div id="sentence-answer" class="soft-surface rounded-2xl relative pr-14" aria-label="Ваше предложение">
       <button id="sentence-speak" type="button" class="chip-btn absolute top-3 right-3 w-10 h-10 rounded-2xl flex items-center justify-center text-base cursor-pointer" aria-label="Произнести правильный ответ" title="Произнести правильный ответ" hidden>🔊</button>
     </div>
@@ -4077,6 +4081,7 @@
 
     document.addEventListener('DOMContentLoaded', initApp);
   </script>
+  <script src="sentence-grammar-nl.js"></script>
   <script src="sentence-trainer.js"></script>
 </body>
 </html>

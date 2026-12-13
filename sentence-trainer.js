@@ -5,6 +5,8 @@
   const skip = el('sentence-skip');
   const speak = el('sentence-speak');
   const feedback = el('sentence-feedback');
+  const help = el('sentence-help');
+  const helpToggle = el('sentence-help-toggle');
   let mistakes = 0;
   const titles = new Map([
     ['H3 • Een dag uit mijn leven', 'Sch3 • Een dag uit mijn leven'],
@@ -113,8 +115,46 @@
     action.disabled = !passed && !typing && bank.length > 0;
   }
 
+  function closeHelp() {
+    help.hidden = true;
+    help.replaceChildren();
+    helpToggle.setAttribute('aria-expanded', 'false');
+    helpToggle.textContent = '💡 Подсказка';
+  }
+
+  helpToggle.onclick = () => {
+    if (!help.hidden) return closeHelp();
+    const task = currentTask();
+    const details = mode.value === 'rule'
+      ? sentenceGrammarNL.rules[task.prompt]
+      : sentenceGrammarNL.sentences[task.answers[0]];
+    if (Array.isArray(details)) {
+      const [tense, forms, order] = details;
+      const heading = document.createElement('strong');
+      heading.textContent = tense;
+      help.append(heading);
+      for (const form of forms) {
+        const line = document.createElement('p');
+        line.textContent = form;
+        help.append(line);
+      }
+      const pattern = document.createElement('p');
+      pattern.className = 'mt-1 font-semibold';
+      pattern.textContent = 'Порядок слов: ' + order;
+      help.append(pattern);
+    } else {
+      // New tasks from Firebase may not have a curated grammar note yet.
+      help.textContent = task.hint;
+    }
+    help.hidden = false;
+    helpToggle.setAttribute('aria-expanded', 'true');
+    helpToggle.textContent = 'Скрыть подсказку';
+  };
+
   function showTask() {
     const task = currentTask();
+    closeHelp();
+    helpToggle.hidden = false;
     el('sentence-progress').textContent = [`${index + 1} / ${lessons.length}`, lessons[index].topic].filter(Boolean).join(' · ');
     const split = task.prompt.search(/(?<=[.!?…,;»])\s+(?=(?:Начни|Используй|Начинай|Сохрани|Ответь|Введи|Поставь|Инфинитив|Поменяй|Впиши)(?:\s|:))/iu);
     el('sentence-phrase').textContent = split < 0 ? task.prompt : task.prompt.slice(0, split);
@@ -211,6 +251,8 @@
       typing = mode.value !== 'guided' || !typing;
       if (index < lessons.length) return showTask();
       status.textContent = 'Готово: все конструкции пройдены.';
+      closeHelp();
+      helpToggle.hidden = true;
       action.hidden = true;
       return;
     }
@@ -233,6 +275,8 @@
   input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) check(); };
   window.loadSentenceLessons = async () => {
     const current = ++request;
+    closeHelp();
+    helpToggle.hidden = true;
     course.replaceChildren();
     mode.disabled = course.disabled = true;
     el('sentence-progress').textContent = '';
