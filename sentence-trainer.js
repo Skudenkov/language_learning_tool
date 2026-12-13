@@ -191,7 +191,7 @@
 
   skip.onclick = () => {
     feedback.replaceChildren();
-    status.textContent = 'Правильный ответ: ' + currentTask().answers[0];
+    status.innerHTML = `Правильный ответ: <span class="aux-highlight">${escapeHtml(currentTask().answers[0])}</span>`;
     finishTask();
     action.focus();
   };

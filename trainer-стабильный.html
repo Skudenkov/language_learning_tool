@@ -2339,22 +2339,22 @@
             {
               key: 'ott',
               formKeys: [ottFormKeyByGroup[chosenGroup] || 'ott:jij_u'],
-              label: `OTT (${pronounLabelMap[chosenGroup] || 'jij / je'})`,
-              placeholder: `Форма OTT (${pronounLabelMap[chosenGroup] || 'jij / je'})`,
+              label: 'Het present',
+              placeholder: 'Het present',
               expected: presByGroup[chosenGroup]
             },
             {
               key: 'ovt',
               formKeys: ['ovt:sg', 'ovt:pl'],
-              label: 'OVT (enkelvoud / meervoud)',
-              placeholder: 'Например: kwam aan / kwamen aan',
+              label: 'Het imperfectum',
+              placeholder: 'Het imperfectum',
               expected: [f.pastSg, f.pastPl].filter(Boolean)
             },
             {
               key: 'participle',
               formKeys: ['perfectum:perfectum'],
-              label: `Voltooid deelwoord (${auxLabel})`,
-              placeholder: `${auxLabel} + причастие`,
+              label: 'Perfectum',
+              placeholder: 'Perfectum',
               expected: participle,
               acceptedPrefixes: auxList
             }
