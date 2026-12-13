@@ -8,6 +8,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="shared.js"></script>
+  <script src="firebase-client.js"></script>
+  <script src="fsrs.js"></script>
   <style>
     :root {
       --bg-page: #f4f6fb;
@@ -1134,138 +1137,6 @@
         .trim();
     }
 
-    const FSRS6_DEFAULT_WEIGHTS = [
-      0.40255, 1.18385, 3.173, 15.69105,
-      7.1949, 0.5345, 1.4604, 0.0046,
-      1.54575, 0.1192, 1.01925, 1.9395,
-      0.11, 0.29605, 2.2698, 0.2315,
-      2.9898, 0.51655, 0.6621
-    ];
-
-    class FSRS6Scheduler {
-      constructor(weights = FSRS6_DEFAULT_WEIGHTS, requestRetention = 0.90) {
-        this.w = weights;
-        this.requestRetention = Math.min(0.97, Math.max(0.80, requestRetention));
-        this.factor = 19.0 / 81.0;
-        this.decay = -0.5;
-      }
-
-      clampDifficulty(d) {
-        return Math.min(10.0, Math.max(1.0, Number.isFinite(d) ? d : 5.0));
-      }
-
-      clampStability(s) {
-        return Math.max(0.05, Number.isFinite(s) ? s : 0.1);
-      }
-
-      retrievability(elapsedDays, stability) {
-        const s = this.clampStability(stability);
-        const t = Math.max(0, elapsedDays);
-        return Math.pow(1.0 + this.factor * (t / s), this.decay);
-      }
-
-      nextInterval(stability) {
-        const s = this.clampStability(stability);
-        const raw = (s / this.factor) * (Math.pow(this.requestRetention, 1.0 / this.decay) - 1.0);
-        return Math.max(1, Math.round(raw));
-      }
-
-      initDifficulty(rating) {
-        const w4 = this.w[4];
-        const w5 = this.w[5];
-        return this.clampDifficulty(w4 - Math.exp(w5 * (rating - 1.0)) + 1.0);
-      }
-
-      initStability(rating) {
-        const idx = Math.min(3, Math.max(0, rating - 1));
-        return this.clampStability(this.w[idx]);
-      }
-
-      nextDifficulty(d, rating) {
-        const w5 = this.w[5];
-        const w6 = this.w[6];
-        const w7 = this.w[7];
-        const d0Good = this.initDifficulty(3);
-        const deltaD = -w6 * (rating - 3.0);
-        const damped = d + deltaD * ((10.0 - d) / 9.0);
-        return this.clampDifficulty(w7 * d0Good + (1.0 - w7) * damped);
-      }
-
-      nextRecallStability(d, s, r, rating) {
-        const w8 = this.w[8];
-        const w9 = this.w[9];
-        const w10 = this.w[10];
-        const w15 = this.w[15];
-        const w16 = this.w[16];
-        const hardPenalty = rating === 2 ? w15 : 1.0;
-        const easyBonus = rating === 4 ? w16 : 1.0;
-        const inc = Math.exp(w8) *
-          (11.0 - d) *
-          Math.pow(s, -w9) *
-          (Math.exp((1.0 - r) * w10) - 1.0) *
-          hardPenalty *
-          easyBonus + 1.0;
-        return this.clampStability(s * inc);
-      }
-
-      nextForgetStability(d, s, r) {
-        const w11 = this.w[11];
-        const w12 = this.w[12];
-        const w13 = this.w[13];
-        const w14 = this.w[14];
-        const nextS = w11 *
-          Math.pow(d, -w12) *
-          (Math.pow(s + 1.0, w13) - 1.0) *
-          Math.exp((1.0 - r) * w14);
-        return this.clampStability(Math.min(s, nextS));
-      }
-
-      review(card, rating, nowMs = Date.now()) {
-        const stateObj = createFsrsContourState(card, nowMs);
-
-        const elapsedDays = stateObj.lastReview
-          ? Math.max(0, (nowMs - stateObj.lastReview) / 86400000)
-          : 0;
-
-        if (stateObj.status === 'new' || stateObj.reps === 0) {
-          stateObj.difficulty = this.initDifficulty(rating);
-          stateObj.stability = this.initStability(rating);
-          stateObj.reps = 1;
-          stateObj.lastReview = nowMs;
-
-          if (rating === 1) {
-            stateObj.status = 'learning';
-            stateObj.lapses += 1;
-            stateObj.due = nowMs + 60 * 1000;
-          } else {
-            stateObj.status = 'review';
-            const days = this.nextInterval(stateObj.stability);
-            stateObj.due = nowMs + days * 86400000;
-          }
-          return stateObj;
-        }
-
-        const r = this.retrievability(elapsedDays, stateObj.stability);
-        stateObj.reps += 1;
-        stateObj.lastReview = nowMs;
-
-        if (rating === 1) {
-          stateObj.lapses += 1;
-          stateObj.difficulty = this.nextDifficulty(stateObj.difficulty, rating);
-          stateObj.stability = this.nextForgetStability(stateObj.difficulty, stateObj.stability, r);
-          stateObj.status = 'relearning';
-          stateObj.due = nowMs + 5 * 60 * 1000;
-        } else {
-          stateObj.difficulty = this.nextDifficulty(stateObj.difficulty, rating);
-          stateObj.stability = this.nextRecallStability(stateObj.difficulty, stateObj.stability, r, rating);
-          stateObj.status = 'review';
-          const days = this.nextInterval(stateObj.stability);
-          stateObj.due = nowMs + days * 86400000;
-        }
-        return stateObj;
-      }
-    }
-
     function getFsrsTrackForMode(mode) {
       if (
         mode === 'listen-write' ||
@@ -1283,19 +1154,6 @@
         return isNew ? 'Новое (написание)' : 'Написание';
       }
       return isNew ? 'Новое (узнавание)' : 'Узнавание';
-    }
-
-    function createFsrsContourState(raw = {}, nowMs = Date.now()) {
-      const src = raw && typeof raw === 'object' ? raw : {};
-      return {
-        status: src.status || 'new',
-        stability: typeof src.stability === 'number' && Number.isFinite(src.stability) ? src.stability : 0,
-        difficulty: typeof src.difficulty === 'number' && Number.isFinite(src.difficulty) ? src.difficulty : 5.0,
-        reps: typeof src.reps === 'number' && Number.isFinite(src.reps) ? src.reps : 0,
-        lapses: typeof src.lapses === 'number' && Number.isFinite(src.lapses) ? src.lapses : 0,
-        lastReview: typeof src.lastReview === 'number' ? src.lastReview : (src.lastReview || null),
-        due: typeof src.due === 'number' && Number.isFinite(src.due) ? src.due : nowMs
-      };
     }
 
     function getEntityFsrsContour(entity, track = 'recognition', nowMs = Date.now()) {
@@ -1425,6 +1283,52 @@
       startupStage: 'loading'
     };
 
+    const TRAINER_STORAGE_KEY = 'language_learning_trainer_preferences_v1';
+
+    function saveTrainerPreferences() {
+      LanguageLearningShared.writeStorage(TRAINER_STORAGE_KEY, {
+        lang: state.lang,
+        mode: state.mode,
+        category: state.category,
+        requestRetention: state.requestRetention,
+        autoplay: state.autoplay,
+        nlPronounFilter: state.nlPronounFilter,
+        nlTenseFilter: state.nlTenseFilter,
+        maskTargetMode: state.maskTargetMode,
+        verbDictPronounTab: state.verbDictPronounTab,
+        verbDictExpanded: state.verbDictExpanded,
+        dictExpanded: state.dictExpanded,
+        selectedVoices: state.selectedVoices,
+        backendUrl: state.backendUrl,
+        firebaseApiKey: state.firebaseApiKey,
+        firebaseEmail: state.firebaseEmail,
+        firebasePassword: state.firebasePassword
+      });
+    }
+
+    function loadTrainerPreferences() {
+      const saved = LanguageLearningShared.readStorage(TRAINER_STORAGE_KEY, null);
+      if (!saved || typeof saved !== 'object') return;
+      if (LANG_META[saved.lang]) state.lang = saved.lang;
+      if (typeof saved.mode === 'string') state.mode = saved.mode;
+      if (typeof saved.category === 'string') state.category = saved.category;
+      if (Number.isFinite(saved.requestRetention)) {
+        state.requestRetention = Math.min(0.97, Math.max(0.80, saved.requestRetention));
+      }
+      ['autoplay', 'verbDictExpanded', 'dictExpanded'].forEach((key) => {
+        if (typeof saved[key] === 'boolean') state[key] = saved[key];
+      });
+      ['nlPronounFilter', 'nlTenseFilter', 'maskTargetMode', 'verbDictPronounTab'].forEach((key) => {
+        if (typeof saved[key] === 'string') state[key] = saved[key];
+      });
+      if (saved.selectedVoices && typeof saved.selectedVoices === 'object') {
+        state.selectedVoices = { ...state.selectedVoices, ...saved.selectedVoices };
+      }
+      ['backendUrl', 'firebaseApiKey', 'firebaseEmail', 'firebasePassword'].forEach((key) => {
+        if (typeof saved[key] === 'string') state[key] = saved[key];
+      });
+    }
+
     let autoAdvanceTimer = null;
     let startupTimer = null;
 
@@ -1460,7 +1364,7 @@
     }
 
     function getScheduler() {
-      return new FSRS6Scheduler(FSRS6_DEFAULT_WEIGHTS, state.requestRetention);
+      return new FSRS6SchedulerShared(FSRS6_DEFAULT_WEIGHTS, state.requestRetention);
     }
 
     function clearAutoAdvance() {
@@ -1471,40 +1375,18 @@
     }
 
     async function ensureFirebaseAuth(forceRefresh = false) {
-      const apiKey = (state.firebaseApiKey || '').trim();
-      const email = (state.firebaseEmail || '').trim();
-      const password = state.firebasePassword || '';
-
-      if (!apiKey || !email || !password) {
-        return null;
-      }
-
-      const now = Date.now();
-      if (!forceRefresh && state.firebaseIdToken && state.firebaseUid && state.firebaseTokenExpiresAt > now + 30000) {
-        return { idToken: state.firebaseIdToken, localId: state.firebaseUid };
-      }
-
-      const endpoint = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password,
-          returnSecureToken: true
-        })
+      if (!state.firebaseApiKey || !state.firebaseEmail || !state.firebasePassword) return null;
+      const auth = await FirebaseClient.signInWithPassword({
+        apiKey: state.firebaseApiKey,
+        email: state.firebaseEmail,
+        password: state.firebasePassword,
+        force: forceRefresh,
+        cachedAuth: { idToken: state.firebaseIdToken, uid: state.firebaseUid, expiresAt: state.firebaseTokenExpiresAt }
       });
-
-      const data = await res.json();
-      if (!res.ok || !data.idToken || !data.localId) {
-        throw new Error(data.error?.message || 'Ошибка авторизации Firebase (отсутствует idToken или localId)');
-      }
-
-      const expiresInSec = Number(data.expiresIn || 3600);
-      state.firebaseIdToken = data.idToken;
-      state.firebaseUid = data.localId;
-      state.firebaseTokenExpiresAt = now + expiresInSec * 1000;
-      return { idToken: state.firebaseIdToken, localId: state.firebaseUid };
+      state.firebaseIdToken = auth.idToken;
+      state.firebaseUid = auth.uid;
+      state.firebaseTokenExpiresAt = auth.expiresAt;
+      return { idToken: auth.idToken, localId: auth.uid };
     }
 
     function getUserDbBasePath(baseUrl, auth) {
@@ -2516,14 +2398,6 @@
       html += `<div class="text-xs mt-1.5" style="color: var(--text-muted);">Правильно: <strong style="color: var(--text-main);">${escapeHtml(b)}</strong></div>`;
       el.innerHTML = html;
       el.classList.remove('hidden');
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
     }
 
     function handleChoiceAnswer(chosenOption, buttonEl) {
@@ -3898,6 +3772,7 @@
           const nextLang = btn.getAttribute('data-picker-lang');
           if (!nextLang || !LANG_META[nextLang]) return;
           state.lang = nextLang;
+          saveTrainerPreferences();
           ensureValidVerbDictTabForLang(nextLang);
           renderAll();
         });
@@ -3921,6 +3796,7 @@
           const nextLang = btn.getAttribute('data-lang');
           if (!nextLang || !LANG_META[nextLang]) return;
           state.lang = nextLang;
+          saveTrainerPreferences();
           ensureValidVerbDictTabForLang(nextLang);
           state.practiceAhead = false;
           state.cycleItemIds = [];
@@ -3941,6 +3817,7 @@
           const nextMode = btn.getAttribute('data-mode');
           if (!nextMode) return;
           state.mode = nextMode;
+          saveTrainerPreferences();
           state.practiceAhead = false;
           state.cycleItemIds = [];
           state.cycleReviewedIds = {};
@@ -3957,10 +3834,12 @@
 
       document.getElementById('toggle-autoplay')?.addEventListener('change', (e) => {
         state.autoplay = Boolean(e.target.checked);
+        saveTrainerPreferences();
       });
 
       document.getElementById('nl-pronoun-filter')?.addEventListener('change', (e) => {
         state.nlPronounFilter = e.target.value || 'all';
+        saveTrainerPreferences();
         if (state.startupStage === 'ready') {
           rebuildQueueAndNext();
         }
@@ -3971,6 +3850,7 @@
           const val = btn.getAttribute('data-tense-filter');
           if (!val || !['all', 'ott', 'ovt', 'perfectum'].includes(val)) return;
           state.nlTenseFilter = val;
+          saveTrainerPreferences();
           if (state.startupStage === 'ready') {
             rebuildQueueAndNext();
           } else {
@@ -3984,6 +3864,7 @@
           const val = btn.getAttribute('data-mask-target');
           if (!val || !['auto', 'verb', 'aux'].includes(val)) return;
           state.maskTargetMode = val;
+          saveTrainerPreferences();
           if (state.startupStage === 'ready') {
             rebuildQueueAndNext();
           } else {
@@ -3994,11 +3875,13 @@
 
       document.getElementById('btn-toggle-verb-dict')?.addEventListener('click', () => {
         state.verbDictExpanded = !state.verbDictExpanded;
+        saveTrainerPreferences();
         renderVerbDictionary();
       });
 
       document.getElementById('voice-select')?.addEventListener('change', (e) => {
         state.selectedVoices[state.lang] = e.target.value || '';
+        saveTrainerPreferences();
         renderVoiceControls();
         if (state.currentItem) {
           const textToSpeak = state.currentTask?.rawText || state.currentTask?.speechText || state.currentItem.word || state.currentItem.lemma;
@@ -4008,31 +3891,37 @@
 
       document.getElementById('btn-toggle-dict')?.addEventListener('click', () => {
         state.dictExpanded = !state.dictExpanded;
+        saveTrainerPreferences();
         renderDictionary();
       });
 
       document.getElementById('retention-slider')?.addEventListener('input', (e) => {
         const pct = Number(e.target.value || 90);
         state.requestRetention = Math.min(0.97, Math.max(0.80, pct / 100));
+        saveTrainerPreferences();
         const label = document.getElementById('retention-value-label');
         if (label) label.textContent = `${pct}%`;
       });
 
       document.getElementById('fb-url')?.addEventListener('change', (e) => {
         state.backendUrl = e.target.value.trim();
+        saveTrainerPreferences();
       });
       document.getElementById('fb-api-key')?.addEventListener('change', (e) => {
         state.firebaseApiKey = e.target.value.trim();
+        saveTrainerPreferences();
         state.firebaseIdToken = '';
         state.firebaseUid = '';
       });
       document.getElementById('fb-email')?.addEventListener('change', (e) => {
         state.firebaseEmail = e.target.value.trim();
+        saveTrainerPreferences();
         state.firebaseIdToken = '';
         state.firebaseUid = '';
       });
       document.getElementById('fb-password')?.addEventListener('change', (e) => {
         state.firebasePassword = e.target.value;
+        saveTrainerPreferences();
         state.firebaseIdToken = '';
         state.firebaseUid = '';
       });
@@ -4092,6 +3981,7 @@
     }
 
     async function initApp() {
+      loadTrainerPreferences();
       bindEvents();
 
       if ('speechSynthesis' in window) {
