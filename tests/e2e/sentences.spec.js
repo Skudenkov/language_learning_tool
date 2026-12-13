@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 const catalog = JSON.parse(readFileSync('Sentence_tasks_nl.json', 'utf8'));
 for (const connector of ['Dan', 'Daarna']) {
   test('Средний шаг рассказа: ' + connector, async ({ page, mockBackend }) => {
-    const lesson = catalog.find(item => item.topic === 'Инверсия и последовательность');
+    const lesson = catalog.find(item => item.rule?.prompt.includes('___ aten we.'));
+    expect(lesson, 'В каталоге должно быть задание про средний шаг рассказа').toBeDefined();
     await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
     await page.goto('/trainer-стабильный.html');
     await page.locator('#open-sentences').click();
@@ -137,4 +138,31 @@ test('NL: собрать фразу и применить конструкцию
   await action.click();
   await action.click();
   await expect(page.locator('#sentence-status')).toContainText('все конструкции пройдены');
+});
+
+test('Старое название, пропуск и три попытки письменного ввода', async ({ page, mockBackend }) => {
+  const task = { prompt: 'Я работал дома.', answers: ['Ik werkte thuis.'], hint: 'Прошедшее время.' };
+  const lesson = { source: 'H6 • Artiesten in', build: task, write: task };
+  await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
+  await page.goto('/trainer-стабильный.html');
+  await page.locator('#open-sentences').click();
+  await expect(page.locator('#sentence-course option:checked')).toHaveText('Mond4');
+  const skip = page.getByRole('button', { name: 'Пропустить', exact: true });
+  const action = page.locator('#sentence-action');
+  await skip.click();
+  await expect(page.locator('#sentence-status')).toContainText(task.answers[0]);
+  await action.click();
+  await page.locator('#sentence-input').fill('Ik thuis');
+  const words = page.locator('#sentence-feedback span');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await action.click();
+    await expect(words).toHaveText(['ik', '___', 'thuis']);
+    await expect(words.nth(1)).toHaveAttribute('style', /--err-text/);
+    await expect(words.last()).toHaveAttribute('style', /--ok-text/);
+  }
+  await action.click();
+  await expect(words).toHaveCount(0);
+  await skip.click();
+  await action.click();
+  await expect(page.locator('#sentence-status')).toContainText('пройдены');
 });
