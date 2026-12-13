@@ -1,0 +1,1453 @@
+[
+  {
+    "build": {
+      "prompt": "Я работал дома. Начни с Ik.",
+      "answers": [
+        "Ik werkte thuis."
+      ],
+      "hint": "После подлежащего поставь личный глагол."
+    },
+    "write": {
+      "prompt": "Я готовил вчера. Начни с Ik.",
+      "answers": [
+        "Ik kookte gisteren."
+      ],
+      "hint": "После подлежащего поставь личный глагол."
+    },
+    "rule": {
+      "prompt": "Собери пропуск из двух слов (lees, ik): утром я читаю газету. ’s Morgens ___ de krant.",
+      "answers": [
+        "lees ik"
+      ],
+      "hint": "Группу времени считаем одной позицией; затем идут личный глагол и подлежащее."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Вчера я работал. Начни с Gisteren.",
+      "answers": [
+        "Gisteren werkte ik."
+      ],
+      "hint": "После обстоятельства времени поставь личный глагол перед подлежащим."
+    },
+    "write": {
+      "prompt": "Потом мы танцевали. Начни с Daarna.",
+      "answers": [
+        "Daarna dansten we.",
+        "Daarna dansten wij."
+      ],
+      "hint": "После обстоятельства времени поставь личный глагол перед подлежащим."
+    },
+    "rule": {
+      "prompt": "Начни с Gisteren и переставь слова, не меняя времени: Ik werkte gisteren.",
+      "answers": [
+        "Gisteren werkte ik."
+      ],
+      "hint": "Вынесенное вперёд обстоятельство занимает место перед глаголом; ik переходит за werkte."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Когда я пришёл домой, я приготовил суп. Начни с Toen.",
+      "answers": [
+        "Toen ik thuiskwam, maakte ik soep."
+      ],
+      "hint": "После toen глагол завершает придаточное. Главное после запятой начинается с глагола."
+    },
+    "write": {
+      "prompt": "Когда я был маленьким, я жил в Генте. Начни с Toen.",
+      "answers": [
+        "Toen ik klein was, woonde ik in Gent."
+      ],
+      "hint": "После toen глагол завершает придаточное. Главное после запятой начинается с глагола."
+    },
+    "rule": {
+      "prompt": "Сделай из Ik was klein начало придаточного с toen. Напиши только придаточное.",
+      "answers": [
+        "Toen ik klein was"
+      ],
+      "hint": "В главном предложении was стоит после ik, а в придаточном — после klein."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Пока я готовил, она читала. Начни с Terwijl.",
+      "answers": [
+        "Terwijl ik kookte, las zij."
+      ],
+      "hint": "Terwijl соединяет одновременные действия; после придаточного нужна инверсия."
+    },
+    "write": {
+      "prompt": "Пока он работал, я гулял. Начни с Terwijl.",
+      "answers": [
+        "Terwijl hij werkte, wandelde ik."
+      ],
+      "hint": "Terwijl соединяет одновременные действия; после придаточного нужна инверсия."
+    },
+    "rule": {
+      "prompt": "Два дела происходили одновременно. Выбери из toen, terwijl, tijdens союз со значением «в то время как»: ___ ik las, kookte mijn zus.",
+      "answers": [
+        "terwijl"
+      ],
+      "hint": "За союзом terwijl идёт целое предложение с подлежащим и глаголом."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Я остался дома, потому что заболел. Используй omdat и ziek was.",
+      "answers": [
+        "Ik bleef thuis omdat ik ziek was."
+      ],
+      "hint": "В части с omdat личный глагол ставится в конце."
+    },
+    "write": {
+      "prompt": "Мы ушли, потому что устали. Используй omdat и moe waren.",
+      "answers": [
+        "We vertrokken omdat we moe waren.",
+        "Wij vertrokken omdat we moe waren."
+      ],
+      "hint": "В части с omdat личный глагол ставится в конце."
+    },
+    "rule": {
+      "prompt": "Преобразуй Ik was ziek в причину с omdat. Напиши только часть с союзом.",
+      "answers": [
+        "omdat ik ziek was"
+      ],
+      "hint": "После omdat личная форма was уходит в конец придаточного."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Вчера я торопился. Начни с Gisteren.",
+      "answers": [
+        "Gisteren haastte ik me."
+      ],
+      "hint": "Возвратное местоимение зависит от подлежащего: ik → me, we → ons."
+    },
+    "write": {
+      "prompt": "Потом мы торопились. Начни с Daarna.",
+      "answers": [
+        "Daarna haastten we ons.",
+        "Daarna haastten wij ons."
+      ],
+      "hint": "Возвратное местоимение зависит от подлежащего: ik → me, we → ons."
+    },
+    "rule": {
+      "prompt": "Замени ik на wij: Ik haast me. Напиши всю фразу.",
+      "answers": [
+        "Wij haasten ons."
+      ],
+      "hint": "У глагола меняется число, а возвратным местоимением для wij будет ons."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Дай совет другу: расслабься! Используй zich ontspannen.",
+      "answers": [
+        "Ontspan je!"
+      ],
+      "hint": "В совете начни с основы глагола; для друга используй je."
+    },
+    "write": {
+      "prompt": "Посоветуй другу: не торопись! Используй zich haasten.",
+      "answers": [
+        "Haast je niet!"
+      ],
+      "hint": "В совете начни с основы глагола; для друга используй je."
+    },
+    "rule": {
+      "prompt": "Преврати Je ontspant je в совет одному другу. Сохрани возвратное местоимение.",
+      "answers": [
+        "Ontspan je!"
+      ],
+      "hint": "В команде подлежащее исчезает, но возвратное je остаётся."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "build": {
+      "prompt": "Сначала я почистил зубы. Начни с Eerst.",
+      "answers": [
+        "Eerst poetste ik mijn tanden."
+      ],
+      "hint": "После указания времени личный глагол стоит перед подлежащим."
+    },
+    "write": {
+      "prompt": "Потом я принял душ. Начни с Daarna, используй douchen.",
+      "answers": [
+        "Daarna douchte ik."
+      ],
+      "hint": "После указания времени личный глагол стоит перед подлежащим."
+    },
+    "rule": {
+      "prompt": "Начни с Eerst, не меняя остальных слов: Ik poetste eerst mijn tanden.",
+      "answers": [
+        "Eerst poetste ik mijn tanden."
+      ],
+      "hint": "После Eerst глагол poetste остаётся на второй позиции."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "build": {
+      "prompt": "Тем временем мы слушали музыку. Начни с Ondertussen.",
+      "answers": [
+        "Ondertussen luisterden we naar muziek."
+      ],
+      "hint": "Множественное число в imperfectum: luisterden, dansten."
+    },
+    "write": {
+      "prompt": "Потом мы танцевали. Начни с Daarna, используй wij.",
+      "answers": [
+        "Daarna dansten wij."
+      ],
+      "hint": "Множественное число в imperfectum: luisterden, dansten."
+    },
+    "rule": {
+      "prompt": "Замени единственное число множественным: Ik luisterde naar muziek → Wij ___ naar muziek. Впиши форму.",
+      "answers": [
+        "luisterden"
+      ],
+      "hint": "В imperfectum множественное число отличается окончанием -n: luisterde → luisterden."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "build": {
+      "prompt": "Вчера я скучал. Начни с Gisteren.",
+      "answers": [
+        "Gisteren verveelde ik me."
+      ],
+      "hint": "Возвратное местоимение для ik — me, для we — ons."
+    },
+    "write": {
+      "prompt": "Вчера мы скучали. Начни с Gisteren, используй we.",
+      "answers": [
+        "Gisteren verveelden we ons."
+      ],
+      "hint": "Возвратное местоимение для ik — me, для we — ons."
+    },
+    "rule": {
+      "prompt": "Замени we на de kinderen: We vervelen ons. Напиши всё предложение.",
+      "answers": [
+        "De kinderen vervelen zich."
+      ],
+      "hint": "Дети — третье лицо множественного числа; здесь нужно zich, а не ons."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "build": {
+      "prompt": "Когда она была маленькой, она много читала. Начни с Toen.",
+      "answers": [
+        "Toen ze klein was, las ze veel."
+      ],
+      "hint": "В придаточном was в конце; в главном после запятой сначала las."
+    },
+    "write": {
+      "prompt": "Когда он был маленьким, он много читал. Начни с Toen.",
+      "answers": [
+        "Toen hij klein was, las hij veel."
+      ],
+      "hint": "В придаточном was в конце; в главном после запятой сначала las."
+    },
+    "rule": {
+      "prompt": "Закончи придаточное словами klein и was: Toen hij ___, woonde hij in Gent. Впиши только пропуск.",
+      "answers": [
+        "klein was"
+      ],
+      "hint": "Признак klein ставится перед личным глаголом was."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "build": {
+      "prompt": "Пока спортсмен тренировался, журналист писал. Начни с Terwijl.",
+      "answers": [
+        "Terwijl de atleet trainde, schreef de journalist."
+      ],
+      "hint": "Terwijl вводит одновременное действие; в главной части нужна инверсия."
+    },
+    "write": {
+      "prompt": "Пока журналист писал, спортсмен тренировался. Поменяй части местами, начни с Terwijl.",
+      "answers": [
+        "Terwijl de journalist schreef, trainde de atleet."
+      ],
+      "hint": "Terwijl вводит одновременное действие; в главной части нужна инверсия."
+    },
+    "rule": {
+      "prompt": "Восстанови главное предложение из de bel / ging: Terwijl de leraar sprak, ___. Напиши только пропуск.",
+      "answers": [
+        "ging de bel"
+      ],
+      "hint": "Начальное придаточное уже заняло первую позицию. Главное начинается с ging."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "build": {
+      "prompt": "Во время интервью спортсмен улыбался. Начни с Tijdens.",
+      "answers": [
+        "Tijdens het interview glimlachte de atleet."
+      ],
+      "hint": "Tijdens требует существительного, а не придаточного предложения."
+    },
+    "write": {
+      "prompt": "Во время матча тренер улыбался. Используй Tijdens de wedstrijd и de trainer.",
+      "answers": [
+        "Tijdens de wedstrijd glimlachte de trainer."
+      ],
+      "hint": "Tijdens требует существительного, а не придаточного предложения."
+    },
+    "rule": {
+      "prompt": "Замени «пока шёл матч» на оборот «во время матча» с существительным. Напиши только этот оборот, используя de wedstrijd.",
+      "answers": [
+        "tijdens de wedstrijd"
+      ],
+      "hint": "Tijdens — предлог: после него достаточно именной группы."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "build": {
+      "prompt": "Вечером я расслабляюсь. Начни с ’s Avonds.",
+      "answers": [
+        "’s Avonds ontspan ik me."
+      ],
+      "hint": "Личный глагол стоит перед подлежащим; не забудь ons."
+    },
+    "write": {
+      "prompt": "После работы мы расслабляемся. Начни с Na het werk, используй we.",
+      "answers": [
+        "Na het werk ontspannen we ons."
+      ],
+      "hint": "Личный глагол стоит перед подлежащим; не забудь ons."
+    },
+    "rule": {
+      "prompt": "Сохрани начало и замени ik на we: Na het werk ontspan ik me.",
+      "answers": [
+        "Na het werk ontspannen we ons."
+      ],
+      "hint": "После обстоятельства порядок такой: ontspannen + we + ons."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "build": {
+      "prompt": "Дай другу совет: двигайся каждый день!",
+      "answers": [
+        "Beweeg elke dag!"
+      ],
+      "hint": "В повелительном наклонении начинай с основы глагола, без jij."
+    },
+    "write": {
+      "prompt": "Дай совет: гуляй каждый день! Используй wandelen и elke dag.",
+      "answers": [
+        "Wandel elke dag!"
+      ],
+      "hint": "В повелительном наклонении начинай с основы глагола, без jij."
+    },
+    "rule": {
+      "prompt": "Дай другу совет из слов geven / je lichaam / rust. Напиши команду без подлежащего.",
+      "answers": [
+        "Geef je lichaam rust!"
+      ],
+      "hint": "Основа geven пишется geef с долгим ee; в обычной команде -t не добавляется."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "build": {
+      "prompt": "Я гуляю, потому что у меня стресс.",
+      "answers": [
+        "Ik wandel omdat ik stress heb."
+      ],
+      "hint": "В части с omdat поставь heb или ben в конец."
+    },
+    "write": {
+      "prompt": "Я отдыхаю, потому что устал. Начни с Ik rust, используй omdat.",
+      "answers": [
+        "Ik rust omdat ik moe ben."
+      ],
+      "hint": "В части с omdat поставь heb или ben в конец."
+    },
+    "rule": {
+      "prompt": "Соедини без изменения смысла: Ik wandel. Ik heb stress. Начни с Ik wandel и укажи причину с omdat.",
+      "answers": [
+        "Ik wandel omdat ik stress heb."
+      ],
+      "hint": "В придаточном дополнение stress идёт перед heb."
+    }
+  },
+  {
+    "source": "Mond4",
+    "build": {
+      "prompt": "После аварии Фрида рисовала автопортреты. Начни с Na het ongeval.",
+      "answers": [
+        "Na het ongeval schilderde Frida zelfportretten."
+      ],
+      "hint": "Когда первым стоит обстоятельство, за ним идут глагол и подлежащее."
+    },
+    "write": {
+      "prompt": "Позже Фрида рисовала автопортреты. Начни с Later.",
+      "answers": [
+        "Later schilderde Frida zelfportretten."
+      ],
+      "hint": "Когда первым стоит обстоятельство, за ним идут глагол и подлежащее."
+    },
+    "rule": {
+      "prompt": "Поставь Later в начало, сохрани все слова: Frida schilderde later portretten.",
+      "answers": [
+        "Later schilderde Frida portretten."
+      ],
+      "hint": "После Later не ставим Frida сразу: место перед подлежащим занимает schilderde."
+    }
+  },
+  {
+    "source": "Mond4",
+    "build": {
+      "prompt": "Я иду в музей, потому что люблю искусство. Начни с Ik ga.",
+      "answers": [
+        "Ik ga naar het museum omdat ik van kunst houd."
+      ],
+      "hint": "В придаточном van muziek стоит перед личным глаголом."
+    },
+    "write": {
+      "prompt": "Я иду на концерт, потому что люблю музыку. Используй naar het concert и van muziek houden.",
+      "answers": [
+        "Ik ga naar het concert omdat ik van muziek houd.",
+        "Ik ga naar het concert omdat ik van muziek hou."
+      ],
+      "hint": "В придаточном van muziek стоит перед личным глаголом."
+    },
+    "rule": {
+      "prompt": "Почему я иду на концерт? Переделай Ik hou van muziek в придаточное с omdat. Напиши только причину.",
+      "answers": [
+        "omdat ik van muziek hou",
+        "omdat ik van muziek houd"
+      ],
+      "hint": "Предлог van остаётся рядом с muziek, а hou или houd переходит в конец."
+    }
+  },
+  {
+    "source": "Mond4",
+    "build": {
+      "prompt": "Когда концерт начался, зал был полон. Начни с Toen.",
+      "answers": [
+        "Toen het concert begon, was de zaal vol."
+      ],
+      "hint": "В части с toen глагол замыкает придаточное; после запятой — was de zaal."
+    },
+    "write": {
+      "prompt": "Когда концерт закончился, зал был пуст. Начни с Toen, используй eindigen и leeg.",
+      "answers": [
+        "Toen het concert eindigde, was de zaal leeg."
+      ],
+      "hint": "В части с toen глагол замыкает придаточное; после запятой — was de zaal."
+    },
+    "rule": {
+      "prompt": "Один конкретный вечер в прошлом: «Когда концерт начался, стало тихо». Вставь союз: ___ het concert begon, werd het stil. Выбор: toen, als, tijdens.",
+      "answers": [
+        "toen"
+      ],
+      "hint": "Toen вводит придаточное об отдельном моменте в прошлом; tijdens требует именной группы."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "topic": "Imperfectum: -te / -de",
+    "build": {
+      "prompt": "Вчера я работал в саду. Начни с Gisteren.",
+      "answers": [
+        "Gisteren werkte ik in de tuin."
+      ],
+      "hint": "После k окончание -te, после l — -de."
+    },
+    "write": {
+      "prompt": "Поменяй werken на wandelen: вчера я гулял в саду. Сохрани начало.",
+      "answers": [
+        "Gisteren wandelde ik in de tuin."
+      ],
+      "hint": "После k окончание -te, после l — -de."
+    },
+    "rule": {
+      "prompt": "Поставь в imperfectum два глагола по порядку: gisteren ___ ik (werken) en daarna ___ ik (wandelen). Введи две формы через пробел.",
+      "answers": [
+        "werkte wandelde"
+      ],
+      "hint": "После k пишется -te, после l — -de."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "topic": "Imperfectum: число",
+    "build": {
+      "prompt": "Сначала дети танцевали.",
+      "answers": [
+        "Eerst dansten de kinderen."
+      ],
+      "hint": "Во множественном числе dansten, в единственном danste."
+    },
+    "write": {
+      "prompt": "Замени de kinderen на het kind. Сохрани Eerst.",
+      "answers": [
+        "Eerst danste het kind."
+      ],
+      "hint": "Во множественном числе dansten, в единственном danste."
+    },
+    "rule": {
+      "prompt": "Поменяй число, сохрани время: Het kind danste → De kinderen ___.",
+      "answers": [
+        "dansten"
+      ],
+      "hint": "К форме danste для множественного числа добавляется -n."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "topic": "Инверсия и последовательность",
+    "build": {
+      "prompt": "Потом мы готовили ужин. Начни с Daarna.",
+      "answers": [
+        "Daarna kookten we het avondeten."
+      ],
+      "hint": "Ten slotte занимает одну позицию; после него идёт глагол."
+    },
+    "write": {
+      "prompt": "Закончи рассказ: «Наконец мы поели». Начни с Ten slotte, используй eten.",
+      "answers": [
+        "Ten slotte aten we.",
+        "Ten slotte aten wij."
+      ],
+      "hint": "Ten slotte занимает одну позицию; после него идёт глагол."
+    },
+    "rule": {
+      "prompt": "В рассказе пропущен средний шаг: Eerst kookten we. ___ aten we. Ten slotte deden we de afwas. Вставь одно слово со значением «затем».",
+      "answers": [
+        "Dan",
+        "Daarna",
+        "Vervolgens",
+        "Nadien",
+        "Toen"
+      ],
+      "hint": "Eerst открывает последовательность. Dan и daarna вводят следующий шаг. Ten slotte оставляем для последнего."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "topic": "Возвратный глагол",
+    "build": {
+      "prompt": "Я мылся утром. Начни с Ik, используй zich wassen и vanmorgen.",
+      "answers": [
+        "Ik waste me vanmorgen."
+      ],
+      "hint": "При инверсии подлежащее и возвратное местоимение остаются разными словами."
+    },
+    "write": {
+      "prompt": "Теперь начни то же предложение с Vanmorgen.",
+      "answers": [
+        "Vanmorgen waste ik me.",
+        "Vanmorgen waste ik mij."
+      ],
+      "hint": "При инверсии подлежащее и возвратное местоимение остаются разными словами."
+    },
+    "rule": {
+      "prompt": "Начни с Vanmorgen: Ik waste me vanmorgen. Напиши всё предложение.",
+      "answers": [
+        "Vanmorgen waste ik me.",
+        "Vanmorgen waste ik mij."
+      ],
+      "hint": "После Vanmorgen идут глагол, подлежащее и возвратное местоимение."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "topic": "Отделяемая приставка",
+    "build": {
+      "prompt": "После работы я забрал дочь. Начни с Na het werk.",
+      "answers": [
+        "Na het werk haalde ik mijn dochter op."
+      ],
+      "hint": "В главном предложении op отделяется от ophalen и уходит в конец."
+    },
+    "write": {
+      "prompt": "Замени mijn dochter на mijn zoon, а ik на we.",
+      "answers": [
+        "Na het werk haalden we mijn zoon op.",
+        "Na het werk haalden wij mijn zoon op."
+      ],
+      "hint": "В главном предложении op отделяется от ophalen и уходит в конец."
+    },
+    "rule": {
+      "prompt": "Используй ophalen («забрать»): Ik haalde mijn zoon na de les ___. Впиши отделившуюся часть глагола.",
+      "answers": [
+        "op"
+      ],
+      "hint": "У ophalen отделяется op. В главной фразе она стоит после дополнения и обстоятельства."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "topic": "Время суток",
+    "build": {
+      "prompt": "По утрам я слушаю музыку. Начни с указания времени.",
+      "answers": [
+        "’s Morgens luister ik naar muziek."
+      ],
+      "hint": "Пиши ’s отдельно; заглавная буква в начале предложения переходит к Morgens или Avonds."
+    },
+    "write": {
+      "prompt": "Скажи то же самое о вечерах. Начни с ’s Avonds.",
+      "answers": [
+        "’s Avonds luister ik naar muziek."
+      ],
+      "hint": "Пиши ’s отдельно; заглавная буква в начале предложения переходит к Morgens или Avonds."
+    },
+    "rule": {
+      "prompt": "Замени Elke ochtend на выражение с апострофом: Elke ochtend lees ik. Напиши только новое начало фразы.",
+      "answers": [
+        "’s Morgens",
+        "’s Ochtends"
+      ],
+      "hint": "В начале предложения заглавная буква у первого полного слова: ’s Morgens или ’s Ochtends."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "topic": "Биография: geboren",
+    "build": {
+      "prompt": "В каком году родился спортсмен? Начни с In welk jaar.",
+      "answers": [
+        "In welk jaar is de atleet geboren?"
+      ],
+      "hint": "Geboren не является личной формой: нужен is или werd."
+    },
+    "write": {
+      "prompt": "Скажи, что спортсмен родился в 1989 году. Начни с In 1989.",
+      "answers": [
+        "In 1989 is de atleet geboren.",
+        "In 1989 werd de atleet geboren."
+      ],
+      "hint": "Geboren не является личной формой: нужен is или werd."
+    },
+    "rule": {
+      "prompt": "Для биографии составь вопрос «Где он родился?» с zijn и geboren. Используй hij.",
+      "answers": [
+        "Waar is hij geboren?"
+      ],
+      "hint": "Is — личный глагол в вопросе, а geboren стоит в конце."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "topic": "W-вопрос в прошедшем",
+    "build": {
+      "prompt": "Где жила исследовательница? Используй de onderzoekster.",
+      "answers": [
+        "Waar woonde de onderzoekster?"
+      ],
+      "hint": "Вопросительное слово → личная форма → подлежащее."
+    },
+    "write": {
+      "prompt": "Спроси, когда она получила премию. Используй krijgen и de prijs.",
+      "answers": [
+        "Wanneer kreeg ze de prijs?",
+        "Wanneer kreeg zij de prijs?"
+      ],
+      "hint": "Вопросительное слово → личная форма → подлежащее."
+    },
+    "rule": {
+      "prompt": "Узнай время получения премии. Из Ze kreeg de prijs составь вопрос с Wanneer, сохрани прошедшее время.",
+      "answers": [
+        "Wanneer kreeg ze de prijs?",
+        "Wanneer kreeg zij de prijs?"
+      ],
+      "hint": "После вопросительного слова идёт личный глагол kreeg, затем подлежащее."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "topic": "Toen после главного",
+    "build": {
+      "prompt": "Она выиграла премию, когда ей было сорок. Начни с Zij.",
+      "answers": [
+        "Zij won een prijs toen ze veertig was."
+      ],
+      "hint": "В части с toen глагол was последний, в следующей части won первый."
+    },
+    "write": {
+      "prompt": "Перенеси часть с toen в начало; сохрани слова.",
+      "answers": [
+        "Toen ze veertig was, won zij een prijs.",
+        "Toen ze veertig was, won ze een prijs."
+      ],
+      "hint": "В части с toen глагол was последний, в следующей части won первый."
+    },
+    "rule": {
+      "prompt": "Восстанови пропуск из zij / won: Toen ze veertig was, ___ een prijs.",
+      "answers": [
+        "won zij"
+      ],
+      "hint": "Начальное придаточное занимает первую позицию; после него won предшествует zij."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "topic": "Tijdens → terwijl",
+    "build": {
+      "prompt": "Во время интервью он пил воду. Начни с Tijdens.",
+      "answers": [
+        "Tijdens het interview dronk hij water."
+      ],
+      "hint": "После tijdens — именная группа, после terwijl — подлежащее и глагол."
+    },
+    "write": {
+      "prompt": "Замени обстоятельство на «пока журналист говорил». Начни с Terwijl de journalist.",
+      "answers": [
+        "Terwijl de journalist sprak, dronk hij water."
+      ],
+      "hint": "После tijdens — именная группа, после terwijl — подлежащее и глагол."
+    },
+    "rule": {
+      "prompt": "Используй слова de journalist sprak после связки «пока». Введи придаточное целиком, употребив союз одновременности.",
+      "answers": [
+        "Terwijl de journalist sprak"
+      ],
+      "hint": "В отличие от предлога tijdens, союз terwijl соединяется с подлежащим и глаголом."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "topic": "Артикль при повторном упоминании",
+    "build": {
+      "prompt": "Я прочитал интервью. Начни с Ik, используй lezen в imperfectum.",
+      "answers": [
+        "Ik las een interview."
+      ],
+      "hint": "Первое упоминание: een interview. Теперь известно какое: het interview."
+    },
+    "write": {
+      "prompt": "Теперь скажи: «Это интервью было коротким». Начни с определённого артикля.",
+      "answers": [
+        "Het interview was kort."
+      ],
+      "hint": "Первое упоминание: een interview. Теперь известно какое: het interview."
+    },
+    "rule": {
+      "prompt": "Сначала речь о любом интервью, затем о том же самом: Ik las ___ interview. ___ interview was kort. Впиши два артикля по порядку.",
+      "answers": [
+        "een het"
+      ],
+      "hint": "Впервые вводим предмет через een; для уже известного interview нужен het."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "topic": "Неправильный imperfectum",
+    "build": {
+      "prompt": "Спортсмен дал интервью. Используй geven.",
+      "answers": [
+        "De atleet gaf een interview."
+      ],
+      "hint": "Geven → gaf в единственном числе, gaven во множественном."
+    },
+    "write": {
+      "prompt": "Замени одного спортсмена несколькими.",
+      "answers": [
+        "De atleten gaven een interview."
+      ],
+      "hint": "Geven → gaf в единственном числе, gaven во множественном."
+    },
+    "rule": {
+      "prompt": "Измени число: De atleet gaf een interview → De atleten ___ een interview. Введи форму geven.",
+      "answers": [
+        "gaven"
+      ],
+      "hint": "У geven прошедшее время меняется с gaf на gaven."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Совет с отрицанием",
+    "build": {
+      "prompt": "Не работай сегодня! Используй werken и vandaag.",
+      "answers": [
+        "Werk vandaag niet!"
+      ],
+      "hint": "Начинай совет с основы глагола без подлежащего."
+    },
+    "write": {
+      "prompt": "Посоветуй не работать завтра. Используй morgen.",
+      "answers": [
+        "Werk morgen niet!"
+      ],
+      "hint": "Начинай совет с основы глагола без подлежащего."
+    },
+    "rule": {
+      "prompt": "Отмени совет «Werk morgen!» при помощи niet. Сохрани morgen на своём месте.",
+      "answers": [
+        "Werk morgen niet!"
+      ],
+      "hint": "В этой команде niet отрицает действие; оно идёт после morgen."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Отделяемый императив",
+    "build": {
+      "prompt": "Сделай глубокий вдох. Используй diep inademen.",
+      "answers": [
+        "Adem diep in!"
+      ],
+      "hint": "In и uit в этих инструкциях стоят в конце."
+    },
+    "write": {
+      "prompt": "Теперь попроси медленно выдохнуть. Используй langzaam uitademen.",
+      "answers": [
+        "Adem langzaam uit!"
+      ],
+      "hint": "In и uit в этих инструкциях стоят в конце."
+    },
+    "rule": {
+      "prompt": "Попроси медленно выдохнуть. Используй uitademen и langzaam, начни с глагола.",
+      "answers": [
+        "Adem langzaam uit!"
+      ],
+      "hint": "В команде остаётся основа adem, а отделяемая часть uit ставится в конец."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Возвратный вопрос",
+    "build": {
+      "prompt": "Как ты расслабляешься? Используй zich ontspannen.",
+      "answers": [
+        "Hoe ontspan je je?"
+      ],
+      "hint": "В вопросе первое je — подлежащее, второе je — возвратное местоимение."
+    },
+    "write": {
+      "prompt": "Ответь: «Я расслабляюсь с музыкой». Начни с Ik, используй met muziek.",
+      "answers": [
+        "Ik ontspan me met muziek.",
+        "Ik ontspan mij met muziek."
+      ],
+      "hint": "В вопросе первое je — подлежащее, второе je — возвратное местоимение."
+    },
+    "rule": {
+      "prompt": "Преврати ответ Ik ontspan me в вопрос «Как ты расслабляешься?». Используй je и для подлежащего, и для возвратного местоимения.",
+      "answers": [
+        "Hoe ontspan je je?"
+      ],
+      "hint": "Первое je отвечает на вопрос «кто?», второе относится к тому же человеку как к объекту действия."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Возвратность и объект",
+    "build": {
+      "prompt": "Я мою свою собаку.",
+      "answers": [
+        "Ik was mijn hond."
+      ],
+      "hint": "Если действие направлено на самого говорящего, объект — me, не mijn hond."
+    },
+    "write": {
+      "prompt": "Скажи вместо этого: «Я моюсь». Используй тот же глагол.",
+      "answers": [
+        "Ik was me.",
+        "Ik was mij."
+      ],
+      "hint": "Если действие направлено на самого говорящего, объект — me, не mijn hond."
+    },
+    "rule": {
+      "prompt": "Сравни: Ik was mijn hond — я мою собаку. Как сказать «Я моюсь» тем же глаголом? Напиши предложение.",
+      "answers": [
+        "Ik was me.",
+        "Ik was mij."
+      ],
+      "hint": "Объект теперь сам говорящий. Mijn hond заменяется на me или mij."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Perfectum / imperfectum",
+    "build": {
+      "prompt": "Я плохо спал. Используй perfectum и slecht.",
+      "answers": [
+        "Ik heb slecht geslapen."
+      ],
+      "hint": "Perfectum: heb + причастие. После kon нужен инфинитив slapen."
+    },
+    "write": {
+      "prompt": "Объясни: «Я не мог спать». Начни с Ik и используй kunnen в imperfectum.",
+      "answers": [
+        "Ik kon niet slapen."
+      ],
+      "hint": "Perfectum: heb + причастие. После kon нужен инфинитив slapen."
+    },
+    "rule": {
+      "prompt": "Сравни две фразы: Ik heb slecht ___ (спал). Ik kon niet ___ (спать). Введи обе формы по порядку.",
+      "answers": [
+        "geslapen slapen"
+      ],
+      "hint": "После heb в perfectum нужно причастие; после модального kon — инфинитив."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Инструкция: части тела",
+    "build": {
+      "prompt": "Положи руку на колено. Используй je и leggen.",
+      "answers": [
+        "Leg je hand op je knie!"
+      ],
+      "hint": "Leg — повелительная форма; колени во множественном числе — knieën."
+    },
+    "write": {
+      "prompt": "Теперь попроси положить обе руки на колени. Используй je handen и je knieën.",
+      "answers": [
+        "Leg je handen op je knieën!"
+      ],
+      "hint": "Leg — повелительная форма; колени во множественном числе — knieën."
+    },
+    "rule": {
+      "prompt": "Замени одну руку и одно колено двумя: Leg je hand op je knie → Leg je ___ op je ___. Введи два существительных во множественном числе.",
+      "answers": [
+        "handen knieën"
+      ],
+      "hint": "Во множественном числе knie пишется knieën: диерезис обозначает начало нового слога."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "Цель: om te",
+    "build": {
+      "prompt": "Она пошла в музей, чтобы рисовать. Начни с Ze ging.",
+      "answers": [
+        "Ze ging naar het museum om te tekenen."
+      ],
+      "hint": "Дополнение стоит между om и te; после te — инфинитив."
+    },
+    "write": {
+      "prompt": "Измени цель: чтобы посмотреть на картины. Используй schilderijen bekijken.",
+      "answers": [
+        "Ze ging naar het museum om schilderijen te bekijken.",
+        "Zij ging naar het museum om schilderijen te bekijken."
+      ],
+      "hint": "Дополнение стоит между om и te; после te — инфинитив."
+    },
+    "rule": {
+      "prompt": "Вырази цель посещения музея: «чтобы посмотреть картины». Составь оборот из om / schilderijen / bekijken / te.",
+      "answers": [
+        "om schilderijen te bekijken"
+      ],
+      "hint": "Схема цели: om + дополнение + te + инфинитив."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "Мнение: ik vind dat",
+    "build": {
+      "prompt": "Я считаю, что картина красивая. Используй dat.",
+      "answers": [
+        "Ik vind dat het schilderij mooi is."
+      ],
+      "hint": "После dat личная форма завершает придаточное; во множественном числе — zijn."
+    },
+    "write": {
+      "prompt": "Скажи то же о нескольких картинах.",
+      "answers": [
+        "Ik vind dat de schilderijen mooi zijn."
+      ],
+      "hint": "После dat личная форма завершает придаточное; во множественном числе — zijn."
+    },
+    "rule": {
+      "prompt": "Встрой Het schilderij is mooi в высказывание Ik vind dat … Напиши всё предложение.",
+      "answers": [
+        "Ik vind dat het schilderij mooi is."
+      ],
+      "hint": "После dat в придаточном личный глагол is стоит в конце."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "Артикль: профессия и уточнение",
+    "build": {
+      "prompt": "Он композитор. Введи профессию с een.",
+      "answers": [
+        "Hij is een componist."
+      ],
+      "hint": "Когда указано, композитор какого именно произведения имеется в виду, используй de."
+    },
+    "write": {
+      "prompt": "Уточни: «Он композитор этой симфонии». Используй van deze symfonie.",
+      "answers": [
+        "Hij is de componist van deze symfonie."
+      ],
+      "hint": "Когда указано, композитор какого именно произведения имеется в виду, используй de."
+    },
+    "rule": {
+      "prompt": "Вставь артикли: Hij is ___ componist (один из многих). Hij is ___ componist van deze symfonie (тот самый автор). Введи оба по порядку.",
+      "answers": [
+        "een de"
+      ],
+      "hint": "Een вводит представителя группы, de указывает на конкретного автора этой симфонии."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "Toen и модальный глагол",
+    "build": {
+      "prompt": "Когда она упала, ей пришлось отдыхать. Начни с Toen.",
+      "answers": [
+        "Toen ze viel, moest ze rusten."
+      ],
+      "hint": "После moest в конце главного предложения нужен инфинитив."
+    },
+    "write": {
+      "prompt": "Сохрани начало, замени действие на «ей пришлось лежать в постели». Используй in bed liggen.",
+      "answers": [
+        "Toen ze viel, moest ze in bed liggen.",
+        "Toen zij viel, moest zij in bed liggen.",
+        "Toen ze viel, moest zij in bed liggen.",
+        "Toen zij viel, moest ze in bed liggen."
+      ],
+      "hint": "После moest в конце главного предложения нужен инфинитив."
+    },
+    "rule": {
+      "prompt": "Из Zij lag in bed сделай «Ей пришлось лежать в постели». Начни с Zij moest, сохрани in bed.",
+      "answers": [
+        "Zij moest in bed liggen."
+      ],
+      "hint": "Время выражает moest; второй глагол возвращается к инфинитиву liggen."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "Imperfectum в биографии",
+    "build": {
+      "prompt": "Художник продал портрет. Используй verkopen.",
+      "answers": [
+        "De kunstenaar verkocht een portret."
+      ],
+      "hint": "Меняются и число глагола, и существительные: verkochten, portretten."
+    },
+    "write": {
+      "prompt": "Скажи, что художники продали два портрета.",
+      "answers": [
+        "De kunstenaars verkochten twee portretten."
+      ],
+      "hint": "Меняются и число глагола, и существительные: verkochten, portretten."
+    },
+    "rule": {
+      "prompt": "В биографии написано: De kunstenaars verkochten hun werken. Под какой формой в словаре нужно искать verkochten?",
+      "answers": [
+        "verkopen"
+      ],
+      "hint": "Verkochten — множественное число imperfectum от verkopen; в инфинитиве нет сочетания -cht-."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "Обоснование выбора",
+    "build": {
+      "prompt": "Я выбираю эту фотографию, потому что она необычная. Используй bijzonder.",
+      "answers": [
+        "Ik kies deze foto omdat hij bijzonder is."
+      ],
+      "hint": "В части с omdat подлежащее de kleuren требует zijn в конце."
+    },
+    "write": {
+      "prompt": "Объясни выбор картины: «Я выбираю эту картину, потому что цвета красивые». Используй dit schilderij.",
+      "answers": [
+        "Ik kies dit schilderij omdat de kleuren mooi zijn."
+      ],
+      "hint": "В части с omdat подлежащее de kleuren требует zijn в конце."
+    },
+    "rule": {
+      "prompt": "Переделай De kleuren zijn mooi в причину с omdat. Напиши только придаточное.",
+      "answers": [
+        "omdat de kleuren mooi zijn"
+      ],
+      "hint": "Во множественном числе нужна форма zijn, в придаточном она идёт после mooi."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "topic": "Imperfectum: z и s",
+    "build": {
+      "prompt": "Вчера я путешествовал. Начни с Gisteren, используй reizen.",
+      "answers": [
+        "Gisteren reisde ik."
+      ],
+      "hint": "У reizen перед -en стоит z, поэтому reisde; у fietsen — s, поэтому fietste."
+    },
+    "write": {
+      "prompt": "Вчера я ездил на велосипеде. Начни с Gisteren, используй fietsen.",
+      "answers": [
+        "Gisteren fietste ik."
+      ],
+      "hint": "У reizen перед -en стоит z, поэтому reisde; у fietsen — s, поэтому fietste."
+    },
+    "rule": {
+      "prompt": "Оба действия были вчера. Впиши формы imperfectum: ik ___ (reizen) en ik ___ (fietsen).",
+      "answers": [
+        "reisde fietste"
+      ],
+      "hint": "У reizen перед -en стоит z, поэтому -de, несмотря на написание reis. У fietsen перед -en стоит s: -te."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "topic": "Imperfectum: число",
+    "build": {
+      "prompt": "Мы жили в Генте. Начни с We, используй wonen.",
+      "answers": [
+        "We woonden in Gent."
+      ],
+      "hint": "Во множественном числе к форме woonde добавляется -n."
+    },
+    "write": {
+      "prompt": "Замени we на ik.",
+      "answers": [
+        "Ik woonde in Gent."
+      ],
+      "hint": "Во множественном числе к форме woonde добавляется -n."
+    },
+    "rule": {
+      "prompt": "Замени ik на wij и сохрани время: Ik woonde in Gent. Напиши всё предложение.",
+      "answers": [
+        "Wij woonden in Gent."
+      ],
+      "hint": "Для множественного числа нужна форма woonden."
+    }
+  },
+  {
+    "source": "Sch3 • Een dag uit mijn leven",
+    "topic": "Приставка с инверсией",
+    "build": {
+      "prompt": "После урока я позвонил маме. Начни с Na de les, используй opbellen.",
+      "answers": [
+        "Na de les belde ik mijn moeder op."
+      ],
+      "hint": "Личная форма belde/belden занимает вторую позицию, op стоит в конце."
+    },
+    "write": {
+      "prompt": "Вчера мы позвонили папе. Начни с Gisteren, используй onze vader и opbellen.",
+      "answers": [
+        "Gisteren belden we onze vader op.",
+        "Gisteren belden wij onze vader op."
+      ],
+      "hint": "Личная форма belde/belden занимает вторую позицию, op стоит в конце."
+    },
+    "rule": {
+      "prompt": "Ты рассказываешь о вчерашнем звонке. Раскрой opbellen: Gisteren ___ ik mijn vader ___. Впиши две части глагола по порядку.",
+      "answers": [
+        "belde op"
+      ],
+      "hint": "Время и лицо выражает belde; отделяемая приставка op остаётся в конце."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "topic": "Выбор временной связки",
+    "build": {
+      "prompt": "Когда он получил премию, он улыбнулся. Начни с союза.",
+      "answers": [
+        "Toen hij de prijs kreeg, glimlachte hij."
+      ],
+      "hint": "Перед существительным без личной формы ставится tijdens."
+    },
+    "write": {
+      "prompt": "Во время церемонии он улыбался. Начни с временного оборота, используй de ceremonie.",
+      "answers": [
+        "Tijdens de ceremonie glimlachte hij."
+      ],
+      "hint": "Перед существительным без личной формы ставится tijdens."
+    },
+    "rule": {
+      "prompt": "Вставь разные связки: ___ de ceremonie las hij. ___ de burgemeester sprak, las hij ook. Выбирай между tijdens и terwijl. Ответ — две связки по порядку.",
+      "answers": [
+        "tijdens terwijl"
+      ],
+      "hint": "De ceremonie — именная группа. De burgemeester sprak — придаточное со своим глаголом."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "topic": "Одновременность",
+    "build": {
+      "prompt": "Во время тренировки шёл дождь. Начни с временного оборота.",
+      "answers": [
+        "Tijdens de training regende het."
+      ],
+      "hint": "Terwijl вводит придаточное с собственным подлежащим и глаголом."
+    },
+    "write": {
+      "prompt": "Пока спортсмен тренировался, журналист читал. Начни с союза одновременности; используй de atleet и de journalist.",
+      "answers": [
+        "Terwijl de atleet trainde, las de journalist."
+      ],
+      "hint": "Terwijl вводит придаточное с собственным подлежащим и глаголом."
+    },
+    "rule": {
+      "prompt": "Сделай одну фразу из двух одновременных действий: De atleet trainde. De journalist las. Начни с Terwijl de atleet.",
+      "answers": [
+        "Terwijl de atleet trainde, las de journalist."
+      ],
+      "hint": "Придаточное с terwijl задаёт фон; в главном предложении las стоит перед de journalist."
+    }
+  },
+  {
+    "source": "Sch4 • Wie was dat?",
+    "topic": "Момент в прошлом",
+    "build": {
+      "prompt": "Когда матч закончился, зрители ушли. Используй eindigen и vertrekken.",
+      "answers": [
+        "Toen de wedstrijd eindigde, vertrokken de supporters."
+      ],
+      "hint": "Для конкретного случая в прошлом выбирай toen."
+    },
+    "write": {
+      "prompt": "Когда урок начался, стало тихо. Начни с союза момента в прошлом; используй de les beginnen и werd het stil.",
+      "answers": [
+        "Toen de les begon, werd het stil."
+      ],
+      "hint": "Для конкретного случая в прошлом выбирай toen."
+    },
+    "rule": {
+      "prompt": "Сравни: ___ ik gisteren thuiskwam … (один случай); telkens ___ ik thuiskwam … (каждый раз). Введи toen и als в нужном порядке.",
+      "answers": [
+        "toen als"
+      ],
+      "hint": "Toen отмечает единичное событие в прошлом; telkens als — повторяющиеся случаи."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Возвратность: zij и jullie",
+    "build": {
+      "prompt": "Дети торопятся. Используй zich haasten.",
+      "answers": [
+        "De kinderen haasten zich."
+      ],
+      "hint": "В учебной форме после jullie используется je; для третьего лица — zich."
+    },
+    "write": {
+      "prompt": "Обратись к группе: «Вы торопитесь». Начни с Jullie.",
+      "answers": [
+        "Jullie haasten je."
+      ],
+      "hint": "В учебной форме после jullie используется je; для третьего лица — zich."
+    },
+    "rule": {
+      "prompt": "Смени лицо: We ontspannen ons → Jullie ontspannen ___. Используй безударное возвратное местоимение.",
+      "answers": [
+        "je"
+      ],
+      "hint": "При jullie безударное возвратное местоимение — je, а не ons или zich."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Возвратность: смена лица",
+    "build": {
+      "prompt": "Мы расслабляемся после работы. Начни с We.",
+      "answers": [
+        "We ontspannen ons na het werk."
+      ],
+      "hint": "В третьем лице возвратное местоимение — zich, а не haar."
+    },
+    "write": {
+      "prompt": "Скажи о ней, начни с Zij.",
+      "answers": [
+        "Zij ontspant zich na het werk."
+      ],
+      "hint": "В третьем лице возвратное местоимение — zich, а не haar."
+    },
+    "rule": {
+      "prompt": "Смени лицо: Ik ontspan me na het werk → Zij (она) ___ ___ na het werk. Впиши глагол и местоимение.",
+      "answers": [
+        "ontspant zich"
+      ],
+      "hint": "Для третьего лица ед. числа: основа + -t и возвратное zich."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Perfectum и фон рассказа",
+    "build": {
+      "prompt": "Я гулял в парке. Начни с Ik heb, используй wandelen.",
+      "answers": [
+        "Ik heb in het park gewandeld."
+      ],
+      "hint": "Perfectum: heb + причастие; привычку в рассказе здесь передаёт wandelde."
+    },
+    "write": {
+      "prompt": "Опиши привычку в прошлом: «Раньше я гулял каждый день». Начни с Vroeger.",
+      "answers": [
+        "Vroeger wandelde ik elke dag."
+      ],
+      "hint": "Perfectum: heb + причастие; привычку в рассказе здесь передаёт wandelde."
+    },
+    "rule": {
+      "prompt": "Перепиши в perfectum: Ik wandel in het park. Начни с Ik heb.",
+      "answers": [
+        "Ik heb in het park gewandeld."
+      ],
+      "hint": "Heb занимает вторую позицию, причастие gewandeld — последнюю."
+    }
+  },
+  {
+    "source": "Mond4 • Helemaal zen",
+    "topic": "Perfectum с zijn",
+    "build": {
+      "prompt": "Я пошёл домой. Начни с Ik ben.",
+      "answers": [
+        "Ik ben naar huis gegaan."
+      ],
+      "hint": "Gaan образует perfectum с zijn; imperfectum ед. числа — ging."
+    },
+    "write": {
+      "prompt": "Вчера я шёл домой. Начни с Gisteren и поставь gaan в imperfectum.",
+      "answers": [
+        "Gisteren ging ik naar huis."
+      ],
+      "hint": "Gaan образует perfectum с zijn; imperfectum ед. числа — ging."
+    },
+    "rule": {
+      "prompt": "Напиши «Вчера я пошёл домой» в perfectum. Начни с Gisteren, используй gaan и naar huis.",
+      "answers": [
+        "Gisteren ben ik naar huis gegaan."
+      ],
+      "hint": "При движении с gaan в perfectum нужен zijn. После Gisteren получается ben ik."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "Цель действия",
+    "build": {
+      "prompt": "Она берёт карандаш, чтобы рисовать. Начни с Ze neemt.",
+      "answers": [
+        "Ze neemt een potlood om te tekenen."
+      ],
+      "hint": "После om ставь дополнение, затем te и инфинитив."
+    },
+    "write": {
+      "prompt": "Она берёт кисть, чтобы писать красками. Начни с Ze neemt, используй een penseel и schilderen.",
+      "answers": [
+        "Ze neemt een penseel om te schilderen."
+      ],
+      "hint": "После om ставь дополнение, затем te и инфинитив."
+    },
+    "rule": {
+      "prompt": "Собери цель из слов een portret / schilderen / om / te. Напиши весь оборот «чтобы написать портрет».",
+      "answers": [
+        "om een portret te schilderen"
+      ],
+      "hint": "Ставь дополнение перед te schilderen, но после om."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "Мнение и согласование",
+    "build": {
+      "prompt": "Я считаю, что музей интересный. Начни с Ik vind dat.",
+      "answers": [
+        "Ik vind dat het museum interessant is."
+      ],
+      "hint": "В придаточном с dat личная форма стоит в конце и согласуется с portretten."
+    },
+    "write": {
+      "prompt": "Скажи это о нескольких музеях, используй musea.",
+      "answers": [
+        "Ik vind dat de musea interessant zijn."
+      ],
+      "hint": "В придаточном с dat личная форма стоит в конце и согласуется с portretten."
+    },
+    "rule": {
+      "prompt": "Замени единственное число множественным: Ik vind dat het portret mooi is. Используй de portretten.",
+      "answers": [
+        "Ik vind dat de portretten mooi zijn."
+      ],
+      "hint": "В главном предложении vind не меняется. В придаточном is меняется на zijn."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "От прошедшего к инфинитиву",
+    "build": {
+      "prompt": "Композитор писал музыку. Используй schrijven в imperfectum.",
+      "answers": [
+        "De componist schreef muziek."
+      ],
+      "hint": "После модального глагола нужен инфинитив без te: wil schrijven."
+    },
+    "write": {
+      "prompt": "Перепиши в настоящем с willen: «Композитор хочет писать музыку».",
+      "answers": [
+        "De componist wil muziek schrijven."
+      ],
+      "hint": "После модального глагола нужен инфинитив без te: wil schrijven."
+    },
+    "rule": {
+      "prompt": "Сохрани действие, но используй wil: De componist schreef muziek → De componist wil muziek ___. Введи инфинитив.",
+      "answers": [
+        "schrijven"
+      ],
+      "hint": "Schreef — форма прошедшего времени от schrijven. После wil здесь нужен инфинитив."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "От формы к словарю",
+    "build": {
+      "prompt": "Художник мог рисовать. Используй kunnen и tekenen.",
+      "answers": [
+        "De kunstenaar kon tekenen."
+      ],
+      "hint": "Kunnen → kon / konden; второй глагол остаётся инфинитивом."
+    },
+    "write": {
+      "prompt": "Замени de kunstenaar на de kunstenaars. Сохрани прошедшее время.",
+      "answers": [
+        "De kunstenaars konden tekenen."
+      ],
+      "hint": "Kunnen → kon / konden; второй глагол остаётся инфинитивом."
+    },
+    "rule": {
+      "prompt": "В строке De kunstenaar kon tekenen два глагола. Напиши словарную форму только того, который выражает возможность.",
+      "answers": [
+        "kunnen"
+      ],
+      "hint": "Возможность выражает kon от kunnen; tekenen называет само действие."
+    }
+  },
+  {
+    "source": "Mond4",
+    "topic": "Изменение состояния",
+    "build": {
+      "prompt": "Она стала художницей. Используй kunstenares без артикля.",
+      "answers": [
+        "Zij werd kunstenares."
+      ],
+      "hint": "Worden → werd. После wilde употребляется worden."
+    },
+    "write": {
+      "prompt": "Напиши о её желании тогда: «Она хотела стать художницей». Используй wilde.",
+      "answers": [
+        "Zij wilde kunstenares worden.",
+        "Ze wilde kunstenares worden."
+      ],
+      "hint": "Worden → werd. После wilde употребляется worden."
+    },
+    "rule": {
+      "prompt": "Заполни одну и ту же мысль двумя формами worden: Vroeger ___ zij kunstenares. Zij wilde kunstenares ___. Введи прошедшую форму и инфинитив по порядку.",
+      "answers": [
+        "werd worden"
+      ],
+      "hint": "В самостоятельном сообщении о прошлом — werd, после модального wilde — инфинитив worden."
+    }
+  }
+]
