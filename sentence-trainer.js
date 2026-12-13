@@ -3,6 +3,7 @@
   const input = el('sentence-input');
   const action = el('sentence-action');
   const skip = el('sentence-skip');
+  const speak = el('sentence-speak');
   const feedback = el('sentence-feedback');
   let mistakes = 0;
   const titles = new Map([
@@ -132,6 +133,7 @@
     mistakes = 0;
     feedback.replaceChildren();
     skip.hidden = false;
+    speak.hidden = false;
     action.hidden = false;
     action.textContent = 'Проверить';
     drawWords();
@@ -196,6 +198,11 @@
     action.focus();
   };
 
+  speak.onclick = () => {
+    const answer = currentTask()?.answers?.[0];
+    if (answer) speakText(answer, 'nl');
+  };
+
   function check() {
     if (passed) {
       if (typing) index++;
@@ -230,7 +237,7 @@
     for (const id of ['sentence-answer', 'sentence-bank', 'sentence-phrase', 'sentence-hint']) el(id).replaceChildren();
     el('sentence-answer').hidden = true;
     feedback.replaceChildren();
-    input.hidden = action.hidden = skip.hidden = true;
+    input.hidden = action.hidden = skip.hidden = speak.hidden = true;
     status.textContent = 'Загрузка заданий…';
     try {
       const auth = await ensureFirebaseAuth();
