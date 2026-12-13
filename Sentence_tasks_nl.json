@@ -541,7 +541,7 @@
       "answers": [
         "Ik waste me vanmorgen."
       ],
-      "hint": "При инверсии подлежащее и возвратное местоимение остаются разными словами."
+      "hint": "После подлежащего поставь глагол в прошедшем времени (waste), а затем возвратное местоимение me."
     },
     "write": {
       "prompt": "Теперь начни то же предложение с Vanmorgen.",
@@ -724,7 +724,7 @@
       "answers": [
         "Ik las een interview."
       ],
-      "hint": "Первое упоминание: een interview. Теперь известно какое: het interview."
+      "hint": "При первом упоминании исчисляемого существительного в единственном числе используй неопределённый артикль een."
     },
     "write": {
       "prompt": "Теперь скажи: «Это интервью было коротким». Начни с определённого артикля.",
@@ -832,7 +832,7 @@
         "Ik ontspan me met muziek.",
         "Ik ontspan mij met muziek."
       ],
-      "hint": "В вопросе первое je — подлежащее, второе je — возвратное местоимение."
+      "hint": "В утвердительном ответе после глагола ontspan ставится возвратное местоимение me (или mij)."
     },
     "rule": {
       "prompt": "Преврати ответ Ik ontspan me в вопрос «Как ты расслабляешься?». Используй je и для подлежащего, и для возвратного местоимения.",
@@ -850,7 +850,7 @@
       "answers": [
         "Ik was mijn hond."
       ],
-      "hint": "Если действие направлено на самого говорящего, объект — me, не mijn hond."
+      "hint": "Здесь действие направлено на внешний объект (mijn hond), поэтому возвратное местоимение не нужно."
     },
     "write": {
       "prompt": "Скажи вместо этого: «Я моюсь». Используй тот же глагол.",
@@ -877,7 +877,7 @@
       "answers": [
         "Ik heb slecht geslapen."
       ],
-      "hint": "Perfectum: heb + причастие. После kon нужен инфинитив slapen."
+      "hint": "В perfectum используется вспомогательный глагол heb и причастие geslapen в конце."
     },
     "write": {
       "prompt": "Объясни: «Я не мог спать». Начни с Ik и используй kunnen в imperfectum.",
@@ -1357,14 +1357,14 @@
       "answers": [
         "Ik vind dat het museum interessant is."
       ],
-      "hint": "В придаточном с dat личная форма стоит в конце и согласуется с portretten."
+      "hint": "В придаточном с dat личная форма is стоит в конце и согласуется с het museum."
     },
     "write": {
       "prompt": "Скажи это о нескольких музеях, используй musea.",
       "answers": [
         "Ik vind dat de musea interessant zijn."
       ],
-      "hint": "В придаточном с dat личная форма стоит в конце и согласуется с portretten."
+      "hint": "В придаточном с dat личная форма zijn стоит в конце и согласуется со множественным числом de musea."
     },
     "rule": {
       "prompt": "Замени единственное число множественным: Ik vind dat het portret mooi is. Используй de portretten.",
@@ -1382,7 +1382,7 @@
       "answers": [
         "De componist schreef muziek."
       ],
-      "hint": "После модального глагола нужен инфинитив без te: wil schrijven."
+      "hint": "В простом прошедшем времени (imperfectum) глагол schrijven имеет форму schreef."
     },
     "write": {
       "prompt": "Перепиши в настоящем с willen: «Композитор хочет писать музыку».",
@@ -1448,6 +1448,738 @@
         "werd worden"
       ],
       "hint": "В самостоятельном сообщении о прошлом — werd, после модального wilde — инфинитив worden."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Я чувствую себя любопытным. Начни с Ik, используй zich voelen и nieuwsgierig.",
+      "answers": [
+        "Ik voel me nieuwsgierig.",
+        "Ik voel mij nieuwsgierig."
+      ],
+      "hint": "С подлежащим ik используется глагол voel и возвратное местоимение me."
+    },
+    "write": {
+      "prompt": "Он чувствует себя тоскливо / его тошнит. Начни с Hij, используй misselijk.",
+      "answers": [
+        "Hij voelt zich misselijk."
+      ],
+      "hint": "С подлежащим hij глагол voelt сочетается с возвратным местоимением zich."
+    },
+    "rule": {
+      "prompt": "Выбери правильное возвратное местоимение (me, je, zich, ons): Hij voelt ___ op dit moment heel nieuwsgierig.",
+      "answers": [
+        "zich"
+      ],
+      "hint": "Для 3-го лица единственного числа (hij/zij/u) возвратное местоимение всегда zich."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Мы торопимся на урок нидерландского. Начни с We, используй zich haasten и naar de Nederlandse les.",
+      "answers": [
+        "We haasten ons naar de Nederlandse les.",
+        "Wij haasten ons naar de Nederlandse les."
+      ],
+      "hint": "С подлежащим we/wij возвратное местоимение — ons."
+    },
+    "write": {
+      "prompt": "Вы (множ. число) торопитесь домой. Начни с Jullie, используй naar huis.",
+      "answers": [
+        "Jullie haasten je naar huis."
+      ],
+      "hint": "Для jullie возвратное местоимение — je (не zich и не ons)."
+    },
+    "rule": {
+      "prompt": "Замени we на jullie в предложении: We haasten ons naar school. Напиши всю фразу.",
+      "answers": [
+        "Jullie haasten je naar school."
+      ],
+      "hint": "Форма глагола haasten остаётся прежней, а ons меняется на je."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Я сегодня совсем не скучал. Начни с Ik, используй zich vervelen (imperfectum), vandaag и absoluut niet.",
+      "answers": [
+        "Ik verveelde me vandaag absoluut niet.",
+        "Ik verveelde mij vandaag absoluut niet."
+      ],
+      "hint": "Основа verveel оканчивается на l (не в SoFT KeTcHUP), поэтому в imperfectum добавляется -de: verveelde."
+    },
+    "write": {
+      "prompt": "Дети дома не скучали. Начни с De kinderen, используй thuis niet.",
+      "answers": [
+        "De kinderen verveelden zich thuis niet."
+      ],
+      "hint": "Во множественном числе imperfectum от zich vervelen — verveelden zich."
+    },
+    "rule": {
+      "prompt": "Поставь zich vervelen в imperfectum для hij: Hij ___ zich gisteren.",
+      "answers": [
+        "verveelde"
+      ],
+      "hint": "l не входит в SoFT KeTcHUP → основа verveel + de = verveelde."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Я уже сейчас записываюсь в дом престарелых. Начни с Ik, используй zich inschrijven, nu al и bij het woonzorgcentrum.",
+      "answers": [
+        "Ik schrijf me nu al bij het woonzorgcentrum in.",
+        "Ik schrijf mij nu al bij het woonzorgcentrum in.",
+        "Ik schrijf me nu al in bij het woonzorgcentrum.",
+        "Ik schrijf mij nu al in bij het woonzorgcentrum."
+      ],
+      "hint": "zich inschrijven — отделяемый глагол: schrijf стоит на 2-м месте, me — сразу после него, а in уходит в конец (или перед предложной группой)."
+    },
+    "write": {
+      "prompt": "Девушка записывается на курс. Начни с Het meisje, используй voor de cursus.",
+      "answers": [
+        "Het meisje schrijft zich in voor de cursus.",
+        "Het meisje schrijft zich voor de cursus in."
+      ],
+      "hint": "Для het meisje (она) используется форма schrijft zich in."
+    },
+    "rule": {
+      "prompt": "Собери глагол с местоимением для het meisje (zich inschrijven, presens): Het meisje ___ voor de Nederlandse les.",
+      "answers": [
+        "schrijft zich in"
+      ],
+      "hint": "Личный глагол schrijft, затем возвратное местоимение zich, затем отделяемая приставка in."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Сначала он помылся. Начни с Eerst, используй zich wassen (imperfectum) и hij.",
+      "answers": [
+        "Eerst waste hij zich."
+      ],
+      "hint": "Основа was (s есть в SoFT KeTcHUP) → waste. При инверсии: Eerst + waste + hij + zich."
+    },
+    "write": {
+      "prompt": "Они моются утром. Начни с Ze, используй ’s morgens.",
+      "answers": [
+        "Ze wassen zich ’s morgens.",
+        "Ze wassen zich 's morgens.",
+        "Zij wassen zich ’s morgens.",
+        "Zij wassen zich 's morgens."
+      ],
+      "hint": "Для ze (они) возвратное местоимение — zich."
+    },
+    "rule": {
+      "prompt": "Образуй imperfectum от zich wassen для ik: Ik ___ me vanmorgen.",
+      "answers": [
+        "waste"
+      ],
+      "hint": "Основа was оканчивается на s (из SoFT KeTcHUP) → добавляем -te: waste."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Мы хорошо провели время (повеселились) на празднике. Начни с We, используй zich amuseren (imperfectum) и op het feest.",
+      "answers": [
+        "We amuseerden ons op het feest.",
+        "Wij amuseerden ons op het feest."
+      ],
+      "hint": "Основа amuseer оканчивается на r (не в SoFT KeTcHUP) → amuseerden; возвратное местоимение для we — ons."
+    },
+    "write": {
+      "prompt": "Я недостаточно развлекался. Начни с Ik, используй niet genoeg.",
+      "answers": [
+        "Ik amuseerde me niet genoeg.",
+        "Ik amuseerde mij niet genoeg."
+      ],
+      "hint": "Для ik в imperfectum: amuseerde me."
+    },
+    "rule": {
+      "prompt": "Выбери правильную форму imperfectum (amuseerde / amuseerte): Ik ___ me niet genoeg.",
+      "answers": [
+        "amuseerde"
+      ],
+      "hint": "Буква r не входит в SoFT KeTcHUP, поэтому окончание -de."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Когда я утром принимал душ, у меня был стресс. Начни с Toen, используй ik, zich douchen (imperfectum), vanmorgen и had ik veel stress.",
+      "answers": [
+        "Toen ik me vanmorgen douchte, had ik veel stress.",
+        "Toen ik mij vanmorgen douchte, had ik veel stress."
+      ],
+      "hint": "В придаточном с toen глагол douchte уходит в конец; в главном после запятой идёт инверсия (had ik)."
+    },
+    "write": {
+      "prompt": "Я принимаю душ каждый вечер. Начни с Ik, используй elke avond.",
+      "answers": [
+        "Ik douch me elke avond.",
+        "Ik douch mij elke avond."
+      ],
+      "hint": "В настоящем времени для ik от zich douchen форма — douch me."
+    },
+    "rule": {
+      "prompt": "Напиши форму imperfectum для ik от zich douchen: Eerst ___ ik me.",
+      "answers": [
+        "douchte"
+      ],
+      "hint": "ch входит в SoFT KeTcHUP → douch + te = douchte."
+    }
+  },
+  {
+    "build": {
+      "prompt": "В своей студии я сначала обустроилась. Начни с In mijn studio, используй zich installeren (imperfectum), ik и eerst.",
+      "answers": [
+        "In mijn studio installeerde ik me eerst.",
+        "In mijn studio installeerde ik mij eerst."
+      ],
+      "hint": "После In mijn studio идёт инверсия: installeerde ik me eerst."
+    },
+    "write": {
+      "prompt": "Она обустроилась в новом доме. Начни с Ze, используй in het nieuwe huis.",
+      "answers": [
+        "Ze installeerde zich in het nieuwe huis.",
+        "Zij installeerde zich in het nieuwe huis."
+      ],
+      "hint": "Для ze в imperfectum: installeerde zich."
+    },
+    "rule": {
+      "prompt": "Заполни пропуск (installeerde / installeerte): Ik ___ me eerst in mijn studio.",
+      "answers": [
+        "installeerde"
+      ],
+      "hint": "r не входит в SoFT KeTcHUP → installeerde."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Ты чувствуешь себя хорошо? Начни с Voel, используй je.",
+      "answers": [
+        "Voel je je goed?"
+      ],
+      "hint": "В вопросе на первом месте глагол без -t (voel), затем подлежащее je и возвратное местоимение je."
+    },
+    "write": {
+      "prompt": "Вы (вежливо) чувствуете себя грустно. Начни с U, используй verdrietig.",
+      "answers": [
+        "U voelt zich verdrietig."
+      ],
+      "hint": "С вежливым u используется глагол voelt и возвратное местоимение zich."
+    },
+    "rule": {
+      "prompt": "Собери вопрос «Как ты себя чувствуешь сегодня?»: Hoe ___ vandaag?",
+      "answers": [
+        "voel je je",
+        "voel jij je"
+      ],
+      "hint": "После Hoe идёт глагол voel (без -t перед je), затем подлежащее je и возвратное местоимение je."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Я должен очень сильно торопиться. Начни с Ik, используй moet, heel hard и zich haasten.",
+      "answers": [
+        "Ik moet me heel hard haasten.",
+        "Ik moet mij heel hard haasten."
+      ],
+      "hint": "При модальном глаголе moet возвратное местоимение me стоит после moet, а инфинитив haasten — в конце."
+    },
+    "write": {
+      "prompt": "Мы должны торопиться, потому что время идёт быстро. Начни с We, используй moeten и want de tijd gaat snel.",
+      "answers": [
+        "We moeten ons haasten, want de tijd gaat snel.",
+        "Wij moeten ons haasten, want de tijd gaat snel."
+      ],
+      "hint": "С we возвратное местоимение ons ставится после moeten, а haasten — перед запятой."
+    },
+    "rule": {
+      "prompt": "Поставь возвратное местоимение после moet: Ik moet ___ heel hard haasten.",
+      "answers": [
+        "me",
+        "mij"
+      ],
+      "hint": "Для ik возвратное местоимение — me (или mij)."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Ты иногда скучаешь на уроке? Начни с Verveel, используй je, soms и in de les.",
+      "answers": [
+        "Verveel je je soms in de les?"
+      ],
+      "hint": "В вопросе с je после verveel: первое je — подлежащее, второе je — возвратное местоимение."
+    },
+    "write": {
+      "prompt": "Нет, я никогда не скучаю на уроке. Начни с Nee, используй ik, nooit и in de les.",
+      "answers": [
+        "Nee, ik verveel me nooit in de les.",
+        "Nee, ik verveel mij nooit in de les."
+      ],
+      "hint": "После Nee, ставится запятая и обычный порядок слов: ik verveel me nooit..."
+    },
+    "rule": {
+      "prompt": "Заполни пропуск двумя словами: Verveel ___ soms in de les?",
+      "answers": [
+        "je je"
+      ],
+      "hint": "Первое je — подлежащее «ты», второе je — возвратное местоимение."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Запишешься ли ты позже в дом престарелых? Начни с Zal, используй jij, later, zich inschrijven и in een woonzorgcentrum.",
+      "answers": [
+        "Zal jij je later inschrijven in een woonzorgcentrum?",
+        "Zal jij je later in een woonzorgcentrum inschrijven?"
+      ],
+      "hint": "С модальным глаголом zal возвратное местоимение je стоит после jij, а inschrijven уходит в конец."
+    },
+    "write": {
+      "prompt": "Они записываются в школу. Начни с Ze, используй zich inschrijven и op school.",
+      "answers": [
+        "Ze schrijven zich op school in.",
+        "Ze schrijven zich in op school.",
+        "Zij schrijven zich op school in.",
+        "Zij schrijven zich in op school."
+      ],
+      "hint": "Для ze глагол schrijven, затем zich, а приставка in отделяется."
+    },
+    "rule": {
+      "prompt": "Вставь пропущенное местоимение: Ik schreef ___ op school in.",
+      "answers": [
+        "me",
+        "mij"
+      ],
+      "hint": "Для ik возвратное местоимение — me (или mij)."
+    }
+  },
+  {
+    "build": {
+      "prompt": "После спорта они моются. Начни с Na het sporten, используй zich wassen и ze.",
+      "answers": [
+        "Na het sporten wassen ze zich.",
+        "Na het sporten wassen zij zich."
+      ],
+      "hint": "После Na het sporten идёт инверсия: wassen ze zich."
+    },
+    "write": {
+      "prompt": "Вы (множ. число) моетесь после спорта. Начни с Jullie, используй na het sporten.",
+      "answers": [
+        "Jullie wassen je na het sporten."
+      ],
+      "hint": "Для jullie возвратное местоимение — je."
+    },
+    "rule": {
+      "prompt": "Выбери правильное местоимение (me, je, zich, ons): Jullie wassen ___ na het sporten.",
+      "answers": [
+        "je"
+      ],
+      "hint": "С jullie всегда используется je."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Вчера он развлекался с друзьями. Начни с Gisteren, используй zich amuseren (imperfectum), hij и met vrienden.",
+      "answers": [
+        "Gisteren amuseerde hij zich met vrienden."
+      ],
+      "hint": "После Gisteren идёт инверсия: amuseerde hij zich."
+    },
+    "write": {
+      "prompt": "Я развлекаюсь на празднике. Начни с Ik, используй op het feest.",
+      "answers": [
+        "Ik amuseer me op het feest.",
+        "Ik amuseer mij op het feest."
+      ],
+      "hint": "В presens для ik основа от amuseren — amuseer + me."
+    },
+    "rule": {
+      "prompt": "Напиши форму presens для ik от zich amuseren: Ik ___ me op het feest.",
+      "answers": [
+        "amuseer"
+      ],
+      "hint": "Убираем -en и сохраняем долгий звук ee: amuseer."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Потом Дана приняла душ. Начни с Daarna, используй zich douchen (imperfectum) и Dana.",
+      "answers": [
+        "Daarna douchte Dana zich."
+      ],
+      "hint": "При инверсии после Daarna порядок: глагол (douchte) + подлежащее (Dana) + zich."
+    },
+    "write": {
+      "prompt": "Сначала она приняла душ, а потом почистила зубы. Начни с Eerst, используй ze, poetste и haar tanden.",
+      "answers": [
+        "Eerst douchte ze zich en daarna poetste ze haar tanden.",
+        "Eerst douchte zij zich en daarna poetste zij haar tanden."
+      ],
+      "hint": "В обеих частях используется imperfectum: douchte (ch в SoFT KeTcHUP) и poetste (s в SoFT KeTcHUP)."
+    },
+    "rule": {
+      "prompt": "Поставь слова в правильном порядке при инверсии (zich, douchte, Dana): Eerst ___.",
+      "answers": [
+        "douchte Dana zich"
+      ],
+      "hint": "Сначала личный глагол, затем подлежащее, затем возвратное местоимение zich."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Сначала Феликс учился в школе. Начни с Eerst, используй studeren (imperfectum), Felix и op school.",
+      "answers": [
+        "Eerst studeerde Felix op school."
+      ],
+      "hint": "После structuurwoord Eerst идёт инверсия: глагол studeerde перед подлежащим Felix."
+    },
+    "write": {
+      "prompt": "Скажи то же самое с обычным порядком слов (начни с Felix).",
+      "answers": [
+        "Felix studeerde eerst op school."
+      ],
+      "hint": "Когда подлежащее Felix стоит на 1-м месте, eerst переходит после глагола studeerde."
+    },
+    "rule": {
+      "prompt": "Перестрой предложение с инверсией, начав с Eerst: Felix studeerde eerst op school.",
+      "answers": [
+        "Eerst studeerde Felix op school."
+      ],
+      "hint": "Eerst занимает 1-ю позицию, поэтому studeerde и Felix меняются местами."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Затем он составил список дел. Начни с Dan, используй maken (imperfectum), hij и een to-dolijstje.",
+      "answers": [
+        "Dan maakte hij een to-dolijstje."
+      ],
+      "hint": "После Dan нужна инверсия: maakte hij. Основа maak (k в SoFT KeTcHUP) → maakte."
+    },
+    "write": {
+      "prompt": "Потом он женился и у него было трое детей. Начни с Daarna, используй trouwen (imperfectum), hij и en had drie kinderen.",
+      "answers": [
+        "Daarna trouwde hij en had drie kinderen.",
+        "Daarna trouwde hij en had hij drie kinderen."
+      ],
+      "hint": "После Daarna ставим trouwde hij (w не в SoFT KeTcHUP → -de)."
+    },
+    "rule": {
+      "prompt": "Собери начало предложения с инверсией (maakte, hij, Dan): ___ een lijstje.",
+      "answers": [
+        "Dan maakte hij"
+      ],
+      "hint": "Structuurwoord → личный глагол → подлежащее."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Потом он снял дом. Начни с Daarna, используй huren (imperfectum), hij и een huis.",
+      "answers": [
+        "Daarna huurde hij een huis."
+      ],
+      "hint": "Основа huur оканчивается на r (не в SoFT KeTcHUP) → huurde. После Daarna идёт инверсия."
+    },
+    "write": {
+      "prompt": "Потом она пошла пешком в дом престарелых. Начни с Daarna, используй wandelen (imperfectum), ze и naar het woonzorgcentrum.",
+      "answers": [
+        "Daarna wandelde ze naar het woonzorgcentrum.",
+        "Daarna wandelde zij naar het woonzorgcentrum."
+      ],
+      "hint": "Основа wandel оканчивается на l → wandelde. После Daarna ставится глагол перед ze."
+    },
+    "rule": {
+      "prompt": "Переделай в обычный порядок слов (начни с Hij): Daarna huurde hij een huis.",
+      "answers": [
+        "Hij huurde daarna een huis."
+      ],
+      "hint": "При обычном порядке: подлежащее (Hij) + глагол (huurde) + structuurwoord (daarna)."
+    }
+  },
+  {
+    "build": {
+      "prompt": "В это время (между тем) он слушал музыку. Начни с Ondertussen, используй luisteren (imperfectum), hij и naar muziek.",
+      "answers": [
+        "Ondertussen luisterde hij naar muziek."
+      ],
+      "hint": "Ondertussen в начале предложения вызывает инверсию: luisterde hij."
+    },
+    "write": {
+      "prompt": "В это время она училась. Начни с Ondertussen, используй studeren (imperfectum) и ze.",
+      "answers": [
+        "Ondertussen studeerde ze.",
+        "Ondertussen studeerde zij."
+      ],
+      "hint": "После Ondertussen сразу ставь глагол studeerde, затем ze."
+    },
+    "rule": {
+      "prompt": "Вставь пропущенные слова (luisterde, hij): Het regende en ondertussen ___ naar muziek.",
+      "answers": [
+        "luisterde hij"
+      ],
+      "hint": "После ondertussen нужна инверсия: сначала глагол, потом подлежащее."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Пока я чистил крылья, я глубоко вдыхал. Начни с Terwijl, используй ik, mijn vleugels poetsen (imperfectum) и ademde ik diep in.",
+      "answers": [
+        "Terwijl ik mijn vleugels poetste, ademde ik diep in."
+      ],
+      "hint": "После terwijl глагол poetste уходит в конец придаточного, а после запятой идёт инверсия: ademde ik."
+    },
+    "write": {
+      "prompt": "Я чистил зубы, пока слушал музыку. Начни с Ik, используй mijn tanden, terwijl и naar muziek luisteren (imperfectum).",
+      "answers": [
+        "Ik poetste mijn tanden terwijl ik naar muziek luisterde.",
+        "Ik poetste mijn tanden, terwijl ik naar muziek luisterde."
+      ],
+      "hint": "В придаточном с terwijl глагол luisterde ставится в конце."
+    },
+    "rule": {
+      "prompt": "Выбери правильное слово (terwijl / tijdens): ___ ik mijn tanden poetste, luisterde ik naar muziek.",
+      "answers": [
+        "Terwijl",
+        "terwijl"
+      ],
+      "hint": "Перед целым предложением с подлежащим и глаголом (ik poetste) используется союз terwijl."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Во время готовки я разговаривал с партнёром. Начни с Tijdens het koken, используй praten (imperfectum), ik и met mijn partner.",
+      "answers": [
+        "Tijdens het koken praatte ik met mijn partner."
+      ],
+      "hint": "После Tijdens het koken идёт инверсия: praatte ik. Основа praat (t в SoFT KeTcHUP) → praatte."
+    },
+    "write": {
+      "prompt": "Во время работы я слушаю музыку. Начни с Tijdens het werk, используй ik и naar muziek.",
+      "answers": [
+        "Tijdens het werk luister ik naar muziek."
+      ],
+      "hint": "Tijdens + существительное занимает 1-ю позицию, поэтому сразу идёт глагол luister, затем ik."
+    },
+    "rule": {
+      "prompt": "Выбери tijdens или terwijl перед существительным: ___ het koken praat ik met mijn partner.",
+      "answers": [
+        "Tijdens",
+        "tijdens"
+      ],
+      "hint": "Tijdens — предлог, он используется перед существительным (het koken), а terwijl — перед предложением с глаголом."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Наконец он приготовил ужин. Начни с Ten slotte, используй koken (imperfectum) и hij.",
+      "answers": [
+        "Ten slotte kookte hij."
+      ],
+      "hint": "Ten slotte в начале предложения требует инверсии: kookte hij."
+    },
+    "write": {
+      "prompt": "Наконец она порисовала красками. Начни с Ten slotte, используй schilderen (imperfectum) и Evelyn.",
+      "answers": [
+        "Ten slotte schilderde Evelyn."
+      ],
+      "hint": "Основа schilder (r не в SoFT KeTcHUP) → schilderde. После Ten slotte идёт глагол, затем имя."
+    },
+    "rule": {
+      "prompt": "Заверши предложение (ten slotte, wandelde, Dana): ___ een beetje in de stad.",
+      "answers": [
+        "Ten slotte wandelde Dana"
+      ],
+      "hint": "Ten slotte (1) → глагол wandelde (2) → подлежащее Dana (3)."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Сначала Эвелин занималась спортом. Начни с Eerst, используй sporten (imperfectum) и Evelyn.",
+      "answers": [
+        "Eerst sportte Evelyn."
+      ],
+      "hint": "Основа sport оканчивается на t (в SoFT KeTcHUP) → sportte. После Eerst идёт инверсия."
+    },
+    "write": {
+      "prompt": "Потом Эвелин делала покупки. Начни с Daarna, используй winkelen (imperfectum) и Evelyn.",
+      "answers": [
+        "Daarna winkelde Evelyn."
+      ],
+      "hint": "Основа winkel (l не в SoFT KeTcHUP) → winkelde. После Daarna ставится глагол перед Evelyn."
+    },
+    "rule": {
+      "prompt": "Образуй imperfectum от sporten: Eerst ___ Evelyn.",
+      "answers": [
+        "sportte"
+      ],
+      "hint": "t входит в SoFT KeTcHUP → sport + te = sportte (две t)."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Потом он отдохнул. Начни с Dan, используй rusten (imperfectum) и hij.",
+      "answers": [
+        "Dan rustte hij."
+      ],
+      "hint": "Основа rust (t в SoFT KeTcHUP) → rustte. После Dan идёт инверсия."
+    },
+    "write": {
+      "prompt": "Потом она постирала свою одежду. Начни с Daarna, используй wassen (imperfectum), Evelyn и haar kleren.",
+      "answers": [
+        "Daarna waste Evelyn haar kleren."
+      ],
+      "hint": "Основа was (s в SoFT KeTcHUP) → waste. После Daarna идёт глагол, затем Evelyn."
+    },
+    "rule": {
+      "prompt": "Сделай инверсию с Daarna: Evelyn speelde daarna gitaar.",
+      "answers": [
+        "Daarna speelde Evelyn gitaar."
+      ],
+      "hint": "Daarna переносится в начало, а speelde остаётся на 2-м месте перед Evelyn."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Во время поездки она глубоко вдыхала и выдыхала. Начни с Tijdens de reis, используй inademen (imperfectum), ze и diep in en uit.",
+      "answers": [
+        "Tijdens de reis ademde ze diep in en uit.",
+        "Tijdens de reis ademde zij diep in en uit."
+      ],
+      "hint": "После Tijdens de reis идёт инверсия: ademde ze diep in en uit."
+    },
+    "write": {
+      "prompt": "Во время поездки я не скучал. Начни с Tijdens de reis, используй zich vervelen (imperfectum), ik и niet.",
+      "answers": [
+        "Tijdens de reis verveelde ik me niet.",
+        "Tijdens de reis verveelde ik mij niet."
+      ],
+      "hint": "После Tijdens de reis: глагол verveelde + подлежащее ik + возвратное местоимение me + niet."
+    },
+    "rule": {
+      "prompt": "Заполни пропуск (tijdens / terwijl): ___ de reis studeerde ze Nederlands.",
+      "answers": [
+        "Tijdens",
+        "tijdens"
+      ],
+      "hint": "de reis — существительное, поэтому используется предлог tijdens."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Сначала я встаю. Начни с Eerst, используй opstaan (presens) и ik.",
+      "answers": [
+        "Eerst sta ik op."
+      ],
+      "hint": "После Eerst идёт инверсия: sta ik, а отделяемая приставка op уходит в конец."
+    },
+    "write": {
+      "prompt": "Наконец я ложусь спать в 22 часа. Начни с Ten slotte, используй gaan slapen (presens), ik и om 22 u.",
+      "answers": [
+        "Ten slotte ga ik om 22 u. slapen.",
+        "Ten slotte ga ik om 22 uur slapen."
+      ],
+      "hint": "После Ten slotte идёт ga ik, а инфинитив slapen — в конце."
+    },
+    "rule": {
+      "prompt": "Выбери подходящее слово для начала дня (Eerst / Ten slotte): ___ sta ik op.",
+      "answers": [
+        "Eerst"
+      ],
+      "hint": "Для первого действия в последовательности используется Eerst."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Потом он пошёл пешком в парк. Начни с Daarna, используй wandelen (imperfectum), hij и in het park.",
+      "answers": [
+        "Daarna wandelde hij in het park."
+      ],
+      "hint": "После Daarna ставь глагол wandelde перед hij."
+    },
+    "write": {
+      "prompt": "Потом они танцевали на празднике. Начни с Dan, используй dansen (imperfectum), ze и op het feest.",
+      "answers": [
+        "Dan dansten ze op het feest.",
+        "Dan dansten zij op het feest."
+      ],
+      "hint": "Основа dans (s в SoFT KeTcHUP) → dansten. После Dan идёт инверсия."
+    },
+    "rule": {
+      "prompt": "Перестрой предложение без инверсии (начни с Ze): Dan dansten ze op het feest.",
+      "answers": [
+        "Ze dansten dan op het feest.",
+        "Zij dansten dan op het feest."
+      ],
+      "hint": "Подлежащее Ze на 1-м месте, затем глагол dansten, затем structuurwoord dan."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Пока я готовил, мой партнёр читал. Начни с Terwijl, используй ik, koken (imperfectum) и mijn partner.",
+      "answers": [
+        "Terwijl ik kookte, las mijn partner."
+      ],
+      "hint": "После terwijl глагол kookte в конце придаточного; после запятой в главном — инверсия (las mijn partner)."
+    },
+    "write": {
+      "prompt": "Шёл дождь, а между тем я работал дома. Начни с Het regende, используй en ondertussen, werken (imperfectum), ik и thuis.",
+      "answers": [
+        "Het regende en ondertussen werkte ik thuis."
+      ],
+      "hint": "После en ondertussen идёт инверсия: werkte ik thuis."
+    },
+    "rule": {
+      "prompt": "Поставь слова после ondertussen в правильном порядке (werkte, ik, thuis): Het regende en ondertussen ___.",
+      "answers": [
+        "werkte ik thuis"
+      ],
+      "hint": "После ondertussen сначала идёт глагол werkte, затем подлежащее ik."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Сначала она проехала на велосипеде 20 километров. Начни с Eerst, используй fietsen (imperfectum), Eliza и 20 kilometer.",
+      "answers": [
+        "Eerst fietste Eliza 20 kilometer."
+      ],
+      "hint": "Основа fiets (s в SoFT KeTcHUP) → fietste. После Eerst идёт инверсия."
+    },
+    "write": {
+      "prompt": "Наконец она позвонила своей тёте. Начни с Ten slotte, используй bellen (imperfectum), ze и haar tante.",
+      "answers": [
+        "Ten slotte belde ze haar tante.",
+        "Ten slotte belde zij haar tante."
+      ],
+      "hint": "Основа bel (l не в SoFT KeTcHUP) → belde. После Ten slotte идёт глагол перед ze."
+    },
+    "rule": {
+      "prompt": "Выбери слово для последнего действия (Eerst / Daarna / Ten slotte): ___ belde ze haar tante.",
+      "answers": [
+        "Ten slotte"
+      ],
+      "hint": "Для завершающего действия в рассказе используется Ten slotte."
+    }
+  },
+  {
+    "build": {
+      "prompt": "Потом я поехал на автобусе домой. Начни с Daarna, используй nemen (presens), ik, de bus и naar huis.",
+      "answers": [
+        "Daarna neem ik de bus naar huis."
+      ],
+      "hint": "После Daarna идёт инверсия: neem ik de bus naar huis."
+    },
+    "write": {
+      "prompt": "После еды я немного смотрю телевизор. Начни с Na het eten, используй kijken (presens), ik, een beetje и televisie.",
+      "answers": [
+        "Na het eten kijk ik een beetje televisie."
+      ],
+      "hint": "Na het eten занимает 1-ю позицию, поэтому дальше идёт инверсия: kijk ik."
+    },
+    "rule": {
+      "prompt": "Сделай инверсию, начав с Na het eten: Ik kijk na het eten een beetje televisie.",
+      "answers": [
+        "Na het eten kijk ik een beetje televisie."
+      ],
+      "hint": "Выносим Na het eten вперёд и ставим kijk перед ik."
     }
   }
 ]
