@@ -734,15 +734,16 @@
     <section id="sentences" hidden aria-labelledby="header-title" tabindex="-1" class="trainer-card rounded-3xl p-5 sm:p-7">
     <p id="sentence-progress" class="text-xs" style="color:var(--text-muted)"></p>
     <p id="sentence-prompt" class="text-xl sm:text-2xl font-bold leading-snug"><span id="sentence-phrase"></span> <span id="sentence-hint"></span></p>
-    <div id="sentence-answer" class="soft-surface rounded-2xl" aria-label="Ваше предложение"></div>
+    <div id="sentence-answer" class="soft-surface rounded-2xl relative pr-14" aria-label="Ваше предложение">
+      <button id="sentence-speak" type="button" class="chip-btn absolute top-3 right-3 w-10 h-10 rounded-2xl flex items-center justify-center text-base cursor-pointer" aria-label="Произнести правильный ответ" title="Произнести правильный ответ" hidden>🔊</button>
+    </div>
     <div id="sentence-bank" aria-label="Доступные слова"></div>
     <input id="sentence-input" class="soft-surface rounded-2xl px-4 py-3" aria-label="Письменный ответ" placeholder="Введи ответ" hidden>
     <p id="sentence-status" role="status"></p>
     <div id="sentence-feedback" aria-live="polite"></div>
-    <div class="flex flex-wrap justify-end gap-2">
-    <button id="sentence-skip" type="button" class="mode-btn rounded-2xl px-5 py-2 text-sm font-semibold" hidden>🤷 Не знаю</button>
-    <button id="sentence-speak" type="button" class="chip-btn rounded-2xl px-3 py-2 text-sm font-semibold" aria-label="Произнести правильный ответ" title="Произнести правильный ответ" hidden>🔊</button>
-    <button id="sentence-action" type="button" class="mode-btn is-active justify-self-end rounded-2xl px-5 py-2 text-sm font-semibold">Проверить</button>
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style="border-color: var(--border-subtle);">
+    <button id="sentence-skip" type="button" class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" hidden>🤷 Не знаю</button>
+    <button id="sentence-action" type="button" class="mode-btn is-active rounded-2xl px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">Проверить</button>
     </div>
   </section>
   </main>
