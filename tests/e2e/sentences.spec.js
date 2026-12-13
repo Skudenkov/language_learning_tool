@@ -120,11 +120,11 @@ test('NL: собрать фразу и применить конструкцию
   expect(floating.x).toBeCloseTo(to.x + 17, 0);
   await page.mouse.up();
   await expect(preview).toHaveCount(0);
-  await expect(page.locator('#sentence-answer button')).toHaveText('werkte');
+  await expect(page.locator('#sentence-answer button:not(#sentence-speak)')).toHaveText('werkte');
   for (const word of ['Ik', 'thuis.']) {
     await page.locator('#sentence-bank').getByRole('button', { name: word, exact: true }).click();
   }
-  const assembled = page.locator('#sentence-answer button');
+  const assembled = page.locator('#sentence-answer button:not(#sentence-speak)');
   await assembled.nth(1).dragTo(assembled.first());
   await expect(assembled).toHaveText(['Ik', 'werkte', 'thuis.']);
   const action = page.locator('#sentence-action');

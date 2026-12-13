@@ -94,7 +94,8 @@
 
   function drawWords() {
     for (const [area, words, other] of [['sentence-bank', bank, selected], ['sentence-answer', selected, bank]]) {
-      el(area).replaceChildren(...words.map((word, position) => {
+      const areaEl = el(area);
+      areaEl.replaceChildren(...words.map((word, position) => {
         const button = document.createElement('button');
         button.textContent = word;
         button.className = 'chip-btn rounded-xl px-3 py-2 m-1';
@@ -107,6 +108,7 @@
         };
         return button;
       }));
+      if (area === 'sentence-answer' && speak) areaEl.append(speak);
     }
     action.disabled = !passed && !typing && bank.length > 0;
   }
@@ -234,7 +236,7 @@
     course.replaceChildren();
     mode.disabled = course.disabled = true;
     el('sentence-progress').textContent = '';
-    for (const id of ['sentence-answer', 'sentence-bank', 'sentence-phrase', 'sentence-hint']) el(id).replaceChildren();
+    for (const id of ['sentence-bank', 'sentence-phrase', 'sentence-hint']) el(id).replaceChildren();
     el('sentence-answer').hidden = true;
     feedback.replaceChildren();
     input.hidden = action.hidden = skip.hidden = speak.hidden = true;
