@@ -8,6 +8,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="shared.js"></script>
+  <script src="firebase-client.js"></script>
+  <script src="fsrs.js"></script>
   <style>
     :root {
       --bg-page: #f4f6fb;
@@ -405,14 +408,6 @@
       editingIndex: null
     };
 
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
     function formatMarkedSentenceHtml(rawText) {
       let html = escapeHtml(String(rawText || ''));
       html = html.replace(/\[\[([^\[\]]+)\]\]/g, '<span class="mark-main">[[$1]]</span>');
@@ -420,13 +415,7 @@
       return html;
     }
 
-    function stripMarkersForSpeech(rawText) {
-      return String(rawText || '')
-        .replace(/\[\[([^\[\]]+)\]\]/g, '$1')
-        .replace(/\{\{([^{}]+)\}\}/g, '$1')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
+    const stripMarkersForSpeech = LanguageLearningShared.stripSpeechMarkers;
 
     function speakText(rawText, langCode) {
       const clean = stripMarkersForSpeech(rawText);
@@ -674,25 +663,23 @@
     }
 
     function saveLocalCache() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          activeTab: state.activeTab,
-          dbUrl: state.dbUrl,
-          apiKey: state.apiKey,
-          email: state.email,
-          password: state.password,
-          data: state.data
-        }));
-      } catch (e) {
-        console.warn('Не удалось сохранить локальный кэш:', e);
+      const saved = LanguageLearningShared.writeStorage(STORAGE_KEY, {
+        activeTab: state.activeTab,
+        dbUrl: state.dbUrl,
+        apiKey: state.apiKey,
+        email: state.email,
+        password: state.password,
+        data: state.data
+      });
+      if (!saved) {
+        console.warn('Не удалось сохранить локальный кэш.');
       }
     }
 
     function loadLocalCache() {
+      const parsed = LanguageLearningShared.readStorage(STORAGE_KEY, null);
+      if (!parsed) return;
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
         if (parsed.activeTab && TAB_META[parsed.activeTab]) state.activeTab = parsed.activeTab;
         if (parsed.dbUrl) state.dbUrl = parsed.dbUrl;
         if (parsed.apiKey) state.apiKey = parsed.apiKey;
@@ -722,32 +709,16 @@
     }
 
     async function authenticateFirebase(force = false) {
-      const apiKey = (state.apiKey || '').trim();
-      const email = (state.email || '').trim();
-      const password = state.password || '';
-      if (!apiKey || !email || !password) {
-        throw new Error('Заполните API Key, Email и пароль.');
-      }
-
-      const now = Date.now();
-      if (!force && state.idToken && state.tokenExpiresAt > now + 30000) {
-        return { idToken: state.idToken, uid: state.uid };
-      }
-
-      const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, returnSecureToken: true })
+      const auth = await FirebaseClient.signInWithPassword({
+        apiKey: state.apiKey,
+        email: state.email,
+        password: state.password,
+        force,
+        cachedAuth: { idToken: state.idToken, uid: state.uid, expiresAt: state.tokenExpiresAt }
       });
-      const json = await res.json();
-      if (!res.ok || !json.idToken) {
-        throw new Error(json.error?.message || `Ошибка авторизации (${res.status})`);
-      }
-
-      state.idToken = json.idToken;
-      state.uid = json.localId || '';
-      state.tokenExpiresAt = now + Number(json.expiresIn || 3600) * 1000;
+      state.idToken = auth.idToken;
+      state.uid = auth.uid;
+      state.tokenExpiresAt = auth.expiresAt;
 
       const uidBadge = document.getElementById('uid-badge');
       if (uidBadge && state.uid) {
@@ -755,7 +726,7 @@
         uidBadge.classList.remove('hidden');
       }
 
-      return { idToken: state.idToken, uid: state.uid };
+      return auth;
     }
 
     function buildNodeEndpoint(nodeName, auth) {
