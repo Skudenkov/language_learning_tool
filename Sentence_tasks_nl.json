@@ -2566,5 +2566,799 @@
       ],
       "hint": "Повелительная форма от gaan — основа ga, второй глагол остаётся в инфинитиве в конце."
     }
+  },
+  {
+    "build": {
+      "answers": [
+        "De kinderen speelden met de bal."
+      ],
+      "explanation": "De kinderen — одна группа слов: это подлежащее во множественном числе. Сразу после него стоит speelden: к основе speel добавляется -den.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "spelen → speelden"
+        ],
+        "SVI"
+      ],
+      "hint": "После подлежащего поставь глагол spelen в форме множественного числа прошедшего времени.",
+      "instruction": "Начни с De kinderen, используй spelen.",
+      "prompt": "Дети играли с мячом."
+    },
+    "rule": {
+      "answers": [
+        "speelden"
+      ],
+      "explanation": "В слове spelen перед -en стоит l. Эта согласная не входит в мнемоническое слово ’t softketchup, поэтому берём окончание с d: het kind speelde, но de kinderen speelden. Число глагола определяется подлежащим.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "spelen → speelden"
+        ],
+        "SVI"
+      ],
+      "hint": "Определи число по подлежащему de kinderen. Для выбора окончания посмотри на l в основе.",
+      "instruction": "Впиши глагол в imperfectum.",
+      "prompt": "De kinderen ___ (spelen) met de bal."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van regelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "De kinderen speelden met de bal.",
+        "De kinderen speelden met een bal."
+      ],
+      "explanation": "У spelen основа speel. Согласная l не входит в ’t softketchup, поэтому в единственном числе получается speelde, а во множественном — speelden: de kinderen speelden.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "spelen → speelden"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол spelen в прошедшем времени (множественное число).",
+      "instruction": "Используй spelen met и поставь глагол в imperfectum.",
+      "prompt": "Дети играли с мячом."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Tawfeek leerde elke dag Nederlands."
+      ],
+      "explanation": "У leren основа leer. После r прибавляем -de: leer + de → leerde. Две буквы e сохраняют долгий гласный. В этом предложении личная форма стоит сразу после подлежащего Tawfeek.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "leren → leerde"
+        ],
+        "SVI"
+      ],
+      "hint": "После подлежащего поставь глагол leren в единственном числе прошедшего времени.",
+      "instruction": "Начни с Tawfeek, используй leren.",
+      "prompt": "Тауфик учил нидерландский каждый день."
+    },
+    "rule": {
+      "answers": [
+        "leerde"
+      ],
+      "explanation": "У leren основа leer. После r прибавляем -de: leer + de → leerde. Две буквы e сохраняют долгий гласный.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "leren → leerde"
+        ],
+        "SVI"
+      ],
+      "hint": "Подлежащее — один человек. Для выбора окончания посмотри на r в основе.",
+      "instruction": "Впиши глагол в imperfectum.",
+      "prompt": "Tawfeek ___ (leren) elke dag Nederlands."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van regelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Tawfeek leerde elke dag Nederlands.",
+        "Tawfeek leerde iedere dag Nederlands."
+      ],
+      "explanation": "У leren основа leer. После r прибавляем -de: leer + de → leerde. Две буквы e сохраняют долгий гласный.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "leren → leerde"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол leren в прошедшем времени.",
+      "instruction": "Начни с Tawfeek и используй leren в imperfectum.",
+      "prompt": "Тауфик учил нидерландский каждый день."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Ik pakte een boek."
+      ],
+      "explanation": "У pakken основа pak, с одной k: гласный a и так находится в закрытом слоге. После k прибавляем -te: pak + te → pakte. В этом предложении личная форма стоит сразу после подлежащего Ik.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "pakken → pakte"
+        ],
+        "SVI"
+      ],
+      "hint": "После ik поставь форму imperfectum от pakken.",
+      "instruction": "Начни с Ik, используй pakken.",
+      "prompt": "Я взял книгу."
+    },
+    "rule": {
+      "answers": [
+        "pakte"
+      ],
+      "explanation": "У pakken основа pak, с одной k: гласный a и так находится в закрытом слоге. После k прибавляем -te: pak + te → pakte.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "pakken → pakte"
+        ],
+        "SVI"
+      ],
+      "hint": "Начни с формы ik pak и выбери окончание по последней согласной.",
+      "instruction": "Впиши глагол в imperfectum.",
+      "prompt": "Ik ___ (pakken) een boek."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van regelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Ik pakte een boek.",
+        "Ik pakte het boek."
+      ],
+      "explanation": "У pakken основа pak, с одной k: гласный a и так находится в закрытом слоге. После k прибавляем -te: pak + te → pakte.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "pakken → pakte"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол pakken в прошедшем времени.",
+      "instruction": "Используй pakken. Поставь глагол в imperfectum.",
+      "prompt": "Я взял книгу."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Hij volgde een opleiding."
+      ],
+      "explanation": "У volgen основа volg. Для выбора окончания различай g и ch: после g пишем -de, поэтому volg + de → volgde. В этом предложении личная форма стоит сразу после подлежащего Hij.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "volgen → volgde"
+        ],
+        "SVI"
+      ],
+      "hint": "После hij поставь форму imperfectum от volgen.",
+      "instruction": "Начни с Hij, используй volgen.",
+      "prompt": "Он проходил обучение."
+    },
+    "rule": {
+      "answers": [
+        "volgde"
+      ],
+      "explanation": "У volgen основа volg. Для выбора окончания различай g и ch: после g пишем -de, поэтому volg + de → volgde.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "volgen → volgde"
+        ],
+        "SVI"
+      ],
+      "hint": "Не путай конечную g в основе volg с сочетанием ch.",
+      "instruction": "Впиши глагол в imperfectum.",
+      "prompt": "Hij ___ (volgen) een opleiding."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van regelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Hij volgde een opleiding."
+      ],
+      "explanation": "У volgen основа volg. Для выбора окончания различай g и ch: после g пишем -de, поэтому volg + de → volgde.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "volgen → volgde"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол volgen в прошедшем времени.",
+      "instruction": "Используй een opleiding volgen. Поставь глагол в imperfectum.",
+      "prompt": "Он проходил обучение."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Emmy smeerde boter op een boterham."
+      ],
+      "explanation": "У smeren основа smeer. После r прибавляем -de: smeer + de → smeerde. В этом предложении личная форма стоит сразу после подлежащего Emmy.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "smeren → smeerde"
+        ],
+        "SVI"
+      ],
+      "hint": "После Emmy поставь форму imperfectum от smeren.",
+      "instruction": "Начни с Emmy, используй smeren.",
+      "prompt": "Эмми намазала ломтик хлеба маслом."
+    },
+    "rule": {
+      "answers": [
+        "smeerde"
+      ],
+      "explanation": "У smeren основа smeer. После r прибавляем -de: smeer + de → smeerde.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "smeren → smeerde"
+        ],
+        "SVI"
+      ],
+      "hint": "В основе smeer сохраняется долгий гласный.",
+      "instruction": "Впиши глагол в imperfectum.",
+      "prompt": "Emmy ___ (smeren) boter op een boterham."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van regelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Emmy smeerde boter op een boterham.",
+        "Emmy smeerde boter op een sneetje brood."
+      ],
+      "explanation": "У smeren основа smeer. После r прибавляем -de: smeer + de → smeerde.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "smeren → smeerde"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол smeren в прошедшем времени.",
+      "instruction": "Используй smeren. Поставь глагол в imperfectum.",
+      "prompt": "Эмми намазала ломтик хлеба маслом."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Mohammed praatte met de bewoners."
+      ],
+      "explanation": "У praten основа praat. Первая t принадлежит основе, вторая — окончанию -te: praat + te → praatte. В этом предложении личная форма стоит сразу после подлежащего Mohammed.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "praten → praatte"
+        ],
+        "SVI"
+      ],
+      "hint": "После Mohammed поставь форму imperfectum от praten (с удвоенной t).",
+      "instruction": "Начни с Mohammed, используй praten.",
+      "prompt": "Мохаммед разговаривал с жильцами."
+    },
+    "rule": {
+      "answers": [
+        "praatte"
+      ],
+      "explanation": "У praten основа praat. Первая t принадлежит основе, вторая — окончанию -te: praat + te → praatte.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "praten → praatte"
+        ],
+        "SVI"
+      ],
+      "hint": "Сохрани конечную t основы, когда прибавишь окончание.",
+      "instruction": "Впиши глагол в imperfectum.",
+      "prompt": "Mohammed ___ (praten) met de bewoners."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van regelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Mohammed praatte met de bewoners."
+      ],
+      "explanation": "У praten основа praat. Первая t принадлежит основе, вторая — окончанию -te: praat + te → praatte.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "praten → praatte"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол praten в прошедшем времени.",
+      "instruction": "Используй praten и de bewoners. Поставь глагол в imperfectum.",
+      "prompt": "Мохаммед разговаривал с жильцами."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "De sportles was voor Tawfeek een ideale gelegenheid om Nederlands te leren."
+      ],
+      "explanation": "У неправильного глагола zijn две формы imperfectum: was в единственном числе и waren во множественном. Здесь подлежащее de sportles, поэтому нужна форма was. Оборот om Nederlands te leren поясняет, для чего это была возможность.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "zijn → was"
+        ],
+        "SVI + om … te + инфинитив"
+      ],
+      "hint": "После de sportles поставь форму прошедшего времени от zijn.",
+      "instruction": "Начни с De sportles.",
+      "prompt": "Для Тауфика занятие спортом было идеальной возможностью учить нидерландский."
+    },
+    "rule": {
+      "answers": [
+        "was"
+      ],
+      "explanation": "У неправильного глагола zijn две формы imperfectum: was в единственном числе и waren во множественном. Здесь подлежащее de sportles, поэтому нужна форма was. Оборот om Nederlands te leren поясняет, для чего это была возможность.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "zijn → was"
+        ],
+        "SVI + om … te + инфинитив"
+      ],
+      "hint": "Не путай формы единственного и множественного числа: здесь речь об одном занятии.",
+      "instruction": "Впиши глагол в imperfectum.",
+      "prompt": "De sportles ___ (zijn) voor Tawfeek een ideale gelegenheid om Nederlands te leren."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van onregelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "De sportles was voor Tawfeek een ideale gelegenheid om Nederlands te leren.",
+        "De sportles was een ideale gelegenheid voor Tawfeek om Nederlands te leren."
+      ],
+      "explanation": "У неправильного глагола zijn две формы imperfectum: was в единственном числе и waren во множественном. Здесь подлежащее de sportles, поэтому нужна форма was. Оборот om Nederlands te leren поясняет, для чего это была возможность.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "zijn → was"
+        ],
+        "SVI + om … te + инфинитив"
+      ],
+      "hint": "Используй неправильный глагол zijn в прошедшем времени.",
+      "instruction": "Начни с De sportles. Используй zijn в imperfectum и оборот een ideale gelegenheid om … te leren.",
+      "prompt": "Для Тауфика занятие спортом было идеальной возможностью учить нидерландский."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Na de opleiding werd Tawfeek sportcoach."
+      ],
+      "explanation": "Na de opleiding занимает первую позицию целиком. На второй стоит личная форма werd (worden), затем — подлежащее Tawfeek. После worden название профессии здесь употребляется без артикля: sportcoach.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "worden → werd"
+        ],
+        "Na de opleiding VSI"
+      ],
+      "hint": "После na de opleiding поставь глагол worden в прошедшем времени, а затем Tawfeek.",
+      "instruction": "Начни с Na de opleiding.",
+      "prompt": "После обучения Тауфик стал спортивным тренером."
+    },
+    "rule": {
+      "answers": [
+        "werd"
+      ],
+      "explanation": "Na de opleiding занимает первую позицию целиком. На второй стоит личная форма werd (worden), затем — подлежащее Tawfeek. После worden название профессии здесь употребляется без артикля: sportcoach.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "worden → werd"
+        ],
+        "Na de opleiding VSI"
+      ],
+      "hint": "Подлежащее Tawfeek стоит после пропуска. Нужна форма единственного числа.",
+      "instruction": "Впиши глагол в imperfectum.",
+      "prompt": "Na de opleiding ___ (worden) Tawfeek sportcoach."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van onregelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Na de opleiding werd Tawfeek sportcoach."
+      ],
+      "explanation": "Na de opleiding занимает первую позицию целиком. На второй стоит личная форма werd (worden), затем — подлежащее Tawfeek. После worden название профессии здесь употребляется без артикля: sportcoach.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "worden → werd"
+        ],
+        "Na de opleiding VSI"
+      ],
+      "hint": "Группа na de opleiding занимает первую позицию целиком. Где окажется личная форма worden?",
+      "instruction": "Начни с Na de opleiding. Используй worden в imperfectum и название профессии sportcoach.",
+      "prompt": "После обучения Тауфик стал спортивным тренером."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Hij sprak Nederlands met de kinderen.",
+        "Hij sprak met de kinderen Nederlands."
+      ],
+      "explanation": "SVI · Начни с hij, за ним идёт неправильный глагол spreken в форме прошедшего времени единственного числа: sprak.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "spreken → sprak"
+        ],
+        "SVI"
+      ],
+      "hint": "После hij поставь форму прошедшего времени от spreken.",
+      "instruction": "Начни с Hij, используй spreken.",
+      "prompt": "Он говорил по-нидерландски с детьми."
+    },
+    "rule": {
+      "answers": [
+        "spreken"
+      ],
+      "explanation": "SVI · Форма sprak — это imperfectum единственного числа от неправильного глагола spreken.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "spreken → sprak"
+        ],
+        "SVI"
+      ],
+      "hint": "Подбери инфинитив к форме sprak из списка: krijgen / nemen / spreken / gaan / helpen.",
+      "instruction": "От какого инфинитива образована форма sprak?",
+      "prompt": "Hij sprak over de opleiding."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van onregelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Hij sprak over de opleiding."
+      ],
+      "explanation": "SVI · Неправильный глагол spreken в прошедшем времени единственного числа имеет форму sprak.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "spreken → sprak"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол spreken в прошедшем времени.",
+      "instruction": "Начни с Hij. Используй spreken в imperfectum и de opleiding.",
+      "prompt": "Он говорил об обучении."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Min en Luis zeiden waarom deze opleiding interessant is."
+      ],
+      "explanation": "Min en Luis — подлежащее во множественном числе: zeggen → zeiden. В придаточном после waarom личная форма is стоит в конце. Здесь is в настоящем времени: курс интересен и сейчас.",
+      "grammar": [
+        "Imperfectum + presens",
+        [
+          "zeggen → zeiden",
+          "zijn → is"
+        ],
+        "SVI + waarom SIV"
+      ],
+      "hint": "В главной части согласуй zeggen с двумя именами. В части с waarom поставь форму zijn в конец.",
+      "instruction": "Начни с Min en Luis.",
+      "prompt": "Мин и Луис сказали, почему этот курс интересен."
+    },
+    "rule": {
+      "answers": [
+        "zeggen"
+      ],
+      "explanation": "Форма zei употребляется в единственном числе, zeiden — во множественном. Обе относятся к zeggen.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "zeggen → zei / zeiden"
+        ],
+        ""
+      ],
+      "hint": "Этот глагол означает «сказать».",
+      "instruction": "Напиши инфинитив.",
+      "prompt": "hij zei / jullie zeiden"
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van onregelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Min en Luis zeiden waarom deze opleiding interessant is."
+      ],
+      "explanation": "Min en Luis — подлежащее во множественном числе: zeggen → zeiden. В придаточном после waarom личная форма is стоит в конце. Здесь is в настоящем времени: курс интересен и сейчас.",
+      "grammar": [
+        "Imperfectum + presens",
+        [
+          "zeggen → zeiden",
+          "zijn → is"
+        ],
+        "SVI + waarom SIV"
+      ],
+      "hint": "Используй глагол zeggen в прошедшем времени для множественного числа.",
+      "instruction": "Начни с Min en Luis. Используй zeggen в imperfectum и deze opleiding; курс интересен и сейчас.",
+      "prompt": "Мин и Луис сказали, почему этот курс интересен."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Ik nam een kopje koffie."
+      ],
+      "explanation": "SVI · Начни с ik, затем поставь неправильный глагол nemen в форме прошедшего времени единственного числа: nam.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "nemen → nam"
+        ],
+        "SVI"
+      ],
+      "hint": "После ik поставь форму прошедшего времени от nemen.",
+      "instruction": "Начни с Ik, используй nemen.",
+      "prompt": "Я взял чашку кофе."
+    },
+    "rule": {
+      "answers": [
+        "nemen"
+      ],
+      "explanation": "Ze nam — «она взяла», а ze namen — «они взяли». Инфинитив один: nemen.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "nemen → nam / namen"
+        ],
+        ""
+      ],
+      "hint": "В первой паре ze означает «она», во второй — «они». Глагол означает «брать».",
+      "instruction": "Напиши инфинитив.",
+      "prompt": "ze nam / ze namen"
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van onregelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Ik nam een kopje koffie.",
+        "Ik nam een kop koffie."
+      ],
+      "explanation": "SVI · Неправильный глагол nemen в единственном числе прошедшего времени имеет форму nam.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "nemen → nam"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол nemen в прошедшем времени.",
+      "instruction": "Используй nemen. Поставь глагол в imperfectum.",
+      "prompt": "Я взял чашку кофе."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Hij kreeg een brief."
+      ],
+      "explanation": "SVI · Начни с hij, за ним идёт неправильный глагол krijgen в форме прошедшего времени единственного числа: kreeg.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "krijgen → kreeg"
+        ],
+        "SVI"
+      ],
+      "hint": "После hij поставь форму прошедшего времени от krijgen.",
+      "instruction": "Начни с Hij, используй krijgen.",
+      "prompt": "Он получил письмо."
+    },
+    "rule": {
+      "answers": [
+        "krijgen"
+      ],
+      "explanation": "SVI · Форма kreeg — это imperfectum единственного числа от неправильного глагола krijgen.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "krijgen → kreeg"
+        ],
+        "SVI"
+      ],
+      "hint": "Подбери инфинитив к форме kreeg из списка: krijgen / nemen / spreken / gaan / helpen.",
+      "instruction": "От какого инфинитива образована форма kreeg?",
+      "prompt": "Hij kreeg een brief."
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van onregelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Hij kreeg een brief."
+      ],
+      "explanation": "SVI · Неправильный глагол krijgen в единственном числе прошедшего времени образует форму kreeg.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "krijgen → kreeg"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол krijgen в прошедшем времени.",
+      "instruction": "Используй krijgen и een brief. Поставь глагол в imperfectum.",
+      "prompt": "Он получил письмо."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "De coaches hielpen elkaar."
+      ],
+      "explanation": "SVI · Подлежащее de coaches во множественном числе, поэтому неправильный глагол helpen стоит в форме hielpen.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "helpen → hielpen"
+        ],
+        "SVI"
+      ],
+      "hint": "После de coaches поставь форму прошедшего времени множественного числа от helpen.",
+      "instruction": "Начни с De coaches, используй helpen.",
+      "prompt": "Тренеры помогали друг другу."
+    },
+    "rule": {
+      "answers": [
+        "helpen"
+      ],
+      "explanation": "Hielp и hielpen — формы глагола helpen. При переходе от инфинитива к imperfectum гласный e меняется на ie.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "helpen → hielp / hielpen"
+        ],
+        ""
+      ],
+      "hint": "Вспомни глагол со значением «помогать».",
+      "instruction": "Напиши инфинитив.",
+      "prompt": "ik hielp / we hielpen"
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van onregelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "De coaches hielpen elkaar."
+      ],
+      "explanation": "SVI · Неправильный глагол helpen во множественном числе прошедшего времени имеет форму hielpen.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "helpen → hielpen"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол helpen в прошедшем времени для множественного числа.",
+      "instruction": "Используй de coaches и elkaar helpen. Поставь глагол в imperfectum.",
+      "prompt": "Тренеры помогали друг другу."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Emmy ging naar huis."
+      ],
+      "explanation": "SVI · Начни с Emmy, затем поставь неправильный глагол gaan в форме прошедшего времени единственного числа: ging.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "gaan → ging"
+        ],
+        "SVI"
+      ],
+      "hint": "После Emmy поставь форму прошедшего времени от gaan.",
+      "instruction": "Начни с Emmy, используй gaan.",
+      "prompt": "Эмми пошла домой."
+    },
+    "rule": {
+      "answers": [
+        "gaan"
+      ],
+      "explanation": "Ging и gingen — формы глагола gaan. В imperfectum к форме единственного числа ging во множественном добавляется -en.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "gaan → ging / gingen"
+        ],
+        ""
+      ],
+      "hint": "Обе формы обозначают движение: «идти».",
+      "instruction": "Напиши инфинитив.",
+      "prompt": "jij ging / we gingen"
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van onregelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "Emmy ging naar huis."
+      ],
+      "explanation": "SVI · Неправильный глагол gaan в единственном числе прошедшего времени образует форму ging.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "gaan → ging"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол gaan в прошедшем времени.",
+      "instruction": "Начни с Emmy и используй gaan в imperfectum.",
+      "prompt": "Эмми пошла домой."
+    }
+  },
+  {
+    "build": {
+      "answers": [
+        "Ik deed het."
+      ],
+      "explanation": "В единственном числе doen имеет форму deed. Здесь het без ударения отсылает к уже известному действию: Ik deed het.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "doen → deed"
+        ],
+        "SVI"
+      ],
+      "hint": "После ik поставь форму прошедшего времени от doen.",
+      "instruction": "Начни с Ik, используй doen.",
+      "prompt": "Я сделал это."
+    },
+    "rule": {
+      "answers": [
+        "doen"
+      ],
+      "explanation": "Deed и deden — формы глагола doen. В deden для долгого e достаточно одной буквы e в открытом слоге de-.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "doen → deed / deden"
+        ],
+        ""
+      ],
+      "hint": "Обе формы относятся к глаголу «делать».",
+      "instruction": "Напиши инфинитив.",
+      "prompt": "ik deed / we deden"
+    },
+    "source": "Hoofdstuk 7 · De dag van een vrijwilliger",
+    "topic": "Imperfectum van onregelmatige werkwoorden",
+    "write": {
+      "answers": [
+        "We deden het.",
+        "Wij deden het.",
+        "We deden dat.",
+        "Wij deden dat.",
+        "We deden dit.",
+        "Wij deden dit."
+      ],
+      "explanation": "С we и wij нужна форма deden. Het отсылает к уже известному действию без ударения; dat или dit позволяет выделить именно это действие.",
+      "grammar": [
+        "Imperfectum",
+        [
+          "doen → deden"
+        ],
+        "SVI"
+      ],
+      "hint": "Используй глагол doen в прошедшем времени для множественного числа.",
+      "instruction": "Начни с We или Wij и используй doen в imperfectum.",
+      "prompt": "Мы сделали это."
+    }
   }
 ]
