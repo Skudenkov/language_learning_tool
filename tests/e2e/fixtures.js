@@ -19,6 +19,10 @@ export const test = base.extend({
         await route.fulfill({ json: { idToken: 'test-token', localId: 'test-user', expiresIn: '3600' } }); return;
       }
       if (url.includes('firebaseio.com') || url.includes('firebasedatabase.app')) {
+        if (url.includes('/Sentence_tasks_nl.json')) {
+          await route.fulfill({ contentType: 'application/json', body: 'null', headers: { ETag: '"empty"' } });
+          return;
+        }
         const node = ['En_vocab_trainer', 'Nl_vocab_trainer', 'Fr_vocab_trainer', 'Irregular_verbs_en', 'Irregular_verbs_nl', 'Irregular_verbs_fr'].find((name) => url.includes(`/${name}.json`));
         const payload = node?.endsWith('_vocab_trainer') ? vocab : node === 'Irregular_verbs_nl' ? nlVerbs : node?.startsWith('Irregular_verbs_') ? verbs : { words: [] };
         await route.fulfill({ json: payload }); return;

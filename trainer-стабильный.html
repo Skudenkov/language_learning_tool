@@ -13,6 +13,19 @@
   <script src="fsrs.js"></script>
   <style>
     #sentences:not([hidden]) { display: grid; gap: 1rem; }
+    #sentence-result {
+      box-sizing: border-box;
+      height: clamp(8rem, 19vh, 10rem);
+      min-width: 0;
+      overflow: auto;
+      overflow-wrap: anywhere;
+      scrollbar-gutter: stable;
+    }
+    #sentence-result:not(:has(#sentence-help:not([hidden]), #sentence-explanation:not([hidden]), #sentence-status:not(:empty), #sentence-feedback:not(:empty))) {
+      background: var(--bg-card);
+      border-color: transparent;
+    }
+    #sentences button[aria-expanded="true"] { border-color: currentColor; }
     .sentence-settings { display: none; }
     .sentence-page .sentence-settings { display: flex; gap: .7rem; max-width: 100%; font-size: .75rem; color: var(--text-muted); }
     .sentence-settings label { display: flex; align-items: center; gap: .25rem; min-width: 0; }
@@ -732,21 +745,23 @@
       </div>
     </section>
     <section id="sentences" hidden aria-labelledby="header-title" tabindex="-1" class="trainer-card rounded-3xl p-5 sm:p-7">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <p id="sentence-progress" class="text-xs" style="color:var(--text-muted)"></p>
-      <button id="sentence-help-toggle" type="button" class="chip-btn rounded-xl px-3 py-2 text-xs font-semibold" aria-expanded="false" aria-controls="sentence-help" hidden>💡 Подсказка</button>
-    </div>
+    <p id="sentence-progress" class="text-xs" style="color:var(--text-muted)"></p>
     <p id="sentence-prompt" class="text-xl sm:text-2xl font-bold leading-snug"><span id="sentence-phrase"></span> <span id="sentence-hint"></span></p>
-    <div id="sentence-help" class="soft-surface rounded-2xl px-4 py-3 text-sm leading-relaxed" hidden></div>
     <div id="sentence-answer" class="soft-surface rounded-2xl relative pr-14" aria-label="Ваше предложение">
       <button id="sentence-speak" type="button" class="chip-btn absolute top-3 right-3 w-10 h-10 rounded-2xl flex items-center justify-center text-base cursor-pointer" aria-label="Произнести правильный ответ" title="Произнести правильный ответ" hidden>🔊</button>
     </div>
     <div id="sentence-bank" aria-label="Доступные слова"></div>
     <input id="sentence-input" class="soft-surface rounded-2xl px-4 py-3" aria-label="Письменный ответ" placeholder="Введи ответ" hidden>
-    <p id="sentence-status" role="status"></p>
-    <div id="sentence-feedback" aria-live="polite"></div>
+    <div id="sentence-result" class="soft-surface rounded-2xl px-4 py-3 text-sm leading-relaxed" role="region" aria-label="Подсказка, правило и результат" tabindex="0">
+      <div id="sentence-help" hidden></div>
+      <p id="sentence-explanation" role="status" class="whitespace-pre-line" hidden></p>
+      <p id="sentence-status" role="status"></p>
+      <div id="sentence-feedback" aria-live="polite"></div>
+    </div>
     <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style="border-color: var(--border-subtle);">
     <button id="sentence-skip" type="button" class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" hidden>🤷 Не знаю</button>
+    <button id="sentence-help-toggle" type="button" class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" aria-expanded="false" aria-controls="sentence-help" hidden>💡 Подсказка</button>
+    <button id="sentence-rule" type="button" class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" aria-expanded="false" aria-controls="sentence-explanation" hidden>Правило</button>
     <button id="sentence-action" type="button" class="mode-btn is-active ml-auto rounded-2xl px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">Проверить</button>
     </div>
   </section>

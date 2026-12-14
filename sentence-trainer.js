@@ -7,6 +7,8 @@
   const feedback = el('sentence-feedback');
   const help = el('sentence-help');
   const helpToggle = el('sentence-help-toggle');
+  const ruleButton = el('sentence-rule');
+  const explanation = el('sentence-explanation');
   let mistakes = 0;
   const titles = new Map([
     ['H3 • Een dag uit mijn leven', 'Sch3 • Een dag uit mijn leven'],
@@ -44,6 +46,7 @@
     function move(to) {
       if (to < 0 || to > selected.length || (words === selected && (to === position || to === selected.length))) return;
       selected.splice(to, 0, ...words.splice(position, 1));
+      if (!explanation.hidden) showResult();
       status.textContent = '';
       drawWords();
       area.children[to].focus();
@@ -105,6 +108,7 @@
         if (!passed) enableDrag(button, words, position);
         button.onclick = () => {
           other.push(...words.splice(position, 1));
+          if (!explanation.hidden) showResult();
           status.textContent = '';
           drawWords();
         };
@@ -115,50 +119,56 @@
     action.disabled = !passed && !typing && bank.length > 0;
   }
 
-  function closeHelp() {
-    help.hidden = true;
-    help.replaceChildren();
-    helpToggle.setAttribute('aria-expanded', 'false');
-    helpToggle.textContent = '💡 Подсказка';
+  function showResult(panel = null) {
+    help.hidden = panel !== help;
+    explanation.hidden = panel !== explanation;
+    status.hidden = feedback.hidden = panel !== null;
+    helpToggle.setAttribute('aria-expanded', String(!help.hidden));
+    ruleButton.setAttribute('aria-expanded', String(!explanation.hidden));
+    el('sentence-result').scrollTop = 0;
   }
 
-  helpToggle.onclick = () => {
-    if (!help.hidden) return closeHelp();
-    const task = currentTask();
-    const details = mode.value === 'rule'
-      ? sentenceGrammarNL.rules[task.prompt]
-      : sentenceGrammarNL.sentences[task.answers[0]];
+  ruleButton.onclick = () => showResult(explanation.hidden ? explanation : null);
+  helpToggle.onclick = () => showResult(help.hidden ? help : null);
+
+  function renderHelp(task, details) {
+    help.replaceChildren();
     if (Array.isArray(details)) {
       const [tense, forms, order] = details;
-      const heading = document.createElement('strong');
-      heading.textContent = tense;
-      help.append(heading);
+      if (tense) {
+        const heading = document.createElement('strong');
+        heading.textContent = tense;
+        help.append(heading);
+      }
       for (const form of forms) {
         const line = document.createElement('p');
         line.textContent = form;
         help.append(line);
       }
-      const pattern = document.createElement('p');
-      pattern.className = 'mt-1 font-semibold';
-      pattern.textContent = 'Порядок слов: ' + order;
-      help.append(pattern);
+      if (order) {
+        const pattern = document.createElement('p');
+        pattern.className = 'mt-1 font-semibold';
+        pattern.textContent = 'Порядок слов: ' + order;
+        help.append(pattern);
+      }
     } else {
       // New tasks from Firebase may not have a curated grammar note yet.
       help.textContent = task.hint;
     }
-    help.hidden = false;
-    helpToggle.setAttribute('aria-expanded', 'true');
-    helpToggle.textContent = 'Скрыть подсказку';
-  };
+  }
 
   function showTask() {
     const task = currentTask();
-    closeHelp();
-    helpToggle.hidden = false;
+    const details = getSentenceGrammar(task, mode.value === 'rule');
+    showResult();
+    renderHelp(task, details);
+    explanation.textContent = getSentenceExplanation(task, mode.value === 'rule');
+    ruleButton.hidden = !explanation.textContent;
+    helpToggle.hidden = !task.hint && !details;
     el('sentence-progress').textContent = [`${index + 1} / ${lessons.length}`, lessons[index].topic].filter(Boolean).join(' · ');
-    const split = task.prompt.search(/(?<=[.!?…,;»])\s+(?=(?:Начни|Используй|Начинай|Сохрани|Ответь|Введи|Поставь|Инфинитив|Поменяй|Впиши)(?:\s|:))/iu);
-    el('sentence-phrase').textContent = split < 0 ? task.prompt : task.prompt.slice(0, split);
-    el('sentence-hint').textContent = split < 0 ? '' : task.prompt.slice(split).trim();
+    const [phrase, instruction] = getSentencePromptParts(task);
+    el('sentence-phrase').textContent = phrase;
+    el('sentence-hint').textContent = instruction;
     status.textContent = '';
     if (mode.value === 'rule') status.textContent = 'Введи короткий ответ по памяти.';
     input.hidden = !typing;
@@ -234,6 +244,7 @@
   }
 
   skip.onclick = () => {
+    showResult();
     feedback.replaceChildren();
     status.innerHTML = `Правильный ответ: <span class="aux-highlight">${escapeHtml(currentTask().answers[0])}</span>`;
     finishTask();
@@ -246,13 +257,13 @@
   };
 
   function check() {
+    showResult();
     if (passed) {
       if (typing) index++;
       typing = mode.value !== 'guided' || !typing;
       if (index < lessons.length) return showTask();
       status.textContent = 'Готово: все конструкции пройдены.';
-      closeHelp();
-      helpToggle.hidden = true;
+      helpToggle.hidden = ruleButton.hidden = true;
       action.hidden = true;
       return;
     }
@@ -275,8 +286,8 @@
   input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) check(); };
   window.loadSentenceLessons = async () => {
     const current = ++request;
-    closeHelp();
-    helpToggle.hidden = true;
+    showResult();
+    helpToggle.hidden = ruleButton.hidden = true;
     course.replaceChildren();
     mode.disabled = course.disabled = true;
     el('sentence-progress').textContent = '';
