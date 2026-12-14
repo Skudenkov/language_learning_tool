@@ -12,6 +12,19 @@ export const nlVerbs = { verbs: [{ id: 'nl1', lemma: 'komen', ru: 'приход�
 
 export const test = base.extend({
   mockBackend: async ({ page }, use) => {
+    await page.addInitScript(() => {
+      const email = 'learner@example.invalid';
+      const password = 'mock-backend-only';
+      const settings = {
+        dict_table_utility_v2: { email, password },
+        language_learning_trainer_preferences_v1: { firebaseEmail: email, firebasePassword: password },
+        'irreguliere-verba-connection': { email, password }
+      };
+      for (const [key, credentials] of Object.entries(settings)) {
+        const saved = JSON.parse(localStorage.getItem(key) || '{}');
+        localStorage.setItem(key, JSON.stringify({ ...saved, ...credentials }));
+      }
+    });
     page.on('pageerror', (error) => console.log('PAGE_ERROR', error.message));
     await page.route('**/*', async (route) => {
       const url = route.request().url();
