@@ -4,7 +4,7 @@
 
 Репозиторий содержит два приложения:
 
-1. **Тренажёр** — [trainer-стабильный.html](./trainer-стабильный.html): обучение лексике и формам неправильных глаголов.
+1. **Тренажёр** — [trainer.html](./trainer.html): обучение лексике и формам неправильных глаголов.
 2. **Утилита управления словарями** — [Dictionary app.html](./Dictionary%20app.html): просмотр, проверка, CRUD, импорт/экспорт и синхронизация.
 
 Общие модули: [shared.js](./shared.js), [firebase-client.js](./firebase-client.js), [fsrs.js](./fsrs.js). Приложения работают как статические HTML-файлы в браузере и используют Tailwind CDN, Web Speech API, localStorage и Firebase Realtime Database REST API. Поддерживаются EN, NL, FR с переводом на русский.

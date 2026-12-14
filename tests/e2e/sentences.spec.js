@@ -10,7 +10,7 @@ for (const width of [375, 1280]) {
     const longRule = 'Если в начале стоит обстоятельство времени, за ним идёт личная форма глагола. '.repeat(30);
     lesson.build.explanation = lesson.write.explanation = longRule;
     await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
-    await page.goto('/trainer-стабильный.html');
+    await page.goto('/trainer.html');
     await page.locator('#open-sentences').click();
 
     const result = page.locator('#sentence-result');
@@ -59,7 +59,7 @@ for (const width of [375, 1280]) {
 test('Правило не завершает задание и не стирает открытый ответ', async ({ page, mockBackend }) => {
   const lesson = catalog.find(item => item.build.answers[0] === 'Gisteren werkte ik.');
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
-  await page.goto('/trainer-стабильный.html');
+  await page.goto('/trainer.html');
   await page.locator('#open-sentences').click();
   const rule = page.locator('#sentence-rule');
   const explanation = page.locator('#sentence-explanation');
@@ -101,7 +101,7 @@ test('Изменения из редактора предложений чита
   await page.locator('#btn-push-tab').click();
   await expect.poll(() => lessons[0].build.explanation).toBe('После Gisteren глагол стоит перед ik.');
   expect(lessons[0].build.extra).toBe('сохранить');
-  await page.goto('/trainer-стабильный.html');
+  await page.goto('/trainer.html');
   await page.locator('#open-sentences').click();
   await expect(page.locator('#sentence-hint')).toHaveText('Начни с обстоятельства времени.');
   await page.locator('#sentence-rule').click();
@@ -111,7 +111,7 @@ test('Изменения из редактора предложений чита
 test('Подсказка разбирает текущее задание и закрывается при переходе', async ({ page, mockBackend }) => {
   const lesson = catalog[0];
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
-  await page.goto('/trainer-стабильный.html');
+  await page.goto('/trainer.html');
   await page.locator('#open-sentences').click();
   const toggle = page.locator('#sentence-help-toggle');
   const panel = page.locator('#sentence-help');
@@ -140,7 +140,7 @@ for (const connector of ['Dan', 'Daarna']) {
     const lesson = catalog.find(item => item.rule?.prompt.includes('___ aten we.'));
     expect(lesson, 'В каталоге должно быть задание про средний шаг рассказа').toBeDefined();
     await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
-    await page.goto('/trainer-стабильный.html');
+    await page.goto('/trainer.html');
     await page.locator('#open-sentences').click();
     await page.locator('#sentence-mode').selectOption('rule');
     await expect(page.locator('#sentence-prompt')).toContainText('___ aten we.');
@@ -155,7 +155,7 @@ for (const connector of ['Dan', 'Daarna']) {
 }
 test('Предложения открываются как основной режим и переключаются через меню', async ({ page, mockBackend }) => {
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: catalog }));
-  await page.goto('/trainer-стабильный.html');
+  await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
   await expect(page.locator('#mode-picker-title')).toHaveText('Выберите режим тренировки');
   await page.locator('#open-sentences').click();
@@ -175,7 +175,7 @@ test('Предложения открываются как основной ре
 test('Письмо без карточек и повтор правила после ошибки', async ({ page, mockBackend }) => {
   const lesson = catalog.find(item => item.topic === 'Отделяемая приставка');
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
-  await page.goto('/trainer-стабильный.html');
+  await page.goto('/trainer.html');
   await page.locator('#open-sentences').click();
   await page.locator('#sentence-mode').selectOption('write');
   const input = page.locator('#sentence-input');
@@ -206,7 +206,7 @@ for (const title of ['Sch3 • Een dag uit mijn leven', 'Sch4 • Wie was dat?',
   test(title + ': обе стадии всех заданий', async ({ page, mockBackend }) => {
     test.setTimeout(90000);
     await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: catalog }));
-    await page.goto('/trainer-стабильный.html');
+    await page.goto('/trainer.html');
     await page.addStyleTag({ content: '.hidden { display:none !important }' });
     await page.locator('#open-sentences').click();
     await page.locator('#sentence-course').selectOption(title);
@@ -234,7 +234,7 @@ for (const title of ['Sch3 • Een dag uit mijn leven', 'Sch4 • Wie was dat?',
 test('NL: собрать фразу и применить конструкцию без карточек', async ({ page, mockBackend }) => {
   const [lesson] = JSON.parse(readFileSync('Sentence_tasks_nl.json', 'utf8'));
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
-  await page.goto('/trainer-стабильный.html');
+  await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
   await page.locator('#open-sentences').click();
   await expect(page.locator('header #sentence-course')).toBeVisible();
@@ -277,7 +277,7 @@ test('Старое название, пропуск и три попытки п�
   const task = { prompt: 'Я работал дома.', answers: ['Ik werkte thuis.'], hint: 'Прошедшее время.' };
   const lesson = { source: 'H6 • Artiesten in', build: task, write: task };
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
-  await page.goto('/trainer-стабильный.html');
+  await page.goto('/trainer.html');
   await page.locator('#open-sentences').click();
   await expect(page.locator('#sentence-course option:checked')).toHaveText('Mond4');
   const skip = page.getByRole('button', { name: '🤷 Не знаю', exact: true });
