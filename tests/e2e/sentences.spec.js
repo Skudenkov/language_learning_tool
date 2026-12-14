@@ -2,6 +2,112 @@ import { test, expect } from './fixtures.js';
 import { readFileSync } from 'node:fs';
 
 const catalog = JSON.parse(readFileSync('Sentence_tasks_nl.json', 'utf8'));
+
+for (const width of [375, 1280]) {
+  test(`Подсказка и правило не сдвигают задание (${width}px)`, async ({ page, mockBackend }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const lesson = structuredClone(catalog[0]);
+    const longRule = 'Если в начале стоит обстоятельство времени, за ним идёт личная форма глагола. '.repeat(30);
+    lesson.build.explanation = lesson.write.explanation = longRule;
+    await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
+    await page.goto('/trainer-стабильный.html');
+    await page.locator('#open-sentences').click();
+
+    const result = page.locator('#sentence-result');
+    const help = result.locator('#sentence-help');
+    const rule = result.locator('#sentence-explanation');
+    const action = page.locator('#sentence-action');
+    for (const stage of ['build', 'write']) {
+      const answerId = stage === 'build' ? 'sentence-bank' : 'sentence-input';
+      await expect(page.locator('#' + answerId)).toBeVisible();
+      const layout = () => result.evaluate((el, answerId) => {
+        const area = el.getBoundingClientRect();
+        const answer = document.getElementById(answerId).getBoundingClientRect();
+        const action = document.getElementById('sentence-action').getBoundingClientRect();
+        return {
+          resultHeight: area.height, resultTop: area.top + scrollY,
+          answerBottom: answer.bottom + scrollY, actionTop: action.top + scrollY
+        };
+      }, answerId);
+      const before = await layout();
+      expect(before.resultHeight).toBeGreaterThan(0);
+      expect(before.resultTop).toBeGreaterThanOrEqual(before.answerBottom);
+      expect(before.actionTop).toBeGreaterThanOrEqual(before.resultTop + before.resultHeight);
+
+      await page.locator('#sentence-help-toggle').click();
+      await expect(help).toBeVisible();
+      expect(await layout()).toEqual(before);
+      await page.locator('#sentence-rule').click();
+      await expect(rule).toBeVisible();
+      await expect(help).toBeHidden();
+      expect(await layout()).toEqual(before);
+      expect(await result.evaluate(el => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      })).toBeGreaterThan(0);
+      await page.locator('#sentence-rule').click();
+      await expect(rule).toBeHidden();
+      expect(await layout()).toEqual(before);
+      if (stage === 'build') {
+        await page.locator('#sentence-skip').click();
+        await action.click();
+      }
+    }
+  });
+}
+
+test('Правило не завершает задание и не стирает открытый ответ', async ({ page, mockBackend }) => {
+  const lesson = catalog.find(item => item.build.answers[0] === 'Gisteren werkte ik.');
+  await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
+  await page.goto('/trainer-стабильный.html');
+  await page.locator('#open-sentences').click();
+  const rule = page.locator('#sentence-rule');
+  const explanation = page.locator('#sentence-explanation');
+  await rule.click();
+  await expect(explanation).toContainText('IVS');
+  await expect(explanation).toContainText('gewerkt');
+  await expect(page.locator('#sentence-action')).toBeDisabled();
+  await page.locator('#sentence-skip').click();
+  await expect(explanation).toBeHidden();
+  const status = page.locator('#sentence-status');
+  await expect(status).toContainText('Gisteren werkte ik.');
+  await rule.click();
+  await expect(status).toBeHidden();
+  await rule.click();
+  await expect(status).toBeVisible();
+  await expect(status).toContainText('Gisteren werkte ik.');
+  await page.locator('#sentence-action').click();
+  await rule.click();
+  await expect(explanation).toContainText('Daarna');
+});
+
+test('Изменения из редактора предложений читаются тренажёром', async ({ page, mockBackend }) => {
+  let lessons = [structuredClone(catalog[1])];
+  lessons[0].build.extra = 'сохранить';
+  await page.route('**/Sentence_tasks_nl.json*', route => {
+    if (route.request().method() === 'PUT') lessons = route.request().postDataJSON();
+    return route.fulfill({ json: lessons, headers: { ETag: '"example"' } });
+  });
+  await page.goto('/Dictionary%20app.html');
+  await page.addStyleTag({ content: '.hidden { display:none !important }' });
+  await page.locator('[data-tab="sentences-nl"]').click();
+  await page.locator('#table-body [data-action="edit"]').click();
+  await expect(page.locator('#f-build-prompt')).toHaveValue('Вчера я работал.');
+  await expect(page.locator('#f-build-instruction')).toHaveValue('Начни с Gisteren.');
+  await expect(page.locator('#f-build-explanation')).toHaveValue(/IVS/);
+  await page.locator('#f-build-explanation').fill('После Gisteren глагол стоит перед ik.');
+  await page.locator('#f-build-instruction').fill('Начни с обстоятельства времени.');
+  await page.locator('#edit-form button[type="submit"]').click();
+  await page.locator('#btn-push-tab').click();
+  await expect.poll(() => lessons[0].build.explanation).toBe('После Gisteren глагол стоит перед ik.');
+  expect(lessons[0].build.extra).toBe('сохранить');
+  await page.goto('/trainer-стабильный.html');
+  await page.locator('#open-sentences').click();
+  await expect(page.locator('#sentence-hint')).toHaveText('Начни с обстоятельства времени.');
+  await page.locator('#sentence-rule').click();
+  await expect(page.locator('#sentence-explanation')).toHaveText(lessons[0].build.explanation);
+});
+
 test('Подсказка разбирает текущее задание и закрывается при переходе', async ({ page, mockBackend }) => {
   const lesson = catalog[0];
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
