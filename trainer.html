@@ -460,6 +460,26 @@
           </select>
         </div>
 
+        <div class="hidden flex-col gap-1.5" data-nl-context-setting>
+          <div class="text-xs font-medium" style="color: var(--text-muted);">Выбрать форму</div>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Выбрать форму">
+            <button type="button" data-context-person="all" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Все</button>
+            <button type="button" data-context-person="ik" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">ik</button>
+            <button type="button" data-context-person="jij" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">jij</button>
+            <button type="button" data-context-person="u" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">u</button>
+            <button type="button" data-context-person="hij" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">hij / zij / het</button>
+            <button type="button" data-context-person="wij" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">wij / jullie / zij</button>
+          </div>
+        </div>
+
+        <div class="hidden flex-col gap-1.5" data-nl-context-setting>
+          <div class="text-xs font-medium" style="color: var(--text-muted);">Сложность</div>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Сложность">
+            <button type="button" data-verb-difficulty="easy" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Просто</button>
+            <button type="button" data-verb-difficulty="hard" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Сложно</button>
+          </div>
+        </div>
+
         <!-- Фильтр времени для NL глаголов -->
         <div id="nl-tense-filter-wrap" class="flex flex-col gap-1.5">
           <div class="text-xs font-medium" style="color: var(--text-muted);">
@@ -972,7 +992,7 @@
         if (getVerbFormSpecs('nl').some((spec) => spec.key === s)) return s;
         if (t === 'perfectum' || s === 'perfectum') return 'perfectum:perfectum';
         if (t === 'ovt' || t === 'imperfectum') {
-          if (s === 'pl' || s === 'pluralis' || s === 'wij_jullie_zij' || s === 'zij_pl') return 'ovt:pl';
+          if (['pl', 'pluralis', 'wij_jullie_zij', 'zij_pl', 'wij', 'we', 'jullie'].includes(s)) return 'ovt:pl';
           return 'ovt:sg';
         }
         if (t === 'ott' || t === 'presens' || t === 'present') {
@@ -1100,6 +1120,12 @@
       return hasAuxMarker ? 'aux' : 'verb';
     }
 
+    function firstMarkupPronoun(segments, pronoun, number) {
+      // In an inverted question the verb may precede the subject marker.
+      const subject = segments.find((segment) => segment.type === 'pronoun');
+      return subject ? resolvePronounChoice(subject.options, pronoun, number) : null;
+    }
+
     function buildMaskedPhraseAndAnswer(rawText, options = {}) {
       const maskMode = options.maskMode || 'auto';
       const tense = options.tense || '';
@@ -1114,7 +1140,7 @@
       const answerParts = [];
       const maskedParts = [];
       const plainParts = [];
-      let lastPronounChoice = null;
+      let lastPronounChoice = firstMarkupPronoun(segments, pronoun, numberHint);
 
       for (const seg of segments) {
         if (seg.type === 'text') {
@@ -1164,7 +1190,7 @@
       const pronoun = options.pronoun || '';
       const numberHint = options.number || options.slot || '';
       const segments = parseMarkupSegments(rawText);
-      let lastPronounChoice = null;
+      let lastPronounChoice = firstMarkupPronoun(segments, pronoun, numberHint);
 
       return segments.map((seg) => {
         if (seg.type === 'text') {
@@ -1296,6 +1322,8 @@
       autoplay: true,
       nlPronounFilter: 'all',
       nlTenseFilter: 'all',
+      nlContextPerson: 'all',
+      nlContextDifficulty: 'hard',
       maskTargetMode: 'auto',
       verbDictPronounTab: 'v1_i_you',
       verbDictExpanded: true,
@@ -1359,6 +1387,8 @@
         autoplay: state.autoplay,
         nlPronounFilter: state.nlPronounFilter,
         nlTenseFilter: state.nlTenseFilter,
+        nlContextPerson: state.nlContextPerson,
+        nlContextDifficulty: state.nlContextDifficulty,
         maskTargetMode: state.maskTargetMode,
         verbDictPronounTab: state.verbDictPronounTab,
         verbDictExpanded: state.verbDictExpanded,
@@ -1386,6 +1416,12 @@
       ['nlPronounFilter', 'nlTenseFilter', 'maskTargetMode', 'verbDictPronounTab'].forEach((key) => {
         if (typeof saved[key] === 'string') state[key] = saved[key];
       });
+      if (['all', 'ik', 'jij', 'u', 'hij', 'wij'].includes(saved.nlContextPerson)) {
+        state.nlContextPerson = saved.nlContextPerson;
+      }
+      if (['easy', 'hard'].includes(saved.nlContextDifficulty)) {
+        state.nlContextDifficulty = saved.nlContextDifficulty;
+      }
       if (saved.selectedVoices && typeof saved.selectedVoices === 'object') {
         state.selectedVoices = { ...state.selectedVoices, ...saved.selectedVoices };
       }
@@ -1867,6 +1903,47 @@
       return ordered.length > 0 ? ordered : futureVerbs;
     }
 
+    function nlContextPersonGroup(pronoun, slot) {
+      const p = String(pronoun || '').toLowerCase();
+      if (p === 'ik' || p === 'u') return p;
+      if (p === 'jij' || p === 'je') return 'jij';
+      if (p === 'zij' || p === 'ze') {
+        return normalizeNumberCategory(slot.split(':').pop()) === 'pluralis' ? 'wij' : 'hij';
+      }
+      if (p === 'hij' || p === 'het') return 'hij';
+      if (['wij', 'we', 'jullie'].includes(p)) return 'wij';
+      return '';
+    }
+
+    function selectNlContextPronoun(rawText, hint, slot, requested) {
+      const marker = rawText.match(/\(\(([^()]+)\)\)/);
+      if (marker) {
+        const options = marker[1].split('|').map((p) => p.trim());
+        if (requested === 'all') return resolvePronounChoice(options, hint, slot).text;
+        return options.find((p) => nlContextPersonGroup(p, slot) === requested) || null;
+      }
+
+      // The dictionary uses shared slots (e.g. jij/u). A fixed sentence is
+      // only usable for the subject it actually contains, also in inversion.
+      const finiteVerb = rawText.match(/\{\{[^}]+\}\}/) || rawText.match(/\[\[[^\]]+\]\]/);
+      let subject = '';
+      if (finiteVerb) {
+        const before = rawText.slice(0, finiteVerb.index);
+        const after = rawText.slice(finiteVerb.index + finiteVerb[0].length);
+        const preceding = before.match(/\b(ik|jij|je|u|hij|zij|ze|het|wij|we|jullie)\s*$/i);
+        const following = after.match(/^\s*(ik|jij|je|u|hij|zij|ze|het|wij|we|jullie)\b/i);
+        const initial = before.match(/^\s*(ik|jij|je|u|hij|zij|ze|het|wij|we|jullie)\b/i);
+        subject = (preceding || initial || following)?.[1] || '';
+      }
+      if (!subject) {
+        const persons = hint.toLowerCase().split(':').pop().split(/[_/]/).map((p) => p.trim());
+        const groups = new Set(persons.map((p) => nlContextPersonGroup(p, slot)));
+        if (groups.size === 1 && !groups.has('')) subject = persons[0];
+      }
+      if (requested === 'all') return subject || hint;
+      return nlContextPersonGroup(subject, slot) === requested ? subject : null;
+    }
+
     function inspectVerbExample(verb, ex, index = 0, lang = state.lang) {
       const broken = isExampleBroken(ex);
       const rawText = String((ex && (ex.text || ex.nl)) || '').trim();
@@ -1876,12 +1953,20 @@
         const tense = String((ex && ex.tense) || '').trim();
         const slot = String((ex && (ex.slot || ex.person || ex.number)) || '').trim();
         const pronounHint = String((ex && (ex.pronoun || ex.subject || ex.slot || ex.person)) || '').trim();
-        const formKey = getVerbFormKeyFromTenseSlot(tense, slot, 'nl');
+        // For zij/ze in perfectum the dictionary often stores 'all'; the
+        // finite auxiliary distinguishes plural 'zijn/hebben' from 'is/heeft'.
+        const numberHint = /\{\{\s*(zijn|hebben)\s*\}\}/i.test(rawText) ? 'pl' : slot;
+        const pronoun = selectNlContextPronoun(rawText, pronounHint, numberHint, state.nlContextPerson);
+        const easy = state.nlContextDifficulty === 'easy';
+        if (pronoun === null || (easy && !/\[\[[^\]]*\S[^\]]*\]\]/.test(rawText))) return null;
+        const person = nlContextPersonGroup(pronoun, numberHint);
+        const inferredSlot = tense === 'ovt' ? (person === 'wij' ? 'pl' : 'sg') : person;
+        const formKey = getVerbFormKeyFromTenseSlot(tense, slot && slot !== 'all' ? slot : inferredSlot, 'nl');
 
         const maskedInfo = buildMaskedPhraseAndAnswer(rawText, {
-          maskMode: state.maskTargetMode,
+          maskMode: easy ? 'verb' : state.maskTargetMode,
           tense,
-          pronoun: pronounHint,
+          pronoun,
           number: slot
         });
 
@@ -1891,7 +1976,7 @@
           translation,
           tense,
           slot,
-          pronoun: pronounHint,
+          pronoun,
           formKey,
           auxiliary: verb ? verb.auxiliary : null,
           maskedSentence: maskedInfo.maskedText,
@@ -1958,6 +2043,7 @@
 
         examples.forEach((ex, idx) => {
           const info = inspectVerbExample(verb, ex, idx, state.lang);
+          if (!info) return;
           if (state.lang === 'nl' && state.nlTenseFilter !== 'all' && info.tense !== state.nlTenseFilter) {
             return;
           }
@@ -2091,7 +2177,88 @@
       return `${cleanSent} (______)`;
     }
 
+    function getEasyNlDistractorForm(verb, task) {
+      const f = verb.forms || {};
+      const conj = verb.conjugation || {};
+      const present = conj.presens || conj.ott || {};
+      switch (task.formKey) {
+        case 'ott:ik':
+          return f.presIk || present.ik;
+        case 'ott:jij_u':
+          if (normalizeAnswer(task.pronoun) === 'u') return f.presU || present.u || f.presJij;
+          // With inversion, jij/je takes the stem: "jij komt", but "kom jij?".
+          if (/_{2,}\s+(jij|je)\b/i.test(task.maskedSentence)) return f.presIk || present.ik;
+          return f.presJij || present.jij;
+        case 'ott:hij_zij_het':
+          return f.presHij || f.presHijZijHet || present.hij_zij_het;
+        case 'ott:wij_jullie_zij':
+          return f.presWij || f.presZijPl || present.wij_jullie_zij || verb.lemma;
+        case 'ovt:sg':
+          if (normalizeAnswer(task.pronoun) === 'u' && conj.imperfectum?.u) return conj.imperfectum.u;
+          return f.pastSg || conj.imperfectum?.ik;
+        case 'ovt:pl':
+          return f.pastPl || conj.imperfectum?.wij_jullie_zij;
+        case 'perfectum:perfectum':
+          return f.participle || conj.perfectum?.ik?.match(/^(?:heb|ben)\s+(.+)$/i)?.[1];
+        default:
+          return '';
+      }
+    }
+
+    // Keep a choice possible even with just one usable verb in the dictionary.
+    const NL_EASY_FALLBACK_VERBS = [
+      { lemma: 'werken', auxiliary: ['hebben'], forms: { presIk: 'werk', presJij: 'werkt', presU: 'werkt', presHij: 'werkt', pastSg: 'werkte', pastPl: 'werkten', participle: 'gewerkt' } },
+      { lemma: 'spelen', auxiliary: ['hebben'], forms: { presIk: 'speel', presJij: 'speelt', presU: 'speelt', presHij: 'speelt', pastSg: 'speelde', pastPl: 'speelden', participle: 'gespeeld' } },
+      { lemma: 'vertrekken', auxiliary: ['zijn'], forms: { participle: 'vertrokken' } },
+      { lemma: 'verdwijnen', auxiliary: ['zijn'], forms: { participle: 'verdwenen' } }
+    ];
+
+    function buildEasyNlContextOptions(task) {
+      const correct = String(task.answer).trim();
+      const options = [correct];
+      const seenAnswers = new Set([normalizeAnswer(correct)]);
+      const seenLemmas = new Set([normalizeAnswer(task.verb.lemma || task.verb.forms?.v1)]);
+      let requiredAux = '';
+      if (task.formKey === 'perfectum:perfectum') {
+        const segments = parseMarkupSegments(task.rawText);
+        const aux = segments.find((segment) => segment.type === 'aux');
+        if (aux) {
+          const subject = firstMarkupPronoun(segments, task.pronoun, task.slot);
+          const finite = resolveInflectedOption(aux.options, subject, task.slot).toLowerCase();
+          if (['ben', 'bent', 'is', 'zijn'].includes(finite)) requiredAux = 'zijn';
+          if (['heb', 'hebt', 'heeft', 'hebben'].includes(finite)) requiredAux = 'hebben';
+        }
+      }
+
+      function addDistractor(verb) {
+        if (requiredAux && verb.auxiliary && !formatAuxiliaryLabel(verb.auxiliary).includes(requiredAux)) return;
+        const lemma = normalizeAnswer(verb.lemma || verb.forms?.v1);
+        if (!lemma || seenLemmas.has(lemma)) return;
+        const answer = getEasyNlDistractorForm(verb, task);
+        const key = normalizeAnswer(answer);
+        if (!key || seenAnswers.has(key)) return;
+        seenLemmas.add(lemma);
+        seenAnswers.add(key);
+        options.push(answer.trim());
+      }
+
+      for (const verb of shuffleArray(getActiveIrregularVerbs())) {
+        if (verb !== task.verb) addDistractor(verb);
+        if (options.length === 4) break;
+      }
+      if (options.length === 1) {
+        for (const verb of NL_EASY_FALLBACK_VERBS) {
+          addDistractor(verb);
+          if (options.length > 1) break;
+        }
+      }
+      return shuffleArray(options);
+    }
+
     function buildIrregularContextOptions(task) {
+      if (state.lang === 'nl' && state.nlContextDifficulty === 'easy') {
+        return buildEasyNlContextOptions(task);
+      }
       const correct = String(task.answer || '').trim();
       const verb = task.verb;
       const allVerbs = getActiveIrregularVerbs();
@@ -3121,7 +3288,7 @@
       renderCategories();
       renderModes();
       renderNlPronounFilter();
-      renderNlTenseAndMaskControls();
+      renderNlContextControls();
       renderVoiceControls();
       renderPromptAndOptions();
       renderDictionary();
@@ -3335,9 +3502,19 @@
       select.value = state.nlPronounFilter || 'all';
     }
 
-    function renderNlTenseAndMaskControls() {
+    function renderNlContextControls() {
       const tenseWrap = document.getElementById('nl-tense-filter-wrap');
       const showTense = state.lang === 'nl' && state.mode === 'irregular-context';
+      document.querySelectorAll('[data-nl-context-setting]').forEach((group) => {
+        group.classList.toggle('hidden', !showTense);
+        group.classList.toggle('flex', showTense);
+      });
+      document.querySelectorAll('[data-context-person], [data-verb-difficulty]').forEach((btn) => {
+        const active = btn.dataset.contextPerson === state.nlContextPerson ||
+          btn.dataset.verbDifficulty === state.nlContextDifficulty;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
       if (tenseWrap) {
         tenseWrap.classList.toggle('hidden', !showTense);
         tenseWrap.classList.toggle('flex', showTense);
@@ -3348,7 +3525,7 @@
       });
 
       const maskWrap = document.getElementById('mask-target-wrap');
-      const showMask = state.lang === 'nl' && state.mode === 'irregular-context';
+      const showMask = showTense && state.nlContextDifficulty === 'hard';
       if (maskWrap) {
         maskWrap.classList.toggle('hidden', !showMask);
         maskWrap.classList.toggle('flex', showMask);
@@ -3967,6 +4144,25 @@
         if (state.startupStage === 'ready') {
           rebuildQueueAndNext();
         }
+      });
+
+      document.querySelectorAll('[data-context-person], [data-verb-difficulty]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const person = btn.dataset.contextPerson;
+          const key = person ? 'nlContextPerson' : 'nlContextDifficulty';
+          const value = person || btn.dataset.verbDifficulty;
+          if (state[key] === value) return;
+          state[key] = value;
+          state.practiceAhead = false;
+          state.cycleItemIds = [];
+          state.cycleReviewedIds = {};
+          state.cycleCorrectIds = {};
+          state.cycleAttempts = 0;
+          state.cycleCorrectAttempts = 0;
+          saveTrainerPreferences();
+          if (state.startupStage === 'ready') rebuildQueueAndNext();
+          else renderAll();
+        });
       });
 
       document.querySelectorAll('#nl-tense-filter-group button[data-tense-filter]').forEach((btn) => {
