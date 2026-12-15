@@ -414,6 +414,12 @@
             <span id="verb-dict-count-badge" class="text-xs px-2 py-0.5 rounded-full"
                   style="background-color: var(--accent-soft); color: var(--accent);">0</span>
           </button>
+          <a id="btn-verb-table-link"
+             href="Irreguliere%20verba.html"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="chip-btn rounded-xl px-2.5 py-1 text-xs font-semibold no-underline shrink-0"
+             style="color: var(--text-main);">таблицей</a>
         </div>
 
         <div id="verb-dict-body" class="flex flex-col gap-2.5 pt-1">
@@ -3200,6 +3206,7 @@
 
       const titleEl = document.getElementById('verb-dict-title');
       const badgeEl = document.getElementById('verb-dict-count-badge');
+      const tableLinkEl = document.getElementById('btn-verb-table-link');
       const chevronEl = document.getElementById('verb-dict-chevron');
       const bodyEl = document.getElementById('verb-dict-body');
       const tabsEl = document.getElementById('verb-pronoun-tabs');
@@ -3210,6 +3217,7 @@
 
       if (titleEl) titleEl.textContent = `Словарь глаголов · ${meta.targetCode}`;
       if (badgeEl) badgeEl.textContent = String(verbs.length);
+      if (tableLinkEl) tableLinkEl.classList.toggle('hidden', meta.targetCode !== 'NL');
       if (chevronEl) chevronEl.textContent = state.verbDictExpanded ? '▾' : '▸';
       if (bodyEl) {
         bodyEl.classList.toggle('hidden', !state.verbDictExpanded);
