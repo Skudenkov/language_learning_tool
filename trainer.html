@@ -633,7 +633,7 @@
       <!-- Счётчики базы, к повтору и новых -->
       <div class="word-stats grid grid-cols-3 gap-2 text-center text-xs">
         <div class="soft-surface rounded-2xl py-2 px-2">
-          <div style="color: var(--text-muted);">Всего в базе</div>
+          <div id="count-total-label" style="color: var(--text-muted);">Всего в базе</div>
           <div id="count-total" class="text-sm font-bold mt-0.5">0</div>
         </div>
         <div class="soft-surface rounded-2xl py-2 px-2">
@@ -965,9 +965,11 @@
 
     function getVerbFormKeyFromTenseSlot(tense, slot, lang = 'nl') {
       const t = String(tense || '').toLowerCase().trim();
-      const s = String(slot || '').toLowerCase().trim();
+      const rawSlot = String(slot || '').toLowerCase().trim();
+      const s = lang === 'nl' ? rawSlot.replace(/\s*\/\s*/g, '_') : rawSlot;
 
       if (lang === 'nl') {
+        if (getVerbFormSpecs('nl').some((spec) => spec.key === s)) return s;
         if (t === 'perfectum' || s === 'perfectum') return 'perfectum:perfectum';
         if (t === 'ovt' || t === 'imperfectum') {
           if (s === 'pl' || s === 'pluralis' || s === 'wij_jullie_zij' || s === 'zij_pl') return 'ovt:pl';
@@ -979,9 +981,6 @@
           if (s === 'hij_zij_het' || s === 'hij' || s === 'zij' || s === 'het') return 'ott:hij_zij_het';
           if (s === 'wij_jullie_zij' || s === 'wij' || s === 'we' || s === 'jullie' || s === 'zij_pl' || s === 'pluralis') return 'ott:wij_jullie_zij';
           return 'ott:ik';
-        }
-        if (['ott:ik', 'ott:jij_u', 'ott:hij_zij_het', 'ott:wij_jullie_zij', 'ovt:sg', 'ovt:pl', 'perfectum:perfectum'].includes(s)) {
-          return s;
         }
         return 'ott:ik';
       }
@@ -1317,6 +1316,7 @@
       },
 
       queue: [],
+      nlContextForms: [],
       currentItem: null,
       currentTask: null,
       promptShownAt: Date.now(),
@@ -1948,9 +1948,7 @@
       };
     }
 
-    function buildIrregularContextTasks() {
-      const now = Date.now();
-      const track = 'recognition';
+    function collectIrregularContextTasks() {
       const verbs = getActiveIrregularVerbs();
       const tasks = [];
 
@@ -1965,11 +1963,8 @@
           }
           if (info.broken || !info.rawText || !info.answer) return;
 
-          const formContour = getVerbFormFsrsContour(verb, info.formKey, track, state.lang, now);
-          const isDueOrNew = formContour.status === 'new' || (formContour.due || 0) <= now;
-
           tasks.push({
-            id: `${verb.id}::${info.formKey}::ex-${idx}`,
+            id: state.lang === 'nl' ? `${verb.id}::${info.formKey}` : `${verb.id}::${info.formKey}::ex-${idx}`,
             verb,
             example: ex,
             exampleIndex: idx,
@@ -1983,13 +1978,47 @@
             pronoun: info.pronoun,
             auxiliary: info.auxiliary,
             answer: info.answer,
-            targetType: info.targetType,
-            isPriority: isDueOrNew,
-            due: formContour.due || 0
+            targetType: info.targetType
           });
         });
       });
 
+      return tasks;
+    }
+
+    // One recognition schedule per form, even when several sentences teach it.
+    function groupNlContextForms(tasks) {
+      const byForm = new Map();
+      for (const task of tasks) {
+        if (!byForm.has(task.id)) byForm.set(task.id, []);
+        byForm.get(task.id).push(task);
+      }
+      return [...byForm.values()];
+    }
+
+    function getNlContextSchedule(c, now) {
+      if (c.status === 'new' || !c.reps) return 'new';
+      return (c.due || 0) <= now ? 'due' : 'future';
+    }
+
+    function buildIrregularContextTasks() {
+      const now = Date.now();
+      if (state.lang === 'nl') {
+        const available = [];
+        for (const examples of state.nlContextForms) {
+          const task = examples[Math.floor(Math.random() * examples.length)];
+          const c = getVerbFormFsrsContour(task.verb, task.formKey, 'recognition', 'nl', now);
+          const future = getNlContextSchedule(c, now) === 'future';
+          if (future === state.practiceAhead) available.push({ ...task, due: c.due });
+        }
+        if (!state.practiceAhead) return shuffleArray(available);
+        return available.sort((a, b) => a.due - b.due);
+      }
+
+      const tasks = collectIrregularContextTasks().map((task) => {
+        const c = getVerbFormFsrsContour(task.verb, task.formKey, 'recognition', state.lang, now);
+        return { ...task, due: c.due || 0, isPriority: c.status === 'new' || (c.due || 0) <= now };
+      });
       const priorityTasks = shuffleArray(tasks.filter((t) => t.isPriority));
       const laterTasks = tasks.filter((t) => !t.isPriority).sort((a, b) => a.due - b.due);
       return priorityTasks.length > 0 ? [...priorityTasks, ...laterTasks] : laterTasks;
@@ -2197,6 +2226,9 @@
       state.promptShownAt = Date.now();
 
       if (state.mode === 'irregular-context') {
+        if (state.lang === 'nl') {
+          state.nlContextForms = groupNlContextForms(collectIrregularContextTasks());
+        }
         const tasks = buildIrregularContextTasks();
         state.queue = tasks;
         state.currentTask = tasks[0] || null;
@@ -2234,7 +2266,12 @@
       state.promptShownAt = Date.now();
 
       if (state.mode === 'irregular-context') {
-        if (state.queue.length > 1) {
+        if (state.lang === 'nl') {
+          state.queue = buildIrregularContextTasks();
+          if (state.queue.length > 1 && state.queue[0].id === state.currentTask?.id) {
+            state.queue.push(state.queue.shift());
+          }
+        } else if (state.queue.length > 1) {
           state.queue.shift();
         } else {
           state.queue = buildIrregularContextTasks();
@@ -3184,25 +3221,13 @@
       let newCount = 0;
 
       if (state.lang === 'nl' && state.mode === 'irregular-context') {
-        const nlVerbs = getActiveIrregularVerbs();
-        let dueFormsCount = 0;
-        let newFormsCount = 0;
-
-        nlVerbs.forEach((verb) => {
-          const specs = getVerbFormSpecs('nl');
-          specs.forEach((spec) => {
-            const c = getVerbFormFsrsContour(verb, spec.key, 'recognition', 'nl', now);
-            if (c.status === 'new' || (c.reps || 0) === 0) {
-              newFormsCount += 1;
-            } else if ((c.due || 0) <= now) {
-              dueFormsCount += 1;
-            }
-          });
-        });
-
-        totalCount = nlVerbs.length;
-        dueCount = dueFormsCount;
-        newCount = newFormsCount;
+        totalCount = state.nlContextForms.length;
+        for (const [task] of state.nlContextForms) {
+          const c = getVerbFormFsrsContour(task.verb, task.formKey, 'recognition', 'nl', now);
+          const schedule = getNlContextSchedule(c, now);
+          if (schedule === 'new') newCount += 1;
+          if (schedule === 'due') dueCount += 1;
+        }
       } else if (isVerbMode) {
         const verbs = getActiveIrregularVerbs();
         totalCount = verbs.length;
@@ -3222,6 +3247,8 @@
         newCount = vocab.filter((c) => getEntityFsrsContour(c, track, now).status === 'new').length;
       }
 
+      document.getElementById('count-total-label').textContent =
+        state.lang === 'nl' && state.mode === 'irregular-context' ? 'Форм в разделе' : 'Всего в базе';
       const elTotal = document.getElementById('count-total');
       const elDue = document.getElementById('count-due');
       const elNew = document.getElementById('count-new');
@@ -3512,6 +3539,20 @@
           emptyView.classList.add('flex');
         }
         const nextTextEl = document.getElementById('empty-next-review-text');
+        if (state.mode === 'irregular-context' && state.lang === 'nl') {
+          let next = null;
+          for (const [task] of state.nlContextForms) {
+            const c = getVerbFormFsrsContour(task.verb, task.formKey, 'recognition', 'nl', now);
+            if (getNlContextSchedule(c, now) !== 'future') continue;
+            if (!next || c.due < next.due) next = { due: c.due, task };
+          }
+          if (nextTextEl) {
+            nextTextEl.textContent = next
+              ? `Ближайшее повторение через ~${Math.max(1, Math.round((next.due - now) / 60000))} мин (${next.task.verb.lemma}, ${getVerbFormLabel(next.task.formKey, 'nl')}).`
+              : 'Нет доступных примеров для выбранных настроек.';
+          }
+          return;
+        }
         const pool = getFilteredCards(now, activeTrack);
         const futureCards = pool
           .filter((c) => {
