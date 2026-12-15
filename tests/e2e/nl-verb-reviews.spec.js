@@ -1,5 +1,19 @@
 import { expect, nlVerbs, test } from './fixtures.js';
 
+async function openNlContext(page, verbs) {
+  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: { verbs } }));
+  await page.goto('/trainer.html');
+  await page.addStyleTag({ content: '.hidden { display: none !important; }' });
+  await page.locator('[data-picker-lang="nl"]').click();
+  await page.locator('[data-picker-mode="irregular-context"]').click();
+}
+
+async function chooseSettings(page, ...selectors) {
+  await page.locator('#btn-open-drawer').click();
+  for (const selector of selectors) await page.locator(selector).click();
+  await page.locator('#btn-close-drawer').click();
+}
+
 test('NL context counts and schedules available forms, not individual examples', async ({ page, mockBackend }) => {
   const now = Date.now();
   await page.clock.setFixedTime(new Date(now));
@@ -19,19 +33,13 @@ test('NL context counts and schedules available forms, not individual examples',
       'ott:wij_jullie_zij': { recognition: { ...review, due: now + 3600000 } }
     } }
   };
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: { verbs: [verb] } }));
-  await page.goto('/trainer.html');
-  await page.addStyleTag({ content: '.hidden { display: none !important; }' });
-  await page.locator('[data-picker-lang="nl"]').click();
-  await page.locator('[data-picker-mode="irregular-context"]').click();
+  await openNlContext(page, [verb]);
   const newCount = page.locator('#count-new');
   const dueCount = page.locator('#count-due');
   await expect(newCount).toHaveText('2');
   await expect(dueCount).toHaveText('1');
 
-  await page.locator('#btn-open-drawer').click();
-  await page.locator('[data-tense-filter="ott"]').click();
-  await page.locator('#btn-close-drawer').click();
+  await chooseSettings(page, '[data-tense-filter="ott"]');
   await expect(newCount).toHaveText('1');
   await expect(dueCount).toHaveText('1');
 
@@ -51,4 +59,65 @@ test('NL context counts and schedules available forms, not individual examples',
   await expect(page.locator('#empty-state-view')).toBeVisible();
   await page.locator('#btn-practice-ahead').click();
   await expect(prompt).toContainText('Wij ______ morgen.');
+});
+
+test('NL person selection distinguishes fixed subjects and resolves paired pronoun and verb choices', async ({ page, mockBackend }) => {
+  const komen = { ...nlVerbs.verbs[0], examples: [
+    { tense: 'ott', person: 'jij/u', nl: 'Jij [[komt]] thuis.' },
+    { tense: 'ovt', person: 'pl', nl: '((Wij)) [[kwamen]] thuis.' },
+    { tense: 'perfectum', person: 'all', nl: '((Ik)) {{ben}} thuis [[gekomen]].' }
+  ] };
+  const hebben = { id: 'hebben', lemma: 'hebben', forms: { presJij: 'hebt', presU: 'heeft' }, examples: [
+    { tense: 'ott', person: 'jij/u', nl: '((Jij|U)) [[hebt|heeft]] tijd.' }
+  ] };
+  await openNlContext(page, [komen, hebben]);
+  const prompt = page.locator('#prompt-main');
+  const count = page.locator('#count-new');
+  await chooseSettings(page, '[data-context-person="jij"]');
+  await expect(count).toHaveText('2');
+  await chooseSettings(page, '[data-context-person="u"]');
+  await expect(count).toHaveText('1');
+  await expect(prompt).toHaveText('U ______ tijd.');
+  await page.locator('#choices-container').getByRole('button', { name: 'heeft', exact: true }).click();
+  await expect(count).toHaveText('0');
+
+  await chooseSettings(page, '[data-context-person="wij"]');
+  await expect(count).toHaveText('1');
+  await expect(prompt).toHaveText('Wij ______ thuis.');
+  await chooseSettings(page, '[data-context-person="ik"]');
+  await expect(prompt).toHaveText('Ik ______ thuis gekomen.');
+  await chooseSettings(page, '[data-context-person="hij"]');
+  await expect(page.locator('#empty-state-view')).toBeVisible();
+  await chooseSettings(page, '[data-context-person="all"]');
+  await expect(count).toHaveText('3');
+});
+
+test('NL easy uses other verbs in the matching form; hard restores spelling distractors', async ({ page, mockBackend }) => {
+  const werken = { id: 'werken', lemma: 'werken', auxiliary: ['hebben'],
+    forms: { presIk: 'werk', pastPl: 'werkten', participle: 'gewerkt' },
+    distractors: ['werkk', 'werkteh', 'gewerrkt'],
+    examples: [
+      { tense: 'ott', person: 'ik', nl: 'Ik [[werk]] thuis.' },
+      { tense: 'ovt', person: 'pl', nl: 'Wij [[werkten]] thuis.' },
+      { tense: 'perfectum', person: 'all', nl: 'Ik {{heb}} thuis [[gewerkt]].' }
+    ]
+  };
+  const others = [
+    { lemma: 'lezen', forms: { presIk: 'lees', pastPl: 'lazen', participle: 'gelezen' } },
+    { lemma: 'koken', forms: { presIk: 'kook', pastPl: 'kookten', participle: 'gekookt' } },
+    { lemma: 'zingen', forms: { presIk: 'zing', pastPl: 'zongen', participle: 'gezongen' } }
+  ].map(verb => ({ ...verb, id: verb.lemma, auxiliary: ['hebben'] }));
+  await openNlContext(page, [werken, ...others]);
+
+  const options = page.locator('#choices-container button');
+  const expectChoices = async values => expect((await options.allTextContents()).sort()).toEqual([...values].sort());
+  await chooseSettings(page, '[data-verb-difficulty="easy"]', '[data-tense-filter="ott"]');
+  await expectChoices(['werk', 'lees', 'kook', 'zing']);
+  await chooseSettings(page, '[data-tense-filter="ovt"]');
+  await expectChoices(['werkten', 'lazen', 'kookten', 'zongen']);
+  await chooseSettings(page, '[data-tense-filter="perfectum"]');
+  await expect(page.locator('#prompt-main')).toHaveText('Ik heb thuis ______.');
+  await expectChoices(['gewerkt', 'gelezen', 'gekookt', 'gezongen']);
+  await chooseSettings(page, '[data-verb-difficulty="hard"]', '[data-tense-filter="ott"]');
+  await expectChoices(['werk', ...werken.distractors]);
 });
