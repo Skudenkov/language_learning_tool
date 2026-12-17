@@ -1,0 +1,29 @@
+{
+  "node": "En_vocab_trainer",
+  "words": [
+    {
+      "word": "however",
+      "ru": "однако",
+      "category": "Текст и структура",
+      "emoji": "🔀",
+      "example": "The room was small. However, it had a great view.",
+      "exampleRu": "Комната была маленькой. Однако из неё открывался прекрасный вид."
+    },
+    {
+      "word": "reliable",
+      "ru": "надёжный",
+      "category": "Люди и качества",
+      "emoji": "🤝",
+      "example": "We need a reliable driver.",
+      "exampleRu": "Нам нужен надёжный водитель."
+    },
+    {
+      "word": "on the way",
+      "ru": "по пути",
+      "category": "Разговорные и образные",
+      "emoji": "🚶",
+      "example": "I bought some bread on the way home.",
+      "exampleRu": "По пути домой я купил хлеб."
+    }
+  ]
+}

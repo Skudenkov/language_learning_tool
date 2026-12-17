@@ -1,5 +1,9 @@
 import { test, expect } from './fixtures.js';
 
+function jsonFile(data) {
+  return { name: 'items.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) };
+}
+
 test.describe('dictionary UI/E2E', () => {
   test.beforeEach(async ({ page, mockBackend }) => {
     await page.goto('/Dictionary%20app.html');
@@ -30,6 +34,66 @@ test.describe('dictionary UI/E2E', () => {
     await page.locator('#btn-cancel-modal').click();
     await expect(page.locator('#btn-export-json')).toBeEnabled();
     await expect(page.locator('#btn-export-csv')).toBeEnabled();
+  });
+
+  test('кнопка пополнения: чужой раздел и одни дубли не меняют вкладку', async ({ page }) => {
+    await expect(page.locator('#conn-status')).toContainText('Загружено');
+    await page.locator('[data-tab="en-ru"]').click();
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: /Пополнить JSON/ }).click()
+    ]);
+    await chooser.setFiles(jsonFile({ node: 'Fr_vocab_trainer', words: [{ word: 'arbre', ru: 'дерево' }] }));
+    await expect(page.locator('#import-status')).toContainText('Ошибка');
+    await page.setInputFiles('#file-append-json', jsonFile({ word: ' Apple ', ru: 'Яблоко' }));
+    await expect(page.locator('#import-status')).toContainText('Добавлено: 0');
+    await expect(page.locator('#dirty-indicator')).toBeHidden();
+    await expect(page.locator('#total-count')).toHaveText('4');
+  });
+
+  test('пополнение слов и глаголов сохраняет записи и FSRS, пропускает повторы', async ({ page }) => {
+    await expect(page.locator('#conn-status')).toContainText('Загружено');
+    for (const tab of ['en-ru', 'nl-ru', 'fr-ru', 'irr-en', 'irr-nl', 'irr-fr']) {
+      await page.locator(`[data-tab="${tab}"]`).click();
+      const readTab = () => page.evaluate(key => JSON.parse(localStorage.getItem('dict_table_utility_v2')).data[key], tab);
+      const before = await readTab();
+      const field = tab.startsWith('irr-') ? 'lemma' : 'word';
+      const addition = { [field]: 'read', ru: 'читать', fsrs: { recognition: { reps: 4 } } };
+      const items = [
+        { ...before[0], ru: 'другой перевод', fsrs: { recognition: { reps: 20 } } },
+        { [field]: before[0][field], ru: before[0].ru },
+        addition, addition
+      ];
+      const file = jsonFile(field === 'lemma' ? { verbs: items } : { words: items });
+      await page.setInputFiles('#file-append-json', file);
+      await expect(page.locator('#total-count')).toHaveText(String(before.length + 1));
+      await expect(page.locator('#import-status')).toContainText('Добавлено: 1');
+      await expect(page.locator('#dirty-indicator')).toBeVisible();
+      const after = await readTab();
+      expect(after.slice(0, -1)).toEqual(before);
+      expect(after.at(-1)).toMatchObject(addition);
+      await page.setInputFiles('#file-append-json', file);
+      await expect(page.locator('#import-status')).toContainText('Добавлено: 0');
+      expect(await readTab()).toEqual(after);
+    }
+  });
+
+  test('пополнение предложений проверяет весь файл, обычный импорт по-прежнему заменяет список', async ({ page }) => {
+    await expect(page.locator('#conn-status')).toContainText('Загружено');
+    await page.locator('[data-tab="sentences-nl"]').click();
+    const task = { prompt: 'Я читаю.', answers: ['Ik lees.'], hint: '' };
+    const first = { build: task, write: task };
+    const second = { build: { prompt: 'Он читает.', answers: ['Hij leest.'], hint: '' }, write: task };
+    await page.setInputFiles('#file-import', jsonFile([first]));
+    await expect(page.locator('#total-count')).toHaveText('1');
+    await page.setInputFiles('#file-append-json', jsonFile([second, { build: task }]));
+    await expect(page.locator('#import-status')).toContainText('Ошибка');
+    await expect(page.locator('#total-count')).toHaveText('1');
+    await page.setInputFiles('#file-append-json', jsonFile([first, second]));
+    await expect(page.locator('#import-status')).toContainText('Добавлено: 1');
+    await expect(page.locator('#table-body tr')).toHaveText([/Я читаю/, /Он читает/]);
+    await page.setInputFiles('#file-import', jsonFile([second]));
+    await expect(page.locator('#table-body tr')).toHaveText([/Он читает/]);
   });
 
   test('локальный кэш и pull/push backend', async ({ page }) => {

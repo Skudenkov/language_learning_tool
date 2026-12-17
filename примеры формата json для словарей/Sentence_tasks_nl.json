@@ -1,0 +1,86 @@
+[
+  {
+    "source": "Een dag in Brussel",
+    "topic": "Presens: enkelvoud en meervoud",
+    "build": {
+      "prompt": "Я покупаю билет.",
+      "instruction": "Начни с Ik. Используй kopen и een kaartje.",
+      "answers": ["Ik koop een kaartje."],
+      "hint": "После ik нужна основа глагола без окончания -t.",
+      "grammar": ["Presens", ["kopen → koop"], "SVI"],
+      "explanation": "В форме ik koop долгий звук o передаётся двумя буквами: слог заканчивается на согласную. После подлежащего Ik стоит глагол koop, затем дополнение een kaartje."
+    },
+    "write": {
+      "prompt": "Мы покупаем два билета.",
+      "instruction": "Начни с We или Wij. Используй kopen и напиши число словом.",
+      "answers": ["We kopen twee kaartjes.", "Wij kopen twee kaartjes."],
+      "hint": "Для «мы» выбери форму множественного числа. Уменьшительные существительные на -je получают окончание -s.",
+      "grammar": ["Presens", ["kopen → kopen"], "SVI"],
+      "explanation": "С we и wij в настоящем времени используется форма kopen. После twee нужно множественное число: een kaartje → twee kaartjes."
+    },
+    "rule": {
+      "prompt": "De reiziger ___ (kopen) een kaartje.",
+      "instruction": "Впиши только глагол в настоящем времени.",
+      "answers": ["koopt"],
+      "hint": "De reiziger — один пассажир. Его можно заменить местоимением hij.",
+      "grammar": ["Presens", ["kopen → koopt"], "SVI"],
+      "explanation": "В третьем лице единственного числа к основе koop добавляется -t: ik koop, но de reiziger koopt."
+    }
+  },
+  {
+    "source": "Een dag in Brussel",
+    "topic": "Inversie na een tijdsbepaling",
+    "build": {
+      "prompt": "В девять часов поезд отправляется.",
+      "instruction": "Начни с Om negen uur. Используй vertrekken.",
+      "answers": ["Om negen uur vertrekt de trein."],
+      "hint": "Вся группа Om negen uur занимает одну позицию. Поставь глагол сразу после неё.",
+      "grammar": ["Presens", ["vertrekken → vertrekt"], "Om negen uur + V + S"],
+      "explanation": "В главном предложении личная форма глагола занимает вторую позицию. Первая уже занята обстоятельством времени Om negen uur, поэтому vertrekt стоит перед de trein."
+    },
+    "write": {
+      "prompt": "В десять часов мы прибываем в Брюссель.",
+      "instruction": "Начни с Om tien uur. Используй aankomen и in Brussel.",
+      "answers": ["Om tien uur komen we in Brussel aan.", "Om tien uur komen wij in Brussel aan."],
+      "hint": "После времени поставь личную форму глагола, а отделяемую приставку оставь в конце.",
+      "grammar": ["Presens", ["aankomen → komen … aan"], "Om tien uur + V + S + I + приставка"],
+      "explanation": "Глагол aankomen разделяется: komen стоит сразу после Om tien uur, а aan завершает предложение. Подлежащее we или wij следует за komen."
+    },
+    "rule": {
+      "prompt": "Om acht uur ___ naar Brussel.",
+      "instruction": "Вставь два слова: we и rijden. Сохрани начало предложения.",
+      "answers": ["rijden we"],
+      "hint": "Обстоятельство времени уже стоит на первом месте. Какой член предложения должен быть вторым?",
+      "grammar": ["Presens", ["rijden → rijden"], "Om acht uur + V + S + I"],
+      "explanation": "Сравни: We rijden om acht uur naar Brussel. → Om acht uur rijden we naar Brussel. Когда время выносят в начало, глагол оказывается перед подлежащим."
+    }
+  },
+  {
+    "source": "Een dag in Brussel",
+    "topic": "Perfectum: hebben of zijn",
+    "build": {
+      "prompt": "Я посетил музей.",
+      "instruction": "Начни с Ik. Поставь bezoeken в perfectum и используй het museum.",
+      "answers": ["Ik heb het museum bezocht."],
+      "hint": "Для bezoeken выбери вспомогательный глагол hebben. Причастие поставь в конец.",
+      "grammar": ["Perfectum", ["hebben → heb", "bezoeken → bezocht"], "S + V + I + причастие"],
+      "explanation": "Вспомогательный глагол согласуется с ik: ik heb. У bezoeken неправильное причастие bezocht. Перед безударной приставкой be- дополнительное ge- не ставится."
+    },
+    "write": {
+      "prompt": "Мы пошли домой.",
+      "instruction": "Начни с We или Wij. Используй gaan и naar huis в perfectum.",
+      "answers": ["We zijn naar huis gegaan.", "Wij zijn naar huis gegaan."],
+      "hint": "Глагол gaan обозначает перемещение к цели. Вспомни, с каким вспомогательным глаголом он образует perfectum.",
+      "grammar": ["Perfectum", ["zijn → zijn", "gaan → gegaan"], "S + V + I + причастие"],
+      "explanation": "В perfectum глагол gaan употребляется с zijn. С подлежащим we или wij нужна форма zijn, а причастие gegaan ставится после указания направления naar huis."
+    },
+    "rule": {
+      "prompt": "Ik ___ het museum bezocht. Daarna ___ ik naar huis gegaan.",
+      "instruction": "Впиши две формы вспомогательных глаголов по порядку через пробел.",
+      "answers": ["heb ben"],
+      "hint": "В обоих предложениях подлежащее — ik. Выбери вспомогательный глагол отдельно для bezoeken и для gaan.",
+      "grammar": ["Perfectum", ["hebben → heb", "bezoeken → bezocht", "zijn → ben", "gaan → gegaan"], "S + V + I + причастие · Daarna + V + S + I + причастие"],
+      "explanation": "Bezoeken образует perfectum с hebben: ik heb bezocht. Gaan требует zijn: ik ben gegaan. Во второй фразе Daarna занимает первую позицию, поэтому ben стоит перед ik."
+    }
+  }
+]

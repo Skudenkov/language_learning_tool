@@ -1,0 +1,29 @@
+{
+  "node": "Fr_vocab_trainer",
+  "words": [
+    {
+      "word": "pourtant",
+      "ru": "тем не менее",
+      "category": "Текст и структура",
+      "emoji": "🔀",
+      "example": "Il fait froid. Pourtant, les enfants jouent dehors.",
+      "exampleRu": "Холодно. Тем не менее дети играют на улице."
+    },
+    {
+      "word": "curieux",
+      "ru": "любознательный",
+      "category": "Люди и качества",
+      "emoji": "🔎",
+      "example": "Mon fils est très curieux.",
+      "exampleRu": "Мой сын очень любознательный."
+    },
+    {
+      "word": "tout à coup",
+      "ru": "вдруг",
+      "category": "Разговорные и образные",
+      "emoji": "⚡",
+      "example": "Tout à coup, la lumière s’est éteinte.",
+      "exampleRu": "Вдруг свет погас."
+    }
+  ]
+}

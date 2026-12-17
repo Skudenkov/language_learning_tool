@@ -255,10 +255,16 @@
                   class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
             📤 JSON
           </button>
-          <label class="tab-btn rounded-2xl px-3 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1">
+          <label title="Заменить записи текущего раздела данными из файла"
+                 class="tab-btn rounded-2xl px-3 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1">
             📥 Импорт CSV/JSON
             <input id="file-import" type="file" accept=".csv,.json" class="hidden" />
           </label>
+          <button id="btn-append-json" type="button" title="Добавить только новые записи в текущий раздел, не изменяя существующие"
+                  class="tab-btn rounded-2xl px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50">
+            ＋ Пополнить JSON
+          </button>
+          <input id="file-append-json" type="file" accept=".json,application/json" hidden />
         </div>
       </div>
 
@@ -268,6 +274,7 @@
           Узел БД: <code id="node-path-label" class="font-mono font-semibold" style="color: var(--text-main);"></code>
           · Показано: <strong id="visible-count" style="color: var(--text-main);">0</strong> из <strong id="total-count" style="color: var(--text-main);">0</strong>
         </div>
+        <div id="import-status" role="status" class="empty:hidden"></div>
         <div id="dirty-indicator" class="hidden font-semibold px-2.5 py-0.5 rounded-full"
              style="background-color: var(--warn-bg); color: var(--warn-text);">
           Есть несохранённые изменения
@@ -808,6 +815,8 @@
 
     async function pullAllFromFirebase(keepSentenceDraft = false) {
       const sentenceRevision = state.sentenceRevision;
+      const appendButton = document.getElementById('btn-append-json');
+      appendButton.disabled = true;
       setStatus('Подключение и загрузка всех разделов из Firebase...');
       try {
         const auth = await authenticateFirebase();
@@ -871,6 +880,8 @@
         setStatus(`Загружено из Firebase (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
       } catch (err) {
         setStatus(`Ошибка загрузки: ${err.message || err}`, true);
+      } finally {
+        appendButton.disabled = false;
       }
     }
 
@@ -1278,6 +1289,7 @@
     }
 
     function renderAll() {
+      document.getElementById('import-status').textContent = '';
       const connPanel = document.getElementById('conn-panel');
       if (connPanel) {
         connPanel.classList.toggle('hidden', !state.connPanelOpen);
@@ -2033,7 +2045,44 @@
       return rows;
     }
 
-    function handleFileImport(e) {
+    function selectNewItems(existing, incoming, kind) {
+      const ids = new Set();
+      const contents = new Set();
+      const clean = value => String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+      function contentKey(item) {
+        if (kind !== 'sentences') {
+          return JSON.stringify([clean(kind === 'vocab' ? item.word : item.lemma), clean(item.ru)]);
+        }
+        return JSON.stringify(Object.keys(SENTENCE_STAGES).map(key => {
+          const task = item[key];
+          const answers = Array.isArray(task?.answers) ? task.answers.map(clean).sort() : [];
+          return task && [clean(task.prompt), clean(task.instruction), answers];
+        }));
+      }
+
+      for (const item of existing) {
+        if (!item) continue;
+        if (item.id != null) ids.add(String(item.id).trim());
+        contents.add(contentKey(item));
+      }
+      return incoming.filter(item => {
+        const id = String(item.id ?? '').trim();
+        const key = contentKey(item);
+        if ((id && ids.has(id)) || contents.has(key)) return false;
+        if (id) ids.add(id);
+        contents.add(key);
+        return true;
+      });
+    }
+
+    function setImportStatus(message, isError = false) {
+      const el = document.getElementById('import-status');
+      el.textContent = message;
+      el.style.color = isError ? 'var(--err-text)' : 'var(--ok-text)';
+      setStatus(message, isError);
+    }
+
+    function handleFileImport(e, append = false) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const meta = TAB_META[state.activeTab];
@@ -2047,14 +2096,28 @@
 
           if (file.name.toLowerCase().endsWith('.json')) {
             const parsed = JSON.parse(text);
-            const rawList = Array.isArray(parsed)
-              ? parsed
-              : (Array.isArray(parsed[meta.arrayKey]) ? parsed[meta.arrayKey] : Object.values(parsed));
+            if (append && ((parsed?.node && parsed.node !== meta.node) || (parsed?.lang && parsed.lang !== meta.lang))) {
+              throw new Error(`Файл не соответствует разделу «${meta.label}».`);
+            }
+            let rawList;
+            if (Array.isArray(parsed)) rawList = parsed;
+            else if (Array.isArray(parsed?.[meta.arrayKey])) rawList = parsed[meta.arrayKey];
+            else if (append && (parsed?.word || parsed?.lemma || parsed?.forms?.v1 || parsed?.build)) rawList = [parsed];
+            else rawList = Object.values(parsed || {});
+            if (append && meta.kind !== 'sentences') {
+              for (const [index, item] of rawList.entries()) {
+                const term = meta.kind === 'vocab' ? item?.word : item?.lemma || item?.forms?.v1;
+                if (typeof term !== 'string' || !term.trim() || typeof item.ru !== 'string' || !item.ru.trim()) {
+                  throw new Error(`Запись ${index + 1}: проверьте поля «${meta.kind === 'vocab' ? 'word' : 'lemma'}» и «ru».`);
+                }
+              }
+            }
             if (meta.kind === 'sentences') importedItems = rawList;
             else importedItems = meta.kind === 'vocab'
               ? rawList.filter((x) => x && (x.word || x.ru)).map((x) => normalizeVocabCard(x, meta.lang))
               : rawList.filter((x) => x && (x.lemma || x.ru)).map((x) => normalizeVerbItem(x, meta.lang));
           } else {
+            if (append) throw new Error('Для пополнения выберите файл JSON.');
             const rows = parseCsvRows(text);
             if (rows.length < 2) throw new Error('Файл CSV пуст.');
             const headers = rows[0].map((h) => h.trim());
@@ -2145,19 +2208,35 @@
               }
             }
           }
-          state.data[tabKey] = meta.kind === 'verbs'
-            ? mergeVerbListWithExisting(importedItems, state.data[tabKey], meta.lang)
-            : importedItems;
+          let summary = `Импортировано записей: ${importedItems.length}.`;
+          if (append) {
+            const existing = state.data[tabKey];
+            const additions = selectNewItems(existing, importedItems, meta.kind);
+            summary = `Добавлено: ${additions.length}. Пропущено дублей: ${importedItems.length - additions.length}.`;
+            if (!additions.length) {
+              setImportStatus(summary);
+              return;
+            }
+            state.data[tabKey] = existing.concat(additions);
+          } else {
+            state.data[tabKey] = meta.kind === 'verbs'
+              ? mergeVerbListWithExisting(importedItems, state.data[tabKey], meta.lang)
+              : importedItems;
+          }
           markTabDirty(tabKey);
           renderAll();
-          setStatus(`Импортировано записей: ${importedItems.length}. Нажмите «⬆ Сохранить вкладку в БД» для записи на сервер.`);
+          setImportStatus(`${summary} Нажмите «⬆ Сохранить вкладку в БД» для записи на сервер.`);
         } catch (err) {
-          setStatus(`Ошибка импорта: ${err.message || err}`, true);
+          setImportStatus(`Ошибка импорта: ${err.message || err}`, true);
         } finally {
           e.target.value = '';
         }
       };
 
+      reader.onerror = () => {
+        setImportStatus('Ошибка импорта: не удалось прочитать файл.', true);
+        e.target.value = '';
+      };
       reader.readAsText(file, 'utf-8');
     }
 
@@ -2224,6 +2303,9 @@
       document.getElementById('btn-export-csv').addEventListener('click', () => exportCurrentTabCsv());
       document.getElementById('btn-export-json').addEventListener('click', () => exportCurrentTabJson());
       document.getElementById('file-import').addEventListener('change', handleFileImport);
+      const appendInput = document.getElementById('file-append-json');
+      document.getElementById('btn-append-json').addEventListener('click', () => appendInput.click());
+      appendInput.addEventListener('change', e => handleFileImport(e, true));
 
       document.getElementById('table-body').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-action]');
