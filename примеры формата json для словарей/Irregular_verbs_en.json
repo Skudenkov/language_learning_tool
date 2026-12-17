@@ -1,0 +1,95 @@
+{
+  "node": "Irregular_verbs_en",
+  "verbs": [
+    {
+      "lemma": "write",
+      "ru": "писать",
+      "forms": {
+        "v1": "write",
+        "v2": "wrote",
+        "v3": "written",
+        "pres3sg": "writes"
+      },
+      "examples": [
+        {
+          "tense": "v1",
+          "person": "I",
+          "nl": "I [[write]] in my diary every evening.",
+          "ru": "Каждый вечер я пишу в дневнике."
+        },
+        {
+          "tense": "v2",
+          "person": "she",
+          "nl": "She [[wrote]] a letter yesterday.",
+          "ru": "Вчера она написала письмо."
+        },
+        {
+          "tense": "v3",
+          "person": "we",
+          "nl": "We have already [[written]] the report.",
+          "ru": "Мы уже написали отчёт."
+        }
+      ]
+    },
+    {
+      "lemma": "take",
+      "ru": "брать",
+      "forms": {
+        "v1": "take",
+        "v2": "took",
+        "v3": "taken",
+        "pres3sg": "takes"
+      },
+      "examples": [
+        {
+          "tense": "v1",
+          "person": "I",
+          "nl": "I always [[take]] an umbrella with me.",
+          "ru": "Я всегда беру с собой зонт."
+        },
+        {
+          "tense": "v2",
+          "person": "he",
+          "nl": "He [[took]] the last slice of pizza.",
+          "ru": "Он взял последний кусок пиццы."
+        },
+        {
+          "tense": "v3",
+          "person": "you",
+          "nl": "Have you [[taken]] your keys?",
+          "ru": "Ты взял ключи?"
+        }
+      ]
+    },
+    {
+      "lemma": "see",
+      "ru": "видеть",
+      "forms": {
+        "v1": "see",
+        "v2": "saw",
+        "v3": "seen",
+        "pres3sg": "sees"
+      },
+      "examples": [
+        {
+          "tense": "v1",
+          "person": "we",
+          "nl": "We can [[see]] the sea from here.",
+          "ru": "Отсюда мы видим море."
+        },
+        {
+          "tense": "v2",
+          "person": "I",
+          "nl": "I [[saw]] a fox in the garden.",
+          "ru": "Я увидел лису в саду."
+        },
+        {
+          "tense": "v3",
+          "person": "they",
+          "nl": "They have never [[seen]] snow.",
+          "ru": "Они никогда не видели снега."
+        }
+      ]
+    }
+  ]
+}

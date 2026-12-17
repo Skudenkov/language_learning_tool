@@ -1,0 +1,194 @@
+{
+  "node": "Irregular_verbs_nl",
+  "verbs": [
+    {
+      "lemma": "schrijven",
+      "ru": "писать",
+      "auxiliary": [
+        "hebben"
+      ],
+      "forms": {
+        "v1": "schrijven",
+        "presIk": "schrijf",
+        "presJij": "schrijft",
+        "presU": "schrijft",
+        "presHij": "schrijft",
+        "presWij": "schrijven",
+        "presZijPl": "schrijven",
+        "pastSg": "schreef",
+        "pastPl": "schreven",
+        "participle": "geschreven"
+      },
+      "examples": [
+        {
+          "tense": "ott",
+          "person": "ik",
+          "nl": "Ik [[schrijf]] een brief.",
+          "ru": "Я пишу письмо."
+        },
+        {
+          "tense": "ott",
+          "person": "jij/u",
+          "nl": "Jij [[schrijft]] heel netjes.",
+          "ru": "Ты пишешь очень аккуратно."
+        },
+        {
+          "tense": "ott",
+          "person": "hij/zij/het",
+          "nl": "Zij [[schrijft]] een boek.",
+          "ru": "Она пишет книгу."
+        },
+        {
+          "tense": "ott",
+          "person": "wij/jullie/zij",
+          "nl": "Wij [[schrijven]] elke dag een paar zinnen.",
+          "ru": "Мы каждый день пишем несколько предложений."
+        },
+        {
+          "tense": "ovt",
+          "person": "sg",
+          "nl": "Gisteren [[schreef]] ik een gedicht.",
+          "ru": "Вчера я написал стихотворение."
+        },
+        {
+          "tense": "ovt",
+          "person": "pl",
+          "nl": "Vroeger [[schreven]] wij elkaar vaak.",
+          "ru": "Раньше мы часто писали друг другу."
+        },
+        {
+          "tense": "perfectum",
+          "person": "all",
+          "nl": "Hij {{heeft}} een artikel [[geschreven]].",
+          "ru": "Он написал статью."
+        }
+      ]
+    },
+    {
+      "lemma": "nemen",
+      "ru": "брать",
+      "auxiliary": [
+        "hebben"
+      ],
+      "forms": {
+        "v1": "nemen",
+        "presIk": "neem",
+        "presJij": "neemt",
+        "presU": "neemt",
+        "presHij": "neemt",
+        "presWij": "nemen",
+        "presZijPl": "nemen",
+        "pastSg": "nam",
+        "pastPl": "namen",
+        "participle": "genomen"
+      },
+      "examples": [
+        {
+          "tense": "ott",
+          "person": "ik",
+          "nl": "Ik [[neem]] een kop koffie.",
+          "ru": "Я возьму чашку кофе."
+        },
+        {
+          "tense": "ott",
+          "person": "jij/u",
+          "nl": "Jij [[neemt]] de laatste koek.",
+          "ru": "Ты берёшь последнее печенье."
+        },
+        {
+          "tense": "ott",
+          "person": "hij/zij/het",
+          "nl": "Hij [[neemt]] de trein naar Brussel.",
+          "ru": "Он едет в Брюссель на поезде."
+        },
+        {
+          "tense": "ott",
+          "person": "wij/jullie/zij",
+          "nl": "Wij [[nemen]] even pauze.",
+          "ru": "Мы делаем небольшой перерыв."
+        },
+        {
+          "tense": "ovt",
+          "person": "sg",
+          "nl": "Gisteren [[nam]] zij de bus.",
+          "ru": "Вчера она поехала на автобусе."
+        },
+        {
+          "tense": "ovt",
+          "person": "pl",
+          "nl": "Wij [[namen]] een taxi naar het station.",
+          "ru": "Мы взяли такси до вокзала."
+        },
+        {
+          "tense": "perfectum",
+          "person": "all",
+          "nl": "Ik {{heb}} de verkeerde afslag [[genomen]].",
+          "ru": "Я свернул не туда."
+        }
+      ]
+    },
+    {
+      "lemma": "komen",
+      "ru": "приходить",
+      "auxiliary": [
+        "zijn"
+      ],
+      "forms": {
+        "v1": "komen",
+        "presIk": "kom",
+        "presJij": "komt",
+        "presU": "komt",
+        "presHij": "komt",
+        "presWij": "komen",
+        "presZijPl": "komen",
+        "pastSg": "kwam",
+        "pastPl": "kwamen",
+        "participle": "gekomen"
+      },
+      "examples": [
+        {
+          "tense": "ott",
+          "person": "ik",
+          "nl": "Ik [[kom]] om acht uur.",
+          "ru": "Я приду в восемь часов."
+        },
+        {
+          "tense": "ott",
+          "person": "jij/u",
+          "nl": "Jij [[komt]] altijd op tijd.",
+          "ru": "Ты всегда приходишь вовремя."
+        },
+        {
+          "tense": "ott",
+          "person": "hij/zij/het",
+          "nl": "Hij [[komt]] vanavond langs.",
+          "ru": "Он зайдёт сегодня вечером."
+        },
+        {
+          "tense": "ott",
+          "person": "wij/jullie/zij",
+          "nl": "Wij [[komen]] samen naar de les.",
+          "ru": "Мы вместе приходим на занятие."
+        },
+        {
+          "tense": "ovt",
+          "person": "sg",
+          "nl": "Gisteren [[kwam]] ik te laat.",
+          "ru": "Вчера я опоздал."
+        },
+        {
+          "tense": "ovt",
+          "person": "pl",
+          "nl": "Zij [[kwamen]] samen binnen.",
+          "ru": "Они вошли вместе."
+        },
+        {
+          "tense": "perfectum",
+          "person": "all",
+          "nl": "Wij {{zijn}} met de fiets [[gekomen]].",
+          "ru": "Мы приехали на велосипедах."
+        }
+      ]
+    }
+  ]
+}

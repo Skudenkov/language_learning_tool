@@ -1,0 +1,29 @@
+{
+  "node": "Nl_vocab_trainer",
+  "words": [
+    {
+      "word": "daarom",
+      "ru": "поэтому",
+      "category": "Текст и структура",
+      "emoji": "➡️",
+      "example": "Het regent. Daarom blijf ik thuis.",
+      "exampleRu": "Идёт дождь. Поэтому я остаюсь дома."
+    },
+    {
+      "word": "geduldig",
+      "ru": "терпеливый",
+      "category": "Люди и качества",
+      "emoji": "⏳",
+      "example": "Onze leraar is erg geduldig.",
+      "exampleRu": "Наш учитель очень терпеливый."
+    },
+    {
+      "word": "de afspraak",
+      "ru": "назначенная встреча",
+      "category": "Разговорные и образные",
+      "emoji": "📅",
+      "example": "Kunnen we de afspraak naar vrijdag verplaatsen?",
+      "exampleRu": "Мы можем перенести встречу на пятницу?"
+    }
+  ]
+}

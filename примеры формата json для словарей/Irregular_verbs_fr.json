@@ -1,0 +1,104 @@
+{
+  "node": "Irregular_verbs_fr",
+  "verbs": [
+    {
+      "lemma": "écrire",
+      "ru": "писать",
+      "forms": {
+        "v1": "écrire",
+        "v2": "écrivais",
+        "v3": "écrit",
+        "presJe": "écris",
+        "presTu": "écris",
+        "presIl": "écrit",
+        "presNous": "écrivons"
+      },
+      "examples": [
+        {
+          "tense": "v1",
+          "person": "je",
+          "nl": "Je vais [[écrire]] à ma sœur.",
+          "ru": "Я собираюсь написать сестре."
+        },
+        {
+          "tense": "v2",
+          "person": "je",
+          "nl": "Avant, j’[[écrivais]] dans mon journal tous les soirs.",
+          "ru": "Раньше я каждый вечер писал в дневнике."
+        },
+        {
+          "tense": "v3",
+          "person": "elle",
+          "nl": "Elle a [[écrit]] un roman.",
+          "ru": "Она написала роман."
+        }
+      ]
+    },
+    {
+      "lemma": "prendre",
+      "ru": "брать",
+      "forms": {
+        "v1": "prendre",
+        "v2": "prenais",
+        "v3": "pris",
+        "presJe": "prends",
+        "presTu": "prends",
+        "presIl": "prend",
+        "presNous": "prenons"
+      },
+      "examples": [
+        {
+          "tense": "v1",
+          "person": "tu",
+          "nl": "Tu peux [[prendre]] mon vélo.",
+          "ru": "Можешь взять мой велосипед."
+        },
+        {
+          "tense": "v2",
+          "person": "je",
+          "nl": "Je [[prenais]] toujours un parapluie avec moi.",
+          "ru": "Я всегда брал с собой зонт."
+        },
+        {
+          "tense": "v3",
+          "person": "nous",
+          "nl": "Nous avons [[pris]] les clés.",
+          "ru": "Мы взяли ключи."
+        }
+      ]
+    },
+    {
+      "lemma": "voir",
+      "ru": "видеть",
+      "forms": {
+        "v1": "voir",
+        "v2": "voyais",
+        "v3": "vu",
+        "presJe": "vois",
+        "presTu": "vois",
+        "presIl": "voit",
+        "presNous": "voyons"
+      },
+      "examples": [
+        {
+          "tense": "v1",
+          "person": "on",
+          "nl": "On peut [[voir]] la mer d’ici.",
+          "ru": "Отсюда можно увидеть море."
+        },
+        {
+          "tense": "v2",
+          "person": "je",
+          "nl": "De ma fenêtre, je [[voyais]] les montagnes.",
+          "ru": "Из своего окна я видел горы."
+        },
+        {
+          "tense": "v3",
+          "person": "ils",
+          "nl": "Ils ont [[vu]] un renard dans le jardin.",
+          "ru": "Они увидели лису в саду."
+        }
+      ]
+    }
+  ]
+}
