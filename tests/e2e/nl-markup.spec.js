@@ -136,20 +136,84 @@ test('NL irregular: toggling grammar and changing theme preserve the exercise, i
   expect(await speak(page)).toMatch(/^werken\. (werkt|werken)\. werkte\. hebben gewerkt$/);
 });
 
-test('NL verb practice: both masks and speech are independent from highlighting', async ({ page, mockBackend }) => {
+async function expectPromptRole(page, role, text) {
+  const phrase = page.locator('#prompt-main');
+  const fragment = phrase.locator(`.nl-${role}`);
+  const legendColor = await color(page.locator(`#nlGrammarLegend .nl-${role}`));
+  expect(legendColor).not.toBe(await color(phrase));
+  await expect(fragment).toHaveText(text);
+  await expect(fragment).toHaveCSS('color', legendColor);
+}
+
+async function expectNeutralBlank(prompt) {
+  const blankColor = await prompt.evaluate(el => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.data.includes('______')) return getComputedStyle(node.parentElement).color;
+    }
+  });
+  expect(blankColor).toBe(await color(prompt));
+}
+
+test('NL verb practice: each mask hides its role; the full phrase uses the legend after answering', async ({ page, mockBackend }) => {
   await openNl(page, 'irregular-context');
   const prompt = page.locator('#prompt-main');
   await expect(prompt).toHaveText('Ik ______ gisteren gewerkt.');
   await settings(page, '#nlGrammarHighlight', '[data-mask-target="verb"]');
+  await expect(page.locator('#nlGrammarLegend')).toBeVisible();
   await expect(prompt).toHaveText('Ik heb gisteren ______.');
-  await expect(prompt.locator('[class*="nl-"]')).toHaveCount(0);
+  await expectPromptRole(page, 'Subject', 'Ik');
+  await expectPromptRole(page, 'IrregularVerb', 'heb');
+  await expectNeutralBlank(prompt);
   await expect(page.locator('#choices-container [data-option="gewerkt"]')).toBeVisible();
   expect(await speak(page)).toBe('Ik heb gisteren gewerkt.');
   await settings(page, '[data-mask-target="aux"]');
   await expect(prompt).toHaveText('Ik ______ gisteren gewerkt.');
+  await expectPromptRole(page, 'RegularVerb', 'gewerkt');
+  await expectNeutralBlank(prompt);
   await page.locator('#choices-container [data-option="heb"]').click();
   await expect(page.locator('#status-banner')).toHaveText('Верно!');
   await expect(prompt).toHaveText('Ik heb gisteren gewerkt.');
+  await expectPromptRole(page, 'IrregularVerb', 'heb');
+  await expectPromptRole(page, 'RegularVerb', 'gewerkt');
+});
+
+test('NL verb practice: Wij zien keeps its question and revealed answer across toggles', async ({ page, mockBackend }) => {
+  const nl = '{Subject:Wij} [verb:{IrregularVerb:zien}] elkaar morgenochtend weer op school.';
+  await openNl(page, 'irregular-context', { verbs: [{
+    id: 'zien', lemma: '{IrregularVerb:zien}', ru: 'видеть',
+    forms: { presIk: 'zie', presHij: 'ziet', presWij: 'zien', pastPl: 'zagen' },
+    examples: [{ tense: 'ott', person: 'wij/jullie/zij', nl }]
+  }] });
+  const prompt = page.locator('#prompt-main');
+  const legend = page.locator('#nlGrammarLegend');
+  const choices = page.locator('#choices-container button');
+  const order = await choices.allTextContents();
+  const question = 'Wij ______ elkaar morgenochtend weer op school.';
+  const answer = 'Wij zien elkaar morgenochtend weer op school.';
+  await expect(legend).toBeHidden();
+  await expect(prompt).toHaveText(question);
+  await settings(page, '#nlGrammarHighlight');
+  await expect(legend).toBeVisible();
+  await expect(prompt).toHaveText(question);
+  await expect(choices).toHaveText(order);
+  await expectPromptRole(page, 'Subject', 'Wij');
+  await expectNeutralBlank(prompt);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expectPromptRole(page, 'Subject', 'Wij');
+  await expectNeutralBlank(prompt);
+  await page.locator('#btn-dont-know').click();
+  await expect(prompt).toHaveText(answer);
+  await expectPromptRole(page, 'Subject', 'Wij');
+  await expectPromptRole(page, 'IrregularVerb', 'zien');
+  await settings(page, '#nlGrammarHighlight');
+  await expect(legend).toBeHidden();
+  await expect(prompt).toHaveText(answer);
+  await expect(choices).toHaveText(order);
+  await expect(choices.first()).toBeDisabled();
+  await expect(page.locator('#status-banner')).toContainText('zien');
+  await settings(page, '#nlGrammarHighlight');
+  await expectPromptRole(page, 'IrregularVerb', 'zien');
 });
 
 test('NL verb practice: an inverted phrase binds the selected pronoun to its preceding verb', async ({ page, mockBackend }) => {
