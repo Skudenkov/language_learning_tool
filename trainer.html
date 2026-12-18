@@ -8,10 +8,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="nl-markup.js"></script>
   <script src="shared.js"></script>
   <script src="firebase-client.js"></script>
   <script src="fsrs.js"></script>
   <style>
+    #sentences[data-stage="build"] #sentence-bank { min-height: 3rem; }
+    .nl-grammar .nl-Subject { color: var(--nl-subject); }
+    .nl-grammar .nl-RegularVerb { color: var(--nl-regular); }
+    .nl-grammar .nl-IrregularVerb { color: var(--nl-irregular); }
+    .nl-grammar :is(.is-correct, .is-wrong) :is(.nl-Subject, .nl-RegularVerb, .nl-IrregularVerb) { color: inherit; }
+    #nlGrammarLegend:not([hidden]) { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+    main.sentence-page:not(:has(#sentences[data-stage="build"])) #nlGrammarLegend { display: none; }
+    #nlGrammarSetting[hidden] { display: none; }
+
     #sentences:not([hidden]) { display: grid; gap: 1rem; }
     #sentence-result {
       box-sizing: border-box;
@@ -39,6 +49,9 @@
     main.sentence-page #study-card, main.sentence-page #header-subtitle,
     main.sentence-page .word-stats { display: none; }
     :root {
+      --nl-subject: #1d4ed8;
+      --nl-regular: #047857;
+      --nl-irregular: #a34508;
       --bg-page: #f4f6fb;
       --bg-card: #ffffff;
       --bg-soft: #eef2f7;
@@ -58,6 +71,9 @@
 
     @media (prefers-color-scheme: dark) {
       :root {
+        --nl-subject: #93c5fd;
+        --nl-regular: #6ee7b7;
+        --nl-irregular: #fbbf24;
         --bg-page: #0b1120;
         --bg-card: #111827;
         --bg-soft: #1e293b;
@@ -451,6 +467,11 @@
           <input id="toggle-autoplay" type="checkbox" class="w-4 h-4 accent-blue-600 cursor-pointer" />
         </label>
 
+        <label id="nlGrammarSetting" hidden class="flex items-center justify-between gap-3 text-xs sm:text-sm cursor-pointer">
+          <span>Грамматическая подсветка NL</span>
+          <input id="nlGrammarHighlight" type="checkbox" class="w-4 h-4 accent-blue-600 cursor-pointer" />
+        </label>
+
         <div id="nl-pronoun-filter-wrap" class="hidden flex-col gap-1.5">
           <label for="nl-pronoun-filter" class="text-xs font-medium" style="color: var(--text-muted);">
             Группа местоимений (NL глаголы)
@@ -670,6 +691,11 @@
           <div style="color: var(--text-muted);">Новых</div>
           <div id="count-new" class="text-sm font-bold mt-0.5">0</div>
         </div>
+      </div>
+      <div id="nlGrammarLegend" hidden class="text-xs font-semibold" aria-label="Грамматическая подсветка NL">
+        <span class="nl-Subject">Подлежащее</span>
+        <span class="nl-RegularVerb">Правильный глагол</span>
+        <span class="nl-IrregularVerb">Неправильный глагол</span>
       </div>
     </header>
 
@@ -970,21 +996,6 @@
       return { text: opts[0], index: 0 };
     }
 
-    function resolveInflectedOption(options, pronounChoice, numberHint = '') {
-      const opts = Array.isArray(options) ? options.map((x) => String(x || '').trim()).filter(Boolean) : [];
-      if (opts.length === 0) return '';
-      if (opts.length === 1) return opts[0];
-
-      if (pronounChoice && typeof pronounChoice.index === 'number' && pronounChoice.index >= 0 && pronounChoice.index < opts.length) {
-        return opts[pronounChoice.index];
-      }
-
-      const numCat = normalizeNumberCategory(numberHint) || normalizeNumberCategory(pronounChoice?.text || '');
-      if (numCat === 'pluralis') return opts[opts.length - 1];
-      if (numCat === 'singularis') return opts[0];
-      return opts[0];
-    }
-
     function getVerbFormSpecs(lang = 'nl') {
       return VERB_FORM_SPECS_BY_LANG[lang] || VERB_FORM_SPECS_BY_LANG.en;
     }
@@ -1024,90 +1035,50 @@
       return found ? found.label : formKey;
     }
 
-    function parseMarkupSegments(rawText) {
-      const text = String(rawText || '');
-      if (!text) return [];
-      const tokenRe = /(\[\[[^\]]*\]\]|\{\{[^}]*\}\}|\(\([^)]*\)\))/g;
-      const segments = [];
-      let lastIndex = 0;
-      let match;
+    // EN/FR and the write/rule stages accept literal brackets. Each legacy
+    // pronoun controls the following forms, not every clause in the string.
+    function resolveLegacyPhrase(rawText, { pronoun, number, slot }) {
+      const tokens = String(rawText || '').split(/(\[\[[^\]]*\]\]|\{\{[^}]*\}\}|\(\([^)]*\)\))/g);
+      const segments = tokens.map((raw, i) => {
+        if (i % 2 === 0) return { type: 'text', text: raw };
+        const type = raw.startsWith('[[') ? 'verb' : raw.startsWith('{{') ? 'aux' : 'pronoun';
+        return { type, options: raw.slice(2, -2).split('|').map(s => s.trim()).filter(Boolean) };
+      });
+      const hint = number || slot;
+      const first = segments.find(s => s.type === 'pronoun');
+      let choice = first && resolvePronounChoice(first.options, pronoun, hint);
+      return segments.map(segment => {
+        const { type, options } = segment;
+        if (type === 'text') return segment;
+        if (type === 'pronoun') choice = resolvePronounChoice(options, pronoun, hint);
+        const category = normalizeNumberCategory(hint) || normalizeNumberCategory(choice?.text);
+        const fallback = category === 'pluralis' ? options.at(-1) : options[0];
+        return { type, text: options[choice?.index] ?? fallback ?? '' };
+      });
+    }
 
-      while ((match = tokenRe.exec(text)) !== null) {
-        if (match.index > lastIndex) {
-          segments.push({
-            type: 'text',
-            raw: text.slice(lastIndex, match.index),
-            value: text.slice(lastIndex, match.index),
-            options: [text.slice(lastIndex, match.index)]
-          });
-        }
-        const token = match[0];
-        if (token.startsWith('[[') && token.endsWith(']]')) {
-          const inner = token.slice(2, -2);
-          segments.push({
-            type: 'verb',
-            raw: token,
-            value: inner,
-            options: inner.split('|').map((x) => x.trim()).filter(Boolean)
-          });
-        } else if (token.startsWith('{{') && token.endsWith('}}')) {
-          const inner = token.slice(2, -2);
-          segments.push({
-            type: 'aux',
-            raw: token,
-            value: inner,
-            options: inner.split('|').map((x) => x.trim()).filter(Boolean)
-          });
-        } else if (token.startsWith('((') && token.endsWith('))')) {
-          const inner = token.slice(2, -2);
-          segments.push({
-            type: 'pronoun',
-            raw: token,
-            value: inner,
-            options: inner.split('|').map((x) => x.trim()).filter(Boolean)
-          });
-        }
-        lastIndex = match.index + token.length;
-      }
+    const linkedPronoun = segments => segments.find(s => s.type === 'pronoun' && s.options.length > 1);
 
-      if (lastIndex < text.length) {
-        const tail = text.slice(lastIndex);
-        segments.push({
-          type: 'text',
-          raw: tail,
-          value: tail,
-          options: [tail]
-        });
-      }
+    // Resolve the index once, before traversing the sentence: an inverted
+    // question can have a finite verb before the pronoun that determines it.
+    function variantIndex(segments, { pronoun, number, slot } = {}) {
+      const subject = linkedPronoun(segments);
+      if (subject) return resolvePronounChoice(subject.options, pronoun, number || slot).index;
+      const list = segments.find(s => s.options.length > 1);
+      const hint = String(number || slot || '').split(':').pop();
+      return list && normalizeNumberCategory(hint) === 'pluralis' ? list.options.length - 1 : 0;
+    }
 
-      return segments;
+    function resolvePhrase(rawText, options = {}) {
+      if (options.legacy || (options.lang || state.lang) !== 'nl') return resolveLegacyPhrase(rawText, options);
+      const segments = options.segments || NlMarkup.read(rawText) || [];
+      const index = variantIndex(segments, options);
+      return segments.map(s => ({ type: s.type, text: s.options[index] ?? s.options[0] ?? '' }));
     }
 
     function stripMarkup(rawText, options = {}) {
-      const chosenPronoun = options && options.pronoun ? String(options.pronoun).trim() : '';
-      const numberHint = options && (options.number || options.slot) ? String(options.number || options.slot).trim() : '';
-      let lastPronounChoice = null;
-
-      let out = String(rawText || '');
-
-      out = out.replace(/\(\(([^()]+)\)\)/g, (_, inner) => {
-        const parts = inner.split('|').map((p) => p.trim()).filter(Boolean);
-        const choice = resolvePronounChoice(parts, chosenPronoun, numberHint);
-        lastPronounChoice = choice;
-        return choice.text;
-      });
-
-      out = out.replace(/\{\{([^{}]+)\}\}/g, (_, inner) => {
-        const parts = inner.split('|').map((p) => p.trim()).filter(Boolean);
-        return resolveInflectedOption(parts, lastPronounChoice, numberHint);
-      });
-
-      out = out.replace(/\[\[([^\[\]]+)\]\]/g, (_, inner) => {
-        const parts = inner.split('|').map((p) => p.trim()).filter(Boolean);
-        return resolveInflectedOption(parts, lastPronounChoice, numberHint);
-      });
-
-      return out.replace(/\s{2,}/g, ' ').trim();
+      const text = resolvePhrase(rawText, options).map(s => s.text).join('');
+      return (options.lang || state.lang) === 'nl' ? text : text.replace(/\s{2,}/g, ' ').trim();
     }
 
     function resolveMaskTarget(maskMode = 'auto', tense = '', hasAuxMarker = false, hasVerbMarker = true) {
@@ -1126,111 +1097,37 @@
       return hasAuxMarker ? 'aux' : 'verb';
     }
 
-    function firstMarkupPronoun(segments, pronoun, number) {
-      // In an inverted question the verb may precede the subject marker.
-      const subject = segments.find((segment) => segment.type === 'pronoun');
-      return subject ? resolvePronounChoice(subject.options, pronoun, number) : null;
-    }
-
     function buildMaskedPhraseAndAnswer(rawText, options = {}) {
-      const maskMode = options.maskMode || 'auto';
-      const tense = options.tense || '';
-      const pronoun = options.pronoun || '';
-      const numberHint = options.number || options.slot || '';
-      const segments = parseMarkupSegments(rawText);
-
-      const hasVerb = segments.some((seg) => seg.type === 'verb');
-      const hasAux = segments.some((seg) => seg.type === 'aux');
-      const activeTarget = resolveMaskTarget(maskMode, tense, hasAux, hasVerb);
-
-      const answerParts = [];
-      const maskedParts = [];
-      const plainParts = [];
-      let lastPronounChoice = firstMarkupPronoun(segments, pronoun, numberHint);
-
-      for (const seg of segments) {
-        if (seg.type === 'text') {
-          maskedParts.push(seg.value);
-          plainParts.push(seg.value);
-        } else if (seg.type === 'pronoun') {
-          const choice = resolvePronounChoice(seg.options, pronoun, numberHint);
-          lastPronounChoice = choice;
-          maskedParts.push(choice.text);
-          plainParts.push(choice.text);
-        } else if (seg.type === 'verb') {
-          const resolvedVerb = resolveInflectedOption(seg.options, lastPronounChoice, numberHint);
-          plainParts.push(resolvedVerb);
-          if (activeTarget === 'verb') {
-            answerParts.push(resolvedVerb);
-            maskedParts.push('______');
-          } else {
-            maskedParts.push(resolvedVerb);
-          }
-        } else if (seg.type === 'aux') {
-          const resolvedAux = resolveInflectedOption(seg.options, lastPronounChoice, numberHint);
-          plainParts.push(resolvedAux);
-          if (activeTarget === 'aux') {
-            answerParts.push(resolvedAux);
-            maskedParts.push('______');
-          } else {
-            maskedParts.push(resolvedAux);
-          }
-        }
-      }
-
-      const maskedText = maskedParts.join('').replace(/\s{2,}/g, ' ').trim();
-      const plainText = plainParts.join('').replace(/\s{2,}/g, ' ').trim();
-      const answerText = answerParts.join(' ').trim() || plainText;
-
+      const phrase = resolvePhrase(rawText, options);
+      const targetType = resolveMaskTarget(options.maskMode, options.tense,
+        phrase.some(s => s.type === 'aux'), phrase.some(s => s.type === 'verb'));
+      const sentence = mask => {
+        const text = phrase.map(s => mask && s.type === targetType ? '______' : s.text).join('');
+        return (options.lang || state.lang) === 'nl' ? text : text.replace(/\s{2,}/g, ' ').trim();
+      };
+      const plainText = sentence(false);
       return {
-        maskedText,
-        answerText,
         plainText,
-        targetType: activeTarget
+        maskedText: sentence(true),
+        answerText: phrase.filter(s => s.type === targetType).map(s => s.text).join(' ').trim() || plainText,
+        targetType
       };
     }
 
+    // Existing answer feedback in verb practice is independent of NL roles.
     function renderHighlightedPhraseHtml(rawText, options = {}) {
-      const highlightTarget = options.highlightTarget !== false;
-      const highlightAux = options.highlightAux !== false;
-      const pronoun = options.pronoun || '';
-      const numberHint = options.number || options.slot || '';
-      const segments = parseMarkupSegments(rawText);
-      let lastPronounChoice = firstMarkupPronoun(segments, pronoun, numberHint);
-
-      return segments.map((seg) => {
-        if (seg.type === 'text') {
-          return escapeHtml(seg.value);
-        }
-        if (seg.type === 'pronoun') {
-          const choice = resolvePronounChoice(seg.options, pronoun, numberHint);
-          lastPronounChoice = choice;
-          return escapeHtml(choice.text);
-        }
-        if (seg.type === 'verb') {
-          const resolvedVerb = resolveInflectedOption(seg.options, lastPronounChoice, numberHint);
-          if (highlightTarget) {
-            return `<span class="target-highlight">${escapeHtml(resolvedVerb)}</span>`;
-          }
-          return escapeHtml(resolvedVerb);
-        }
-        if (seg.type === 'aux') {
-          const resolvedAux = resolveInflectedOption(seg.options, lastPronounChoice, numberHint);
-          if (highlightAux) {
-            return `<span class="aux-highlight">${escapeHtml(resolvedAux)}</span>`;
-          }
-          return escapeHtml(resolvedAux);
-        }
-        return escapeHtml(seg.value);
+      return resolvePhrase(rawText, options).map(({ type, text }) => {
+        const value = escapeHtml(text);
+        if (type === 'verb' && options.highlightTarget !== false) return '<span class="target-highlight">' + value + '</span>';
+        if (type === 'aux' && options.highlightAux !== false) return '<span class="aux-highlight">' + value + '</span>';
+        return value;
       }).join('');
     }
 
     function sanitizeTextForSpeech(rawText, options = {}) {
       const stripped = stripMarkup(rawText, options);
-      return stripped
-        .replace(/[\[\]{}()]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+      if (!options.legacy && (options.lang || state.lang) === 'nl') return stripped.trim();
+      return stripped.replace(/[\[\]{}()]/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
     function getFsrsTrackForMode(mode) {
@@ -1326,6 +1223,7 @@
       category: 'Все слова',
       requestRetention: 0.90,
       autoplay: true,
+      nlGrammarHighlight: false,
       nlPronounFilter: 'all',
       nlTenseFilter: 'all',
       nlContextPerson: 'all',
@@ -1391,6 +1289,7 @@
         category: state.category,
         requestRetention: state.requestRetention,
         autoplay: state.autoplay,
+        nlGrammarHighlight: state.nlGrammarHighlight,
         nlPronounFilter: state.nlPronounFilter,
         nlTenseFilter: state.nlTenseFilter,
         nlContextPerson: state.nlContextPerson,
@@ -1416,7 +1315,7 @@
       if (Number.isFinite(saved.requestRetention)) {
         state.requestRetention = Math.min(0.97, Math.max(0.80, saved.requestRetention));
       }
-      ['autoplay', 'verbDictExpanded', 'dictExpanded'].forEach((key) => {
+      ['autoplay', 'nlGrammarHighlight', 'verbDictExpanded', 'dictExpanded'].forEach((key) => {
         if (typeof saved[key] === 'boolean') state[key] = saved[key];
       });
       ['nlPronounFilter', 'nlTenseFilter', 'maskTargetMode', 'verbDictPronounTab'].forEach((key) => {
@@ -1744,7 +1643,7 @@
     }
 
     function speakText(text, langCode = state.lang, onDone = null, markupOptions = {}) {
-      const clean = sanitizeTextForSpeech(text, markupOptions);
+      const clean = sanitizeTextForSpeech(text, { ...markupOptions, lang: langCode });
       if (!clean || !('speechSynthesis' in window)) {
         if (typeof onDone === 'function') onDone();
         return null;
@@ -1844,7 +1743,10 @@
     }
 
     function getFilteredCards(nowMs = Date.now(), track = getFsrsTrackForMode(state.mode)) {
-      const vocab = getActiveVocab();
+      const vocab = state.lang !== 'nl' ? getActiveVocab() : getActiveVocab().filter(card => {
+        const { text, example } = readNlCard(card);
+        return text && (state.mode !== 'context' || example);
+      });
       if (state.category === 'К повтору сейчас') {
         return vocab.filter((c) => isCardDue(c, nowMs, track));
       }
@@ -1886,7 +1788,7 @@
 
     function buildIrregularVerbQueue(track) {
       const now = Date.now();
-      const verbs = getActiveIrregularVerbs();
+      const verbs = getActiveIrregularVerbs().filter(v => state.lang !== 'nl' || plainTerm(v.lemma || v.forms?.v1));
 
       const dueOrLearning = verbs
         .filter((v) => {
@@ -1921,21 +1823,21 @@
       return '';
     }
 
-    function selectNlContextPronoun(rawText, hint, slot, requested) {
-      const marker = rawText.match(/\(\(([^()]+)\)\)/);
+    function selectNlContextPronoun(segments, hint, slot, requested) {
+      const marker = linkedPronoun(segments) || segments.find(s => s.type === 'pronoun');
       if (marker) {
-        const options = marker[1].split('|').map((p) => p.trim());
+        const options = marker.options.map(p => p.trim());
         if (requested === 'all') return resolvePronounChoice(options, hint, slot).text;
         return options.find((p) => nlContextPersonGroup(p, slot) === requested) || null;
       }
 
-      // The dictionary uses shared slots (e.g. jij/u). A fixed sentence is
-      // only usable for the subject it actually contains, also in inversion.
-      const finiteVerb = rawText.match(/\{\{[^}]+\}\}/) || rawText.match(/\[\[[^\]]+\]\]/);
+      // Fixed subjects still constrain a shared slot (jij/u), even in inversion.
+      const finiteVerb = segments.find(s => s.type === 'aux') || segments.find(s => s.type === 'verb');
       let subject = '';
       if (finiteVerb) {
-        const before = rawText.slice(0, finiteVerb.index);
-        const after = rawText.slice(finiteVerb.index + finiteVerb[0].length);
+        const index = segments.indexOf(finiteVerb);
+        const before = segments.slice(0, index).map(s => s.value).join('');
+        const after = segments.slice(index + 1).map(s => s.value).join('');
         const preceding = before.match(/\b(ik|jij|je|u|hij|zij|ze|het|wij|we|jullie)\s*$/i);
         const following = after.match(/^\s*(ik|jij|je|u|hij|zij|ze|het|wij|we|jullie)\b/i);
         const initial = before.match(/^\s*(ik|jij|je|u|hij|zij|ze|het|wij|we|jullie)\b/i);
@@ -1961,15 +1863,22 @@
         const pronounHint = String((ex && (ex.pronoun || ex.subject || ex.slot || ex.person)) || '').trim();
         // For zij/ze in perfectum the dictionary often stores 'all'; the
         // finite auxiliary distinguishes plural 'zijn/hebben' from 'is/heeft'.
-        const numberHint = /\{\{\s*(zijn|hebben)\s*\}\}/i.test(rawText) ? 'pl' : slot;
-        const pronoun = selectNlContextPronoun(rawText, pronounHint, numberHint, state.nlContextPerson);
+        const segments = NlMarkup.read(rawText);
+        if (!segments) return null;
+        // A display-only example is valid on the forms card, but has no gap
+        // to answer in verb practice. Do not offer the whole sentence.
+        if (!segments.some(s => s.type === 'verb' || s.type === 'aux')) return null;
+        const pluralAux = segments.some(s => s.type === 'aux' && s.options.length === 1 && /^(zijn|hebben)$/i.test(s.value.trim()));
+        const numberHint = pluralAux ? 'pl' : slot;
+        const pronoun = selectNlContextPronoun(segments, pronounHint, numberHint, state.nlContextPerson);
         const easy = state.nlContextDifficulty === 'easy';
-        if (pronoun === null || (easy && !/\[\[[^\]]*\S[^\]]*\]\]/.test(rawText))) return null;
+        if (pronoun === null || (easy && !segments.some(s => s.type === 'verb'))) return null;
         const person = nlContextPersonGroup(pronoun, numberHint);
         const inferredSlot = tense === 'ovt' ? (person === 'wij' ? 'pl' : 'sg') : person;
         const formKey = getVerbFormKeyFromTenseSlot(tense, slot && slot !== 'all' ? slot : inferredSlot, 'nl');
 
         const maskedInfo = buildMaskedPhraseAndAnswer(rawText, {
+          segments,
           maskMode: easy ? 'verb' : state.maskTargetMode,
           tense,
           pronoun,
@@ -1999,6 +1908,7 @@
         const pronounHint = String((ex && (ex.pronoun || ex.subject || ex.slot || ex.person)) || '').trim();
         const formKey = getVerbFormKeyFromTenseSlot(tense, slot, lang);
         const maskedInfo = buildMaskedPhraseAndAnswer(rawText, {
+          lang,
           maskMode: state.maskTargetMode,
           tense,
           pronoun: pronounHint,
@@ -2198,7 +2108,7 @@
         case 'ott:hij_zij_het':
           return f.presHij || f.presHijZijHet || present.hij_zij_het;
         case 'ott:wij_jullie_zij':
-          return f.presWij || f.presZijPl || present.wij_jullie_zij || verb.lemma;
+          return f.presWij || f.presZijPl || present.wij_jullie_zij || NlMarkup.clean(verb.lemma);
         case 'ovt:sg':
           if (normalizeAnswer(task.pronoun) === 'u' && conj.imperfectum?.u) return conj.imperfectum.u;
           return f.pastSg || conj.imperfectum?.ik;
@@ -2223,14 +2133,12 @@
       const correct = String(task.answer).trim();
       const options = [correct];
       const seenAnswers = new Set([normalizeAnswer(correct)]);
-      const seenLemmas = new Set([normalizeAnswer(task.verb.lemma || task.verb.forms?.v1)]);
+      const seenLemmas = new Set([normalizeAnswer(NlMarkup.clean(task.verb.lemma || task.verb.forms?.v1))]);
       let requiredAux = '';
       if (task.formKey === 'perfectum:perfectum') {
-        const segments = parseMarkupSegments(task.rawText);
-        const aux = segments.find((segment) => segment.type === 'aux');
+        const aux = resolvePhrase(task.rawText, task).find(segment => segment.type === 'aux');
         if (aux) {
-          const subject = firstMarkupPronoun(segments, task.pronoun, task.slot);
-          const finite = resolveInflectedOption(aux.options, subject, task.slot).toLowerCase();
+          const finite = aux.text.toLowerCase();
           if (['ben', 'bent', 'is', 'zijn'].includes(finite)) requiredAux = 'zijn';
           if (['heb', 'hebt', 'heeft', 'hebben'].includes(finite)) requiredAux = 'hebben';
         }
@@ -2238,7 +2146,7 @@
 
       function addDistractor(verb) {
         if (requiredAux && verb.auxiliary && !formatAuxiliaryLabel(verb.auxiliary).includes(requiredAux)) return;
-        const lemma = normalizeAnswer(verb.lemma || verb.forms?.v1);
+        const lemma = normalizeAnswer(NlMarkup.clean(verb.lemma || verb.forms?.v1));
         if (!lemma || seenLemmas.has(lemma)) return;
         const answer = getEasyNlDistractorForm(verb, task);
         const key = normalizeAnswer(answer);
@@ -2474,52 +2382,49 @@
       }
     }
 
+    function plainTerm(value) {
+      return state.lang === 'nl' ? NlMarkup.clean(value) : value;
+    }
+
+    // Backend refreshes replace the cards. Keep derived views off those
+    // objects so neither serialization nor FSRS updates can write them back.
+    const nlCardViews = new WeakMap();
+    function readNlCard(card) {
+      if (!nlCardViews.has(card)) {
+        const parts = NlMarkup.parts(NlMarkup.read(card.word) || []);
+        nlCardViews.set(card, {
+          text: parts.map(p => p.text).join(''),
+          parts,
+          example: NlMarkup.read(card.example, { vocab: true, word: card.word })
+        });
+      }
+      return nlCardViews.get(card);
+    }
+
     function buildVocabTask(card, mode) {
-      const vocab = getActiveVocab();
-      const others = vocab.filter((c) => c.id !== card.id);
-
-      if (mode === 'en-ru' || mode === 'ru-en') {
-        const isTargetToRu = mode === 'en-ru';
-        const correctText = isTargetToRu ? card.ru : card.word;
-        const distractors = shuffleArray(others)
-          .slice(0, 3)
-          .map((c) => (isTargetToRu ? c.ru : c.word));
-        const options = shuffleArray([correctText, ...distractors]);
-        return {
-          kind: 'choices',
-          card,
-          correctText,
-          options,
-          speechText: card.word
-        };
+      const nl = state.lang === 'nl';
+      const wordOf = c => nl ? readNlCard(c).text : c.word;
+      const word = wordOf(card);
+      if (!['en-ru', 'ru-en', 'context'].includes(mode)) {
+        return { kind: 'input', card, mode, expectedText: word, speechText: card.word };
       }
 
-      if (mode === 'context') {
-        const exampleText = card.example || card.word;
-        const masked = card.example
-          ? maskWordInSentence(card.example, card.word)
-          : '______';
-        const distractors = shuffleArray(others).slice(0, 3).map((c) => c.word);
-        const options = shuffleArray([card.word, ...distractors]);
-        return {
-          kind: 'choices',
-          card,
-          maskedSentence: masked,
-          fullExample: exampleText,
-          exampleRu: card.exampleRu || card.ru,
-          correctText: card.word,
-          options,
-          speechText: exampleText
-        };
-      }
-
-      return {
-        kind: 'input',
-        card,
-        mode,
-        expectedText: card.word,
-        speechText: card.word
+      const others = getActiveVocab().filter(c => c.id !== card.id && (!nl || wordOf(c)));
+      const choices = shuffleArray([card, ...shuffleArray(others).slice(0, 3)]);
+      const task = {
+        kind: 'choices', card, speechText: card.word,
+        correctText: mode === 'en-ru' ? card.ru : word,
+        options: choices.map(c => ({
+          text: mode === 'en-ru' ? c.ru : wordOf(c),
+          parts: nl && mode === 'context' ? readNlCard(c).parts : null
+        }))
       };
+      if (mode === 'context') {
+        task.maskedParts = maskVocabExample(card.example, word, nl ? readNlCard(card).example : null);
+        task.exampleRu = card.exampleRu || card.ru;
+        task.speechText = card.example || card.word;
+      }
+      return task;
     }
 
     function formatAuxiliaryLabel(aux) {
@@ -2595,7 +2500,7 @@
               acceptedPrefixes: auxList
             }
           ],
-          speechText: `${verb.lemma}. ${presByGroup[chosenGroup] || ''}. ${f.pastSg || ''}. ${auxList[0] || ''} ${participle || ''}`
+          speechText: `${verb.lemma || f.v1 || ''}. ${presByGroup[chosenGroup] || ''}. ${f.pastSg || ''}. ${auxList[0] || ''} ${participle || ''}`
         };
       }
 
@@ -2626,22 +2531,35 @@
       };
     }
 
-    function normalizeAnswer(str) {
-      return String(str || '')
-        .toLowerCase()
-        .replace(/[.,!?;:()«»"']/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
+    const normalizeAnswer = NlMarkup.normalizeAnswer;
 
-    function maskWordInSentence(sentence, targetWord) {
-      if (!sentence || !targetWord) return sentence;
-      const escaped = escapeRegExp(targetWord.trim()).replace(/\s+/g, '\\s+');
-      const re = new RegExp(`(^|[^\\p{L}])(${escaped})([^\\p{L}]|$)`, 'iu');
-      if (re.test(sentence)) {
-        return sentence.replace(re, '$1______$3');
+    function maskVocabExample(example, word, segments) {
+      const blank = { text: '______' };
+      if (!example) return [blank];
+      if (segments?.some(s => s.type === 'target')) {
+        return segments.flatMap(s => s.type === 'target' ? [blank] : s.variants[0]);
       }
-      return `${sentence} (______)`;
+
+      // Find the old first whole-word match in the plain sentence, then cut
+      // that exact range out of the fragments, even across role boundaries.
+      const parts = segments ? NlMarkup.parts(segments) : [{ text: example }];
+      if (!word) return parts;
+      const escaped = escapeRegExp(word.trim()).replace(/\s+/g, '\\s+');
+      const re = new RegExp('(^|[^\\p{L}])(' + escaped + ')([^\\p{L}]|$)', 'iu');
+      const match = re.exec(parts.map(p => p.text).join(''));
+      if (!match) return [...parts, { text: ' (______)' }];
+      const start = match.index + match[1].length;
+      const end = start + match[2].length;
+      const result = [];
+      let offset = 0;
+      for (const { text, role } of parts) {
+        const next = offset + text.length;
+        if (offset < start) result.push({ text: text.slice(0, start - offset), role });
+        if (offset <= start && start < next) result.push(blank);
+        if (next > end) result.push({ text: text.slice(Math.max(0, end - offset)), role });
+        offset = next;
+      }
+      return result;
     }
 
     function escapeRegExp(str) {
@@ -2911,14 +2829,14 @@
         if (state.lang === 'nl') {
           const aux = formatAuxiliaryLabel(task.verb.auxiliary);
           detailEl.innerHTML = `
-            <div><strong>${escapeHtml(task.verb.lemma)}</strong> — ${escapeHtml(task.verb.ru)} <span class="meta-badge meta-badge-aux">aux: ${escapeHtml(aux)}</span></div>
+            <div><strong>${escapeHtml(plainTerm(task.verb.lemma))}</strong> — ${escapeHtml(task.verb.ru)} <span class="meta-badge meta-badge-aux">aux: ${escapeHtml(aux)}</span></div>
             <div class="mt-1">OTT (${escapeHtml(task.pronounLabel)}): <span class="target-highlight">${escapeHtml(task.fields[0]?.expected || '')}</span> ·
             OVT: <span class="target-highlight">${escapeHtml(f.pastSg || '')}</span> / <span class="target-highlight">${escapeHtml(f.pastPl || '')}</span> ·
             Voltooid deelwoord: <span class="aux-highlight">${escapeHtml(aux)}</span> <span class="target-highlight">${escapeHtml(f.participle || '')}</span></div>
           `;
         } else {
           detailEl.innerHTML = `
-            <div><strong>${escapeHtml(task.verb.lemma)}</strong> — ${escapeHtml(task.verb.ru)}</div>
+            <div><strong>${escapeHtml(plainTerm(task.verb.lemma))}</strong> — ${escapeHtml(task.verb.ru)}</div>
             <div class="mt-1">Формы: <strong>${escapeHtml(f.v1 || '')}</strong> · <strong>${escapeHtml(f.v2 || '')}</strong> · <strong>${escapeHtml(f.v3 || '')}</strong></div>
           `;
         }
@@ -3011,7 +2929,7 @@
           }
         });
 
-        const ansText = state.currentTask.correctText || state.currentTask.expectedText || state.currentItem.word;
+        const ansText = state.currentTask.correctText || state.currentTask.expectedText || plainTerm(state.currentItem.word);
         if (state.currentTask.kind === 'input') {
           const inp = document.getElementById('answer-input');
           if (inp) {
@@ -3032,6 +2950,7 @@
       }
     }
 
+    let taskFocusBeforeMenu = null;
     function setDrawerOpen(open) {
       state.drawerOpen = Boolean(open);
       const backdrop = document.getElementById('drawer-backdrop');
@@ -3049,6 +2968,8 @@
       } else {
         backdrop.classList.add('opacity-0');
         drawer.classList.add('-translate-x-full');
+        taskFocusBeforeMenu?.focus({ preventScroll: true });
+        taskFocusBeforeMenu = null;
         setTimeout(() => {
           if (!state.drawerOpen) backdrop.classList.add('hidden');
         }, 220);
@@ -3116,7 +3037,7 @@
         const ovtFormKey = tabKey === 'wij_jullie_zij' ? 'ovt:pl' : 'ovt:sg';
 
         return {
-          col1: lemma,
+          col1: NlMarkup.clean(lemma),
           col1FormKey: ottFormKeyMap[tabKey] || 'ott:ik',
           col2: perfectum,
           col2FormKey: 'perfectum:perfectum',
@@ -3283,7 +3204,19 @@
       });
     }
 
+    // Change presentation only: do not recreate inputs, shuffle choices or restart a review.
+    function renderNlGrammarSetting() {
+      const nl = state.lang === 'nl';
+      const enabled = nl && state.nlGrammarHighlight;
+      document.getElementById('nlGrammarSetting').hidden = !nl;
+      document.getElementById('nlGrammarHighlight').checked = state.nlGrammarHighlight;
+      document.documentElement.classList.toggle('nl-grammar', enabled);
+      document.getElementById('nlGrammarLegend').hidden = !enabled ||
+        !['en-ru', 'context', 'irregular', 'sentences'].includes(state.mode);
+    }
+
     function renderAll() {
+      renderNlGrammarSetting();
       const sentencePage = state.mode === 'sentences' && state.startupStage === 'ready';
       document.querySelector('main').classList.toggle('sentence-page', sentencePage);
       document.getElementById('sentences').hidden = !sentencePage;
@@ -3733,7 +3666,7 @@
           }
           if (nextTextEl) {
             nextTextEl.textContent = next
-              ? `Ближайшее повторение через ~${Math.max(1, Math.round((next.due - now) / 60000))} мин (${next.task.verb.lemma}, ${getVerbFormLabel(next.task.formKey, 'nl')}).`
+              ? `Ближайшее повторение через ~${Math.max(1, Math.round((next.due - now) / 60000))} мин (${NlMarkup.clean(next.task.verb.lemma)}, ${getVerbFormLabel(next.task.formKey, 'nl')}).`
               : 'Нет доступных примеров для выбранных настроек.';
           }
           return;
@@ -3750,7 +3683,7 @@
           if (futureCards.length > 0) {
             const nextDue = getEntityFsrsContour(futureCards[0], activeTrack, now).due || now;
             const diffMin = Math.max(1, Math.round((nextDue - now) / 60000));
-            nextTextEl.textContent = `Ближайшее плановое повторение (${getTrackLabel(activeTrack)}) через ~${diffMin} мин (${futureCards[0].word}).`;
+            nextTextEl.textContent = `Ближайшее плановое повторение (${getTrackLabel(activeTrack)}) через ~${diffMin} мин (${plainTerm(futureCards[0].word)}).`;
           } else {
             nextTextEl.textContent = 'Нет карточек к повтору в текущем разделе или данные на бэкенде отсутствуют.';
           }
@@ -3822,7 +3755,7 @@
             const tensePart = task.tense ? `Время: ${task.tense} · цель: ${task.targetType || 'verb'} ` : '';
             subEl.innerHTML = `
               <div>${escapeHtml(task.translation)}</div>
-              <div class="text-xs mt-1" style="color: var(--text-muted);">${escapeHtml(tensePart)}глагол: ${escapeHtml(task.verb.lemma)}</div>
+              <div class="text-xs mt-1" style="color: var(--text-muted);">${escapeHtml(tensePart)}глагол: ${escapeHtml(plainTerm(task.verb.lemma))}</div>
             `;
           }
         }
@@ -3863,11 +3796,27 @@
           const extra = state.lang === 'nl' ? ` · ${task.pronounLabel}` : '';
           metaEl.textContent = `${contourStr}${extra}`;
         }
-        if (mainEl) mainEl.textContent = `${verb.lemma} — ${verb.ru}`;
+        if (mainEl) {
+          if (state.lang === 'nl') {
+            const lemma = NlMarkup.read(verb.lemma || verb.forms?.v1);
+            mainEl.innerHTML = NlMarkup.html(NlMarkup.parts(lemma || [])) + ' — ' + escapeHtml(verb.ru);
+          } else mainEl.textContent = verb.lemma + ' — ' + verb.ru;
+        }
         if (subEl) {
-          const validEx = Array.isArray(verb.examples) ? verb.examples.find((ex) => !isExampleBroken(ex)) : null;
-          const ex0 = validEx ? stripMarkup(validEx.text || validEx.nl || '') : '';
-          subEl.textContent = ex0 ? `Пример: ${ex0}` : 'Введите нужные формы глагола';
+          subEl.textContent = 'Введите нужные формы глагола';
+          for (const ex of Array.isArray(verb.examples) ? verb.examples : []) {
+            if (!ex || isExampleBroken(ex)) continue;
+            const source = ex.text || ex.nl || '';
+            if (state.lang !== 'nl') {
+              if (source) subEl.textContent = 'Пример: ' + stripMarkup(source);
+              break;
+            }
+            const segments = NlMarkup.read(source);
+            if (!segments?.length) continue;
+            const index = variantIndex(segments, { pronoun: task.pronounGroup, number: ex.slot || ex.person });
+            subEl.innerHTML = 'Пример: ' + NlMarkup.html(NlMarkup.parts(segments, index));
+            break;
+          }
         }
 
         if (irrWrap) {
@@ -3959,19 +3908,25 @@
       }
 
       if (state.mode === 'en-ru') {
-        if (mainEl) mainEl.textContent = card.word;
-        if (subEl) subEl.textContent = card.example || '';
+        if (state.lang === 'nl') {
+          const view = readNlCard(card);
+          if (mainEl) mainEl.innerHTML = NlMarkup.html(view.parts);
+          if (subEl) subEl.innerHTML = NlMarkup.html(NlMarkup.parts(view.example || []));
+        } else {
+          if (mainEl) mainEl.textContent = card.word;
+          if (subEl) subEl.textContent = card.example || '';
+        }
       } else if (state.mode === 'ru-en') {
         if (mainEl) mainEl.textContent = card.ru;
         if (subEl) subEl.textContent = card.exampleRu || '';
       } else if (state.mode === 'context') {
-        if (mainEl) mainEl.textContent = state.currentTask.maskedSentence || card.word;
+        if (mainEl) mainEl.innerHTML = NlMarkup.html(state.currentTask.maskedParts);
         if (subEl) subEl.textContent = state.currentTask.exampleRu || card.ru;
       } else if (state.mode === 'listen-write') {
-        if (mainEl) mainEl.textContent = card.word;
+        if (mainEl) mainEl.textContent = plainTerm(card.word);
         if (subEl) subEl.textContent = card.ru;
       } else if (state.mode === 'dictation') {
-        if (mainEl) mainEl.textContent = state.answered ? card.word : '🎧 Прослушайте и запишите слово';
+        if (mainEl) mainEl.textContent = state.answered ? plainTerm(card.word) : '🎧 Прослушайте и запишите слово';
         if (subEl) subEl.textContent = card.ru;
       } else if (state.mode === 'spelling') {
         if (mainEl) mainEl.textContent = card.ru;
@@ -3980,13 +3935,14 @@
 
       if (state.currentTask.kind === 'choices' && choicesEl) {
         choicesEl.classList.remove('hidden');
-        state.currentTask.options.forEach((opt) => {
+        state.currentTask.options.forEach(({ text, parts }) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.setAttribute('data-option', opt);
+          btn.setAttribute('data-option', text);
           btn.className = 'option-card rounded-2xl p-3.5 text-left text-sm font-semibold cursor-pointer';
-          btn.textContent = opt;
-          btn.addEventListener('click', () => handleChoiceAnswer(opt, btn));
+          if (parts) btn.innerHTML = NlMarkup.html(parts);
+          else btn.textContent = text;
+          btn.addEventListener('click', () => handleChoiceAnswer(text, btn));
           choicesEl.appendChild(btn);
         });
       } else if (state.currentTask.kind === 'input' && inputWrap) {
@@ -4043,7 +3999,7 @@
 
         row.innerHTML = `
           <div class="min-w-0 flex-1">
-            <div class="font-semibold truncate">${escapeHtml(card.emoji || '📘')} ${escapeHtml(card.word || '')}</div>
+            <div class="font-semibold truncate">${escapeHtml(card.emoji || '📘')} ${escapeHtml(plainTerm(card.word))}</div>
             <div class="truncate" style="color: var(--text-muted);">${escapeHtml(card.ru || '')}</div>
             <div class="text-[11px] mt-0.5 flex flex-wrap gap-x-2" style="color: var(--text-muted);">
               <span>👁 Узнавание: ${escapeHtml(formatContourSummary(rec))}</span>
@@ -4064,6 +4020,11 @@
     }
 
     function bindEvents() {
+      // Capture the active field/chip before the pointer moves focus to Menu.
+      document.getElementById('btn-open-drawer').addEventListener('pointerdown', () => {
+        const active = document.activeElement;
+        taskFocusBeforeMenu = active.closest('#study-card, #sentences') ? active : null;
+      });
       document.getElementById('btn-open-drawer')?.addEventListener('click', () => setDrawerOpen(true));
       document.getElementById('btn-picker-open-menu')?.addEventListener('click', () => setDrawerOpen(true));
       document.getElementById('btn-close-drawer')?.addEventListener('click', () => setDrawerOpen(false));
@@ -4141,6 +4102,12 @@
         });
       });
 
+      document.getElementById('nlGrammarHighlight').addEventListener('change', (event) => {
+        state.nlGrammarHighlight = event.target.checked;
+        saveTrainerPreferences();
+        renderNlGrammarSetting();
+      });
+
       document.getElementById('toggle-autoplay')?.addEventListener('change', (e) => {
         state.autoplay = Boolean(e.target.checked);
         saveTrainerPreferences();
@@ -4213,7 +4180,7 @@
         renderVoiceControls();
         if (state.currentItem) {
           const textToSpeak = state.currentTask?.rawText || state.currentTask?.speechText || state.currentItem.word || state.currentItem.lemma;
-          if (textToSpeak) speakText(textToSpeak, state.lang);
+          if (textToSpeak) speakText(textToSpeak, state.lang, null, state.currentTask || {});
         }
       });
 

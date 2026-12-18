@@ -34,9 +34,55 @@
     showTask();
   };
   mode.onchange = () => course.onchange();
-  const currentTask = () => lessons[index][mode.value === 'rule' ? 'rule' : typing ? 'write' : 'build'];
+  const currentStage = () => mode.value === 'rule' ? 'rule' : typing ? 'write' : 'build';
+  const currentTask = () => lessons[index][currentStage()];
   let lessons = [], index = 0, typing = false, passed = false;
   let bank = [], selected = [], request = 0;
+
+  function readBuild(task) {
+    const [phrase] = getSentencePromptParts(task);
+    const prompt = NlMarkup.read(phrase);
+    const answer = NlMarkup.read(task.answers[0]);
+    if (!prompt || !answer) return null;
+    const answerParts = NlMarkup.parts(answer);
+    const plainAnswer = answerParts.map(part => part.text).join('');
+    if (!plainAnswer.trim()) return null;
+    return {
+      ...task, phraseParts: NlMarkup.parts(prompt), answerParts,
+      plainAnswers: [plainAnswer, ...task.answers.slice(1)]
+    };
+  }
+
+  // Split on whitespace, not on role boundaries. Punctuation and partial
+  // highlights stay attached to this occurrence throughout the shuffle.
+  function splitWords(parts) {
+    const words = [];
+    let word;
+    for (const { text, role } of parts) {
+      for (const [chunk] of text.matchAll(/\s+|\S+/g)) {
+        if (/^\s/.test(chunk)) {
+          word = null;
+          continue;
+        }
+        if (!word) {
+          word = { text: '', parts: [] };
+          words.push(word);
+        }
+        word.text += chunk;
+        word.parts.push({ text: chunk, role });
+      }
+    }
+    return words;
+  }
+
+  const joinWords = words => words.map(word => word.text).join(' ');
+
+  function moveWord(words, position, destination, to = destination.length) {
+    destination.splice(to, 0, ...words.splice(position, 1));
+    if (!explanation.hidden) showResult();
+    status.textContent = '';
+    drawWords();
+  }
 
   function enableDrag(button, words, position) {
     let start;
@@ -45,10 +91,7 @@
     const area = el('sentence-answer');
     function move(to) {
       if (to < 0 || to > selected.length || (words === selected && (to === position || to === selected.length))) return;
-      selected.splice(to, 0, ...words.splice(position, 1));
-      if (!explanation.hidden) showResult();
-      status.textContent = '';
-      drawWords();
+      moveWord(words, position, selected, to);
       area.children[to].focus();
     }
     button.onkeydown = event => {
@@ -92,8 +135,10 @@
       cleanup();
       if (!suppressClick) return;
       const target = document.elementFromPoint(event.clientX, event.clientY);
+      const chip = target?.closest('#sentence-answer > button');
       if (target === area) move(words === selected ? selected.length - 1 : selected.length);
-      else if (target?.parentElement === area) move(Array.from(area.children).indexOf(target));
+      else if (chip && chip !== speak) move(Array.from(area.children).indexOf(chip));
+      else if (words === selected && target?.closest('#sentence-bank')) moveWord(words, position, bank);
     };
   }
 
@@ -102,16 +147,11 @@
       const areaEl = el(area);
       areaEl.replaceChildren(...words.map((word, position) => {
         const button = document.createElement('button');
-        button.textContent = word;
+        button.innerHTML = NlMarkup.html(word.parts);
         button.className = 'chip-btn rounded-xl px-3 py-2 m-1';
         button.disabled = passed;
         if (!passed) enableDrag(button, words, position);
-        button.onclick = () => {
-          other.push(...words.splice(position, 1));
-          if (!explanation.hidden) showResult();
-          status.textContent = '';
-          drawWords();
-        };
+        button.onclick = () => moveWord(words, position, other);
         return button;
       }));
       if (area === 'sentence-answer' && speak) areaEl.append(speak);
@@ -158,7 +198,10 @@
   }
 
   function showTask() {
+    // A broken build must not remove the independent write/rule exercises.
+    if (!typing && !lessons[index].build) typing = true;
     const task = currentTask();
+    el('sentences').dataset.stage = currentStage();
     const details = getSentenceGrammar(task, mode.value === 'rule');
     showResult();
     renderHelp(task, details);
@@ -167,7 +210,8 @@
     helpToggle.hidden = !task.hint && !details;
     el('sentence-progress').textContent = [`${index + 1} / ${lessons.length}`, lessons[index].topic].filter(Boolean).join(' · ');
     const [phrase, instruction] = getSentencePromptParts(task);
-    el('sentence-phrase').textContent = phrase;
+    if (typing) el('sentence-phrase').textContent = phrase;
+    else el('sentence-phrase').innerHTML = NlMarkup.html(task.phraseParts);
     el('sentence-hint').textContent = instruction;
     status.textContent = '';
     if (mode.value === 'rule') status.textContent = 'Введи короткий ответ по памяти.';
@@ -176,11 +220,8 @@
     input.disabled = false;
     input.value = '';
     selected = [];
-    bank = typing ? [] : task.answers[0].trim().split(/\s+/);
-    if (!typing) {
-      bank = shuffleArray(bank);
-      if (bank.join(' ') === task.answers[0]) bank.push(bank.shift());
-    }
+    bank = typing ? [] : shuffleArray(splitWords(task.answerParts));
+    if (!typing && joinWords(bank) === task.plainAnswers[0]) bank.push(bank.shift());
     passed = false;
     mistakes = 0;
     feedback.replaceChildren();
@@ -246,14 +287,16 @@
   skip.onclick = () => {
     showResult();
     feedback.replaceChildren();
-    status.innerHTML = `Правильный ответ: <span class="aux-highlight">${escapeHtml(currentTask().answers[0])}</span>`;
+    const task = currentTask();
+    const answer = typing ? `<span class="aux-highlight">${escapeHtml(task.answers[0])}</span>` : NlMarkup.html(task.answerParts);
+    status.innerHTML = 'Правильный ответ: ' + answer;
     finishTask();
     action.focus();
   };
 
   speak.onclick = () => {
     const answer = currentTask()?.answers?.[0];
-    if (answer) speakText(answer, 'nl');
+    if (answer) speakText(answer, 'nl', null, { legacy: typing });
   };
 
   function check() {
@@ -268,8 +311,9 @@
       return;
     }
     const task = currentTask();
-    const answer = normalize(typing ? input.value : selected.join(' '));
-    passed = task.answers.some(value => normalize(value) === answer);
+    const answer = normalize(typing ? input.value : joinWords(selected));
+    const answers = typing ? task.answers : task.plainAnswers;
+    passed = answers.some(value => normalize(value) === answer);
     status.textContent = passed ? 'Верно!' : task.hint;
     feedback.replaceChildren();
     if (!passed && typing && ++mistakes <= 3) showFeedback(answer, task.answers);
@@ -286,6 +330,7 @@
   input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) check(); };
   window.loadSentenceLessons = async () => {
     const current = ++request;
+    delete el('sentences').dataset.stage;
     showResult();
     helpToggle.hidden = ruleButton.hidden = true;
     course.replaceChildren();
@@ -304,7 +349,7 @@
       catalog = (Array.isArray(data) ? data : []).filter(lesson =>
         [lesson?.build, lesson?.write].every(task => typeof task?.prompt === 'string' && typeof task.hint === 'string' &&
           Array.isArray(task.answers) && task.answers.length && task.answers.every(a => typeof a === 'string' && a.trim())));
-      catalog = catalog.map(item => ({ ...item, source: titles.get(item.source) || item.source }));
+      catalog = catalog.map(item => ({ ...item, build: readBuild(item.build), source: titles.get(item.source) || item.source }));
       if (!catalog.length) { status.textContent = 'В словаре пока нет заданий на конструкции.'; return; }
       for (const title of new Set(catalog.map(item => item.source || 'Базовые конструкции'))) course.add(new Option(title, title));
       mode.disabled = course.disabled = false;

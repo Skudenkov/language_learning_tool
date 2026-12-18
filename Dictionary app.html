@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="nl-markup.js"></script>
   <script src="shared.js"></script>
   <script src="firebase-client.js"></script>
   <script src="fsrs.js"></script>
@@ -142,7 +143,7 @@
             Утилита управления словарём · Firebase RTDB
           </h1>
           <p class="text-xs sm:text-sm m-0 mt-1" style="color: var(--text-muted);">
-            Поформенный FSRS-6 (<code>fsrs.forms[formKey]</code> · 👁 / ✍️), разметка <code>[[глагол]]</code>, <code>{{hebben/zijn}}</code> и сетка 7 примеров NL
+            Поформенный FSRS-6 (👁 / ✍️) · NL: роль в <code>{Subject:Ik}</code>, действие в <code>[aux:{IrregularVerb:heb}]</code>. Старая разметка также поддерживается.
           </p>
         </div>
 
@@ -457,7 +458,58 @@
       editingIndex: null
     };
 
-    function formatMarkedSentenceHtml(rawText) {
+    const exampleText = ex => ex.text || ex.nl || '';
+
+    function cleanBuild(build) {
+      if (!build) return build;
+      const [phrase] = getSentencePromptParts(build);
+      return {
+        ...build,
+        prompt: NlMarkup.clean(phrase) + (build.prompt || '').slice(phrase.length),
+        answers: build.answers?.map((answer, i) => i ? answer : NlMarkup.clean(answer))
+      };
+    }
+
+    // Validate only the record being edited (or the entire incoming file).
+    // An unrelated legacy entry from Firebase must remain editable as-is.
+    function validateNlMarkup(item, meta, index) {
+      if (meta.lang !== 'nl') return;
+      const check = (field, raw, options, plain = false) => {
+        try {
+          const segments = NlMarkup.parse(raw || '', options);
+          const marker = plain && segments.find(s => s.type !== 'text' || s.variants[0].some(p => p.role));
+          if (marker) {
+            throw new Error(`Позиция ${marker.start + 1}: разметка допустима только в первом ответе.`);
+          }
+        } catch (error) {
+          throw new Error(`Запись ${index + 1}${item.id ? ' (' + item.id + ')' : ''}, ${field}: ${error.message}`);
+        }
+      };
+      if (meta.kind === 'vocab') {
+        check('word', item.word);
+        check('example', item.example, { vocab: true, word: item.word });
+      } else if (meta.kind === 'verbs') {
+        check('lemma', item.lemma);
+        item.examples.forEach((ex, i) => {
+          const key = ex.text ? 'text' : 'nl';
+          check(`examples[${i}].${key}`, ex[key]);
+        });
+      } else {
+        check('build.prompt', getSentencePromptParts(item.build)[0]);
+        item.build.answers.forEach((answer, i) => check(`build.answers[${i}]`, answer, undefined, i > 0));
+      }
+    }
+
+    function formatMarkedSentenceHtml(rawText, meta) {
+      if (meta.lang === 'nl') {
+        const segments = NlMarkup.read(rawText, { vocab: meta.kind === 'vocab' });
+        if (!segments) return '<span style="color:var(--err-text)">Ошибка разметки</span>';
+        return segments.map(segment => {
+          const value = escapeHtml(segment.options.join(' / '));
+          const cls = segment.type === 'aux' ? 'mark-aux' : ['verb', 'target'].includes(segment.type) ? 'mark-main' : '';
+          return cls ? `<span class="${cls}">${value}</span>` : value;
+        }).join('');
+      }
       let html = escapeHtml(String(rawText || ''));
       html = html.replace(/\[\[([^\[\]]+)\]\]/g, '<span class="mark-main">[[$1]]</span>');
       html = html.replace(/\{\{([^{}]+)\}\}/g, '<span class="mark-aux">{{$1}}</span>');
@@ -467,7 +519,7 @@
     const stripMarkersForSpeech = LanguageLearningShared.stripSpeechMarkers;
 
     function speakText(rawText, langCode) {
-      const clean = stripMarkersForSpeech(rawText);
+      const clean = langCode === 'nl-NL' ? NlMarkup.clean(rawText) : stripMarkersForSpeech(rawText);
       if (!clean || !('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(clean);
@@ -491,11 +543,12 @@
       if (ovtCount < 2) issues.push(`OVT: ${ovtCount}/2`);
       if (perfList.length < 1) issues.push('Нет Perfectum');
 
-      const missingMain = exList.filter((e) => e.nl && !/\[\[[^\[\]]+\]\]/.test(e.nl)).length;
-      if (missingMain > 0) issues.push(`Без [[маски]]: ${missingMain}`);
-
-      const missingAux = perfList.filter((e) => e.nl && !/\{\{[^{}]+\}\}/.test(e.nl)).length;
-      if (missingAux > 0) issues.push('Perfectum без {{hebben/zijn}}');
+      const actions = exList.map(ex => NlMarkup.read(exampleText(ex)) || []);
+      const missingMain = actions.filter(parts => !parts.some(s => s.type === 'verb')).length;
+      if (missingMain > 0) issues.push(`Без маски глагола: ${missingMain}`);
+      if (actions.some((parts, i) => perfList.includes(exList[i]) && !parts.some(s => s.type === 'aux'))) {
+        issues.push('Perfectum без вспомогательного глагола');
+      }
 
       return issues;
     }
@@ -656,17 +709,29 @@
       };
     }
 
+    function sourceText(value, lang) {
+      const raw = String(value ?? '');
+      return lang === 'nl' ? raw : raw.trim();
+    }
+
+    // A role-only edit must not recompute the review schedule or materialize
+    // missing timestamps. Use normalization only for legacy/incomplete data.
+    function hasFsrsPair(fsrs) {
+      return ['recognition', 'spelling'].every(track =>
+        fsrs?.[track] && typeof fsrs[track] === 'object' && !Array.isArray(fsrs[track]));
+    }
+
     function normalizeVocabCard(raw, lang = 'en') {
       const obj = raw && typeof raw === 'object' ? raw : {};
       return {
         id: obj.id || `${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        word: String(obj.word || '').trim(),
+        word: sourceText(obj.word, lang),
         ru: String(obj.ru || '').trim(),
         category: String(obj.category || 'Текст и структура').trim(),
         emoji: String(obj.emoji || '📘').trim(),
-        example: String(obj.example || '').trim(),
+        example: sourceText(obj.example, lang),
         exampleRu: String(obj.exampleRu || '').trim(),
-        fsrs: normalizeFsrsPair(obj)
+        fsrs: lang === 'nl' && hasFsrsPair(obj.fsrs) ? obj.fsrs : normalizeFsrsPair(obj)
       };
     }
 
@@ -683,10 +748,10 @@
     function normalizeVerbItem(raw, lang = 'en') {
       const obj = raw && typeof raw === 'object' ? raw : {};
       const forms = obj.forms && typeof obj.forms === 'object' ? { ...obj.forms } : {};
-      if (!forms.v1 && obj.lemma) forms.v1 = obj.lemma;
+      if (!forms.v1 && obj.lemma && lang !== 'nl') forms.v1 = obj.lemma;
 
       const examples = Array.isArray(obj.examples)
-        ? obj.examples.map((ex) => ({
+        ? obj.examples.map((ex) => lang === 'nl' ? { ...ex } : ({
             tense: String(ex.tense || '').trim().toLowerCase(),
             person: String(ex.person || '').trim(),
             nl: String(ex.nl || '').trim(),
@@ -694,15 +759,17 @@
           }))
         : [];
 
-      const fsrs = normalizeVerbFormsFsrs(obj, lang);
+      const complete = lang === 'nl' && hasFsrsPair(obj.fsrs) &&
+        VERB_FORM_KEYS_BY_LANG.nl.every(key => hasFsrsPair(obj.fsrs.forms?.[key]));
+      const fsrs = complete ? obj.fsrs : normalizeVerbFormsFsrs(obj, lang);
 
       return {
         ...obj,
         id: obj.id || `irr-${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        lemma: String(obj.lemma || forms.v1 || '').trim(),
+        lemma: sourceText(obj.lemma || forms.v1, lang),
         ru: String(obj.ru || '').trim(),
         auxiliary: normalizeAuxiliaryList(obj.auxiliary, lang),
-        separablePrefix: obj.separablePrefix ?? null,
+        separablePrefix: lang === 'nl' ? obj.separablePrefix : obj.separablePrefix ?? null,
         forms,
         examples,
         distractors: Array.isArray(obj.distractors) ? obj.distractors : undefined,
@@ -805,7 +872,7 @@
       return incomingList.map((rawVerb) => {
         const norm = normalizeVerbItem(rawVerb, lang);
         const prev = existingById.get(norm.id);
-        if (!prev) return norm;
+        if (!prev || (lang === 'nl' && JSON.stringify(prev.fsrs) === JSON.stringify(norm.fsrs))) return norm;
         return {
           ...norm,
           fsrs: mergeVerbFormsFsrs(prev.fsrs, norm.fsrs, lang)
@@ -993,6 +1060,7 @@
       const meta = TAB_META[tabKey];
       const list = state.data[tabKey] || [];
       const q = state.search.trim().toLowerCase();
+      const plain = value => meta.lang === 'nl' ? NlMarkup.clean(value, { vocab: meta.kind === 'vocab' }) : value;
 
       const indexed = list.map((item, idx) => ({ item, idx }));
 
@@ -1001,32 +1069,38 @@
           if (!item) return false;
           const source = item.source || 'Базовые конструкции';
           if (state.filter !== 'all' && source !== state.filter) return false;
-          return !q || JSON.stringify(item).toLowerCase().includes(q);
+          return !q || JSON.stringify({ ...item, build: cleanBuild(item.build) }).toLowerCase().includes(q);
         }
         if (meta.kind === 'vocab') {
           if (state.filter !== 'all' && item.category !== state.filter) return false;
           if (!q) return true;
           return (
-            item.word.toLowerCase().includes(q) ||
+            plain(item.word).toLowerCase().includes(q) ||
             item.ru.toLowerCase().includes(q) ||
             item.category.toLowerCase().includes(q) ||
-            item.example.toLowerCase().includes(q) ||
+            plain(item.example).toLowerCase().includes(q) ||
             item.exampleRu.toLowerCase().includes(q)
           );
         } else {
           const auxList = item.auxiliary || [];
-          const nlIssues = meta.lang === 'nl' ? validateNlVerbExamples(item) : [];
           if (state.filter === 'aux-hebben' && !auxList.includes('hebben')) return false;
           if (state.filter === 'aux-zijn' && !auxList.includes('zijn')) return false;
-          if (state.filter === 'needs-markup' && nlIssues.length === 0) return false;
+          if (state.filter === 'needs-markup' && !validateNlVerbExamples(item).length) return false;
           if (state.filter === 'no-examples' && Array.isArray(item.examples) && item.examples.length > 0) return false;
 
           if (!q) return true;
           const formsStr = Object.values(item.forms || {}).join(' ').toLowerCase();
-          const exStr = (item.examples || []).map((e) => `${e.nl} ${e.ru} ${e.tense} ${e.person}`).join(' ').toLowerCase();
+          const exStr = (item.examples || []).map(e => {
+            const raw = exampleText(e);
+            if (meta.lang !== 'nl') return `${raw} ${e.ru} ${e.tense} ${e.person}`;
+            const segments = NlMarkup.read(raw) || [];
+            const count = Math.max(1, ...segments.map(s => s.options.length));
+            const texts = Array.from({ length: count }, (_, i) => NlMarkup.parts(segments, i).map(p => p.text).join(''));
+            return [...texts, e.ru, e.tense, e.person, e.slot].join(' ');
+          }).join(' ').toLowerCase();
           const auxStr = auxList.join(' ').toLowerCase();
           return (
-            item.lemma.toLowerCase().includes(q) ||
+            plain(item.lemma).toLowerCase().includes(q) ||
             item.ru.toLowerCase().includes(q) ||
             auxStr.includes(q) ||
             formsStr.includes(q) ||
@@ -1035,7 +1109,10 @@
         }
       });
 
-      const getKey = (item) => (item.word || item.lemma || item.topic || item.build?.prompt || '').toLowerCase();
+      const getKey = item => (meta.kind === 'sentences'
+        ? item.topic || cleanBuild(item.build)?.prompt || ''
+        : plain(item.word || item.lemma || '')
+      ).toLowerCase();
       const getDiff = (item) => {
         if (meta.kind === 'verbs' && item.fsrs?.forms) {
           const vals = Object.values(item.fsrs.forms).flatMap((f) => [
@@ -1142,7 +1219,7 @@
           <tr style="border-bottom:1px solid var(--border-subtle)">
             <td class="py-2.5 px-3">${idx + 1}</td>
             <td class="py-2.5 px-3">${escapeHtml(item.source || 'Базовые конструкции')}<br><strong>${escapeHtml(item.topic)}</strong></td>
-            ${['build', 'write'].map(key => `<td class="py-2.5 px-3">${escapeHtml(item[key]?.prompt)}<br><span style="color:var(--text-muted)">${escapeHtml(item[key]?.answers?.[0])}</span></td>`).join('')}
+            ${[cleanBuild(item.build), item.write].map(task => `<td class="py-2.5 px-3">${escapeHtml(task?.prompt)}<br><span style="color:var(--text-muted)">${escapeHtml(task?.answers?.[0])}</span></td>`).join('')}
             <td class="py-2.5 px-3 whitespace-nowrap">
               <button type="button" data-action="edit" data-idx="${idx}" aria-label="Редактировать" class="tab-btn rounded-xl px-2.5 py-1">✎</button>
               <button type="button" data-action="delete" data-idx="${idx}" aria-label="Удалить" class="tab-btn rounded-xl px-2.5 py-1">🗑</button>
@@ -1155,7 +1232,7 @@
             <th class="py-3 px-3 font-semibold">Слово / фраза (${meta.lang.toUpperCase()})</th>
             <th class="py-3 px-3 font-semibold">Перевод (RU)</th>
             <th class="py-3 px-3 font-semibold">Категория</th>
-            <th class="py-3 px-3 font-semibold">Пример с разметкой [[...]]</th>
+            <th class="py-3 px-3 font-semibold">Пример с разметкой</th>
             <th class="py-3 px-3 font-semibold">FSRS-6</th>
             <th class="py-3 px-3 font-semibold text-right w-28">Действия</th>
           </tr>
@@ -1176,7 +1253,7 @@
           <tr style="border-bottom: 1px solid var(--border-subtle);">
             <td class="py-2.5 px-3 text-xs" style="color: var(--text-muted);">${rowNum + 1}</td>
             <td class="py-2.5 px-3 font-semibold">
-              <span>${escapeHtml(item.emoji || '📘')}</span> ${escapeHtml(item.word)}
+              <span>${escapeHtml(item.emoji || '📘')}</span> ${escapeHtml(meta.lang === 'nl' ? NlMarkup.clean(item.word) : item.word)}
             </td>
             <td class="py-2.5 px-3">${escapeHtml(item.ru)}</td>
             <td class="py-2.5 px-3 text-xs">
@@ -1185,7 +1262,7 @@
               </span>
             </td>
             <td class="py-2.5 px-3 text-xs max-w-xs">
-              ${item.example ? `<div>${formatMarkedSentenceHtml(item.example)}</div>` : '<span style="color: var(--text-muted);">—</span>'}
+              ${item.example ? `<div>${formatMarkedSentenceHtml(item.example, meta)}</div>` : '<span style="color: var(--text-muted);">—</span>'}
               ${item.exampleRu ? `<div style="color: var(--text-muted);">${escapeHtml(item.exampleRu)}</div>` : ''}
             </td>
             <td class="py-2.5 px-3 text-xs whitespace-nowrap" style="color: var(--text-muted);">
@@ -1257,7 +1334,7 @@
                           class="tab-btn rounded px-1.5 py-0.5 text-[10px] cursor-pointer shrink-0">🔊</button>
                   <div>
                     ${ex.tense ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase mr-1" style="background: var(--bg-soft); color: var(--text-muted);">${escapeHtml(ex.tense)}${ex.person ? `·${escapeHtml(ex.person)}` : ''}</span>` : ''}
-                    <span>${formatMarkedSentenceHtml(ex.nl)}</span>
+                    <span>${formatMarkedSentenceHtml(exampleText(ex), meta)}</span>
                     ${ex.ru ? `<span style="color: var(--text-muted);"> — ${escapeHtml(ex.ru)}</span>` : ''}
                   </div>
                 </div>
@@ -1268,7 +1345,7 @@
             <tr style="border-bottom: 1px solid var(--border-subtle);">
               <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}</td>
               <td class="py-2.5 px-3 align-top">
-                <div class="font-semibold">${escapeHtml(item.lemma)}</div>
+                <div class="font-semibold">${escapeHtml(isNl ? NlMarkup.clean(item.lemma) : item.lemma)}</div>
                 ${auxBadgesHtml}
                 ${statusBadgeHtml}
               </td>
@@ -1334,25 +1411,22 @@
 
     function mapNlExamplesToSlots(existingExamples = []) {
       const used = new Set();
-      return NL_EXAMPLE_SLOTS.map((slot, slotIdx) => {
-        let matchIdx = existingExamples.findIndex((ex, idx) =>
-          !used.has(idx) &&
-          (ex.tense || '').toLowerCase() === slot.tense &&
-          (ex.person || '').toLowerCase() === slot.person.toLowerCase()
-        );
-        if (matchIdx === -1) {
-          matchIdx = existingExamples.findIndex((ex, idx) =>
-            !used.has(idx) && (ex.tense || '').toLowerCase() === slot.tense
-          );
-        }
-        if (matchIdx === -1 && existingExamples[slotIdx] && !used.has(slotIdx)) {
-          matchIdx = slotIdx;
-        }
-        if (matchIdx !== -1) {
-          used.add(matchIdx);
-          return { ...slot, nl: existingExamples[matchIdx].nl || '', ru: existingExamples[matchIdx].ru || '' };
-        }
-        return { ...slot, nl: '', ru: '' };
+      const slots = NL_EXAMPLE_SLOTS.map(slot => {
+        const index = existingExamples.findIndex((ex, i) => {
+          if (used.has(i) || (ex.tense || '').toLowerCase() !== slot.tense) return false;
+          const person = (ex.slot || ex.person || ex.number || '').toLowerCase().replaceAll('_', '/');
+          return !person || slot.tense === 'perfectum' || person === slot.person || slot.person.split('/').includes(person);
+        });
+        if (index >= 0) used.add(index);
+        return { ...slot, index };
+      });
+      // Do not discard extra examples, change their order or convert text to nl on edit.
+      existingExamples.forEach((ex, index) => {
+        if (!used.has(index)) slots.push({ key: 'extra-' + index, label: `Пример №${index + 1}`, index });
+      });
+      return slots.map(slot => {
+        const ex = existingExamples[slot.index] || {};
+        return { ...slot, nl: exampleText(ex), ru: ex.ru || '' };
       });
     }
 
@@ -1378,12 +1452,12 @@
                     <div class="font-semibold flex items-center" style="color: var(--text-muted);">👁 Rec</div>
                     <label class="flex flex-col gap-0.5">
                       <span style="color: var(--text-muted);">S</span>
-                      <input type="number" step="0.1" min="0" data-fsrs-form="${fk}" data-contour="recognition" data-field="stability"
+                      <input type="number" step="any" min="0" data-fsrs-form="${fk}" data-contour="recognition" data-field="stability"
                              value="${Number(rec.stability || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
                     </label>
                     <label class="flex flex-col gap-0.5">
                       <span style="color: var(--text-muted);">D</span>
-                      <input type="number" step="0.1" min="1" max="10" data-fsrs-form="${fk}" data-contour="recognition" data-field="difficulty"
+                      <input type="number" step="any" min="1" max="10" data-fsrs-form="${fk}" data-contour="recognition" data-field="difficulty"
                              value="${Number(rec.difficulty ?? 5)}" class="input-field rounded-lg px-2 py-1 text-xs" />
                     </label>
                     <label class="flex flex-col gap-0.5">
@@ -1396,12 +1470,12 @@
                     <div class="font-semibold flex items-center" style="color: var(--text-muted);">✍️ Spell</div>
                     <label class="flex flex-col gap-0.5">
                       <span style="color: var(--text-muted);">S</span>
-                      <input type="number" step="0.1" min="0" data-fsrs-form="${fk}" data-contour="spelling" data-field="stability"
+                      <input type="number" step="any" min="0" data-fsrs-form="${fk}" data-contour="spelling" data-field="stability"
                              value="${Number(spell.stability || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
                     </label>
                     <label class="flex flex-col gap-0.5">
                       <span style="color: var(--text-muted);">D</span>
-                      <input type="number" step="0.1" min="1" max="10" data-fsrs-form="${fk}" data-contour="spelling" data-field="difficulty"
+                      <input type="number" step="any" min="1" max="10" data-fsrs-form="${fk}" data-contour="spelling" data-field="difficulty"
                              value="${Number(spell.difficulty ?? 5)}" class="input-field rounded-lg px-2 py-1 text-xs" />
                     </label>
                     <label class="flex flex-col gap-0.5">
@@ -1420,7 +1494,8 @@
 
     function collectPerFormFsrsFromModal(existingItem, lang) {
       const now = Date.now();
-      const baseFsrs = normalizeVerbFormsFsrs(existingItem || {}, lang, null, now);
+      const baseFsrs = lang === 'nl' && existingItem?.fsrs?.forms
+        ? existingItem.fsrs : normalizeVerbFormsFsrs(existingItem || {}, lang, null, now);
       const keys = VERB_FORM_KEYS_BY_LANG[lang] || ['v1', 'v2', 'v3'];
       const nextForms = { ...(baseFsrs.forms || {}) };
 
@@ -1453,6 +1528,8 @@
           spellDiff !== (prevForm.spelling.difficulty ?? 5) ||
           spellReps !== (prevForm.spelling.reps ?? 0);
 
+        if (!recChanged && !spellChanged) return;
+
         const recLastReview = recChanged ? now : (prevForm.recognition.lastReview ?? null);
         const spellLastReview = spellChanged ? now : (prevForm.spelling.lastReview ?? null);
 
@@ -1475,8 +1552,9 @@
         }, null, now);
 
         nextForms[fk] = {
-          recognition: nextRec,
-          spelling: nextSpell,
+          ...prevForm,
+          recognition: recChanged ? nextRec : prevForm.recognition,
+          spelling: spellChanged ? nextSpell : prevForm.spelling,
           lastReview: Math.max(prevForm.lastReview || 0, recLastReview || 0, spellLastReview || 0) || null
         };
       });
@@ -1512,7 +1590,7 @@
           <fieldset id="f-${key}-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
             ${field('prompt', 'Пример', prompt, 2, true)}
             ${field('instruction', 'Открытая подсказка', instruction, 2)}
-            ${field('answers', 'Допустимые ответы (по одному на строку)', (task.answers || []).join('\n'), 2, true)}
+            ${field('answers', 'Допустимые ответы (по одному на строку)' + (key === 'build' ? ' · разметка только в первом' : ''), (task.answers || []).join('\n'), 2, true)}
             ${field('hint', 'Подсказка при ошибке', task.hint, 2)}
             ${field('tense', 'Время / наклонение', tense)}
             ${field('order', 'Порядок слов', order)}
@@ -1599,20 +1677,37 @@
 
     function readSentenceEditor(existing) {
       const value = id => document.getElementById(`f-${id}`).value.trim();
-      const lesson = { ...existing, source: value('source'), topic: value('topic') };
+      const lesson = { ...existing };
+      for (const name of ['source', 'topic']) {
+        if (!existing || value(name) !== String(existing[name] ?? '').trim()) lesson[name] = value(name);
+      }
       for (const key of Object.keys(SENTENCE_STAGES)) {
         if (key === 'rule' && !document.getElementById('f-rule-enabled').checked) {
           delete lesson.rule;
           continue;
         }
-        const field = name => value(`${key}-${name}`);
-        const lines = name => field(name).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-        const task = {
-          ...existing?.[key], prompt: field('prompt'), instruction: field('instruction'),
-          answers: lines('answers'), hint: field('hint'), explanation: field('explanation'),
-          grammar: [field('tense'), lines('forms'), field('order')]
+        const markedField = name => key === 'build' && (name === 'prompt' || name === 'answers');
+        const field = name => markedField(name) ? document.getElementById(`f-${key}-${name}`).value : value(`${key}-${name}`);
+        const lines = name => field(name).split(/\r?\n/)
+          .map(line => markedField(name) ? line : line.trim()).filter(line => line.trim());
+        // The form also displays derived hints and splits legacy instructions.
+        // Leave the stored representation alone unless that control was edited.
+        const task = { ...existing?.[key] };
+        const changed = name => {
+          const el = document.getElementById(`f-${key}-${name}`);
+          return !existing?.[key] || el.value !== el.defaultValue;
         };
-        if (!task.prompt || !task.answers.length) {
+        if (changed('instruction') || changed('prompt')) {
+          task.prompt = field('prompt');
+          task.instruction = field('instruction');
+        }
+        if (changed('answers')) task.answers = lines('answers');
+        if (changed('hint')) task.hint = field('hint');
+        if (changed('explanation')) task.explanation = field('explanation');
+        if (['tense', 'forms', 'order'].some(changed)) {
+          task.grammar = [field('tense'), lines('forms'), field('order')];
+        }
+        if (!task.prompt.trim() || !task.answers.length) {
           throw new Error(`${SENTENCE_STAGES[key]}: введите пример и хотя бы один ответ.`);
         }
         lesson[key] = task;
@@ -1660,8 +1755,10 @@
             </datalist>
           </div>
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-medium" style="color: var(--text-muted);">Пример предложения (${meta.lang.toUpperCase()}) — выделите целевое слово как <code>[[слово]]</code></label>
-            <input id="f-example" type="text" value="${escapeHtml(item.example)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            <label class="text-xs font-medium" style="color: var(--text-muted);">Пример предложения (${meta.lang.toUpperCase()}) — выделите целевое слово как <code>${meta.lang === 'nl' ? '[target:слово]' : '[[слово]]'}</code></label>
+            ${meta.lang === 'nl'
+              ? `<textarea id="f-example" rows="2" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm">${escapeHtml(item.example)}</textarea>`
+              : `<input id="f-example" type="text" value="${escapeHtml(item.example)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />`}
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-medium" style="color: var(--text-muted);">Перевод примера (RU)</label>
@@ -1728,7 +1825,7 @@
 
           <div class="soft-surface rounded-2xl p-3 flex flex-col gap-2.5">
             <div class="text-xs font-semibold">
-              Сетка из 7 примеров (4 OTT + 2 OVT + 1 Perfectum) · Размечайте <code>[[глагол]]</code> и <code>{{hebben/zijn}}</code>
+              4 OTT + 2 OVT + 1 Perfectum · <code>[pronoun:{Subject:Ik}] [aux:{IrregularVerb:heb}] [verb:{RegularVerb:gewerkt}].</code>
             </div>
             ${slots.map((slot) => `
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
@@ -1736,8 +1833,8 @@
                   ${escapeHtml(slot.label)}
                 </div>
                 <div class="sm:col-span-5">
-                  <input type="text" data-slot-nl="${slot.key}" placeholder="${escapeHtml(slot.hint)}"
-                         value="${escapeHtml(slot.nl)}" class="input-field rounded-xl px-2.5 py-1.5 text-xs w-full" />
+                  <textarea rows="2" data-slot-nl="${slot.key}" placeholder="${escapeHtml(slot.hint)}"
+                            class="input-field rounded-xl px-2.5 py-1.5 text-xs w-full">${escapeHtml(slot.nl)}</textarea>
                 </div>
                 <div class="sm:col-span-4">
                   <input type="text" data-slot-ru="${slot.key}" placeholder="Перевод на русский"
@@ -1828,17 +1925,26 @@
       const list = state.data[state.activeTab];
       const existing = state.editingIndex !== null ? list[state.editingIndex] : null;
 
-      if (meta.kind === 'sentences') {
-        try {
-          const updated = readSentenceEditor(existing);
-          if (existing) list[state.editingIndex] = updated;
-          else list.push(updated);
-        } catch (error) {
-          alert(error.message);
-          return;
-        }
-      } else if (meta.kind === 'vocab') {
-        const updated = normalizeVocabCard({
+      try {
+        const updated = readModalItem(meta, existing);
+        validateNlMarkup(updated, meta, state.editingIndex ?? (meta.kind === 'sentences' ? list.length : 0));
+        if (existing) list[state.editingIndex] = updated;
+        else if (meta.kind === 'sentences') list.push(updated);
+        else list.unshift(updated);
+      } catch (error) {
+        alert(error.message);
+        return;
+      }
+
+      markTabDirty(state.activeTab);
+      closeEditModal();
+      renderAll();
+    }
+
+    function readModalItem(meta, existing) {
+      if (meta.kind === 'sentences') return readSentenceEditor(existing);
+      if (meta.kind === 'vocab') {
+        return normalizeVocabCard({
           ...(existing || {}),
           word: document.getElementById('f-word').value,
           emoji: document.getElementById('f-emoji').value || '📘',
@@ -1847,11 +1953,9 @@
           example: document.getElementById('f-example').value,
           exampleRu: document.getElementById('f-example-ru').value
         }, meta.lang);
-
-        if (existing) list[state.editingIndex] = updated;
-        else list.unshift(updated);
       } else if (meta.lang === 'nl') {
-        const lemma = document.getElementById('f-lemma').value.trim();
+        const lemma = document.getElementById('f-lemma').value;
+        const plainLemma = NlMarkup.clean(lemma);
         const ru = document.getElementById('f-ru').value.trim();
         const presIk = document.getElementById('f-pres-ik').value.trim();
         const presJij = document.getElementById('f-pres-jij').value.trim();
@@ -1865,46 +1969,44 @@
         if (document.getElementById('f-aux-zijn').checked) auxArr.push('zijn');
         if (auxArr.length === 0) auxArr.push('hebben');
 
-        const examples = [];
-        NL_EXAMPLE_SLOTS.forEach((slot) => {
-          const nlVal = (document.querySelector(`[data-slot-nl="${slot.key}"]`)?.value || '').trim();
+        const examples = [...(existing?.examples || [])];
+        mapNlExamplesToSlots(examples).forEach((slot) => {
+          const nlVal = document.querySelector(`[data-slot-nl="${slot.key}"]`).value;
           const ruVal = (document.querySelector(`[data-slot-ru="${slot.key}"]`)?.value || '').trim();
-          if (nlVal || ruVal) {
-            examples.push({
-              tense: slot.tense,
-              person: slot.person,
-              nl: nlVal,
-              ru: ruVal
-            });
+          if (slot.index >= 0) {
+            const previous = examples[slot.index];
+            if (nlVal === slot.nl && ruVal === slot.ru) return;
+            const field = previous.text ? 'text' : 'nl';
+            const translated = ruVal !== slot.ru ? { ru: ruVal } : {};
+            examples[slot.index] = nlVal.trim() || ruVal ? { ...previous, [field]: nlVal, ...translated } : null;
+          } else if (nlVal.trim() || ruVal) {
+            examples.push({ tense: slot.tense, person: slot.person, nl: nlVal, ru: ruVal });
           }
         });
 
         const nextFsrs = collectPerFormFsrsFromModal(existing, 'nl');
 
-        const updated = normalizeVerbItem({
+        const previousForms = existing?.forms || {};
+        const changes = { presIk, presJij, presWij, pastSg, pastPl, participle };
+        const formsChanged = !existing || NlMarkup.clean(existing.lemma) !== plainLemma ||
+          Object.entries(changes).some(([key, val]) => val !== (previousForms[key] || ''));
+        return normalizeVerbItem({
           ...(existing || {}),
           lemma,
           ru,
           auxiliary: auxArr,
-          forms: {
-            ...(existing?.forms || {}),
-            v1: lemma,
-            presIk,
-            presJij,
-            presU: presJij,
-            presHij: presJij,
-            presWij: presWij || lemma,
-            presZijPl: presWij || lemma,
-            pastSg,
-            pastPl,
-            participle
-          },
-          examples,
+          forms: formsChanged ? {
+            ...previousForms,
+            ...changes,
+            ...(previousForms.v1 ? { v1: plainLemma } : {}),
+            presU: previousForms.presU || presJij,
+            presHij: previousForms.presHij || presJij,
+            presWij: presWij || plainLemma,
+            presZijPl: previousForms.presZijPl || presWij || plainLemma
+          } : previousForms,
+          examples: examples.filter(Boolean),
           fsrs: nextFsrs
         }, 'nl');
-
-        if (existing) list[state.editingIndex] = updated;
-        else list.unshift(updated);
       } else {
         const lemma = document.getElementById('f-lemma').value.trim();
         const ru = document.getElementById('f-ru').value.trim();
@@ -1917,7 +2019,7 @@
         );
         const nextFsrs = collectPerFormFsrsFromModal(existing, meta.lang);
 
-        const updated = normalizeVerbItem({
+        return normalizeVerbItem({
           ...(existing || {}),
           lemma,
           ru,
@@ -1930,14 +2032,7 @@
           examples,
           fsrs: nextFsrs
         }, meta.lang);
-
-        if (existing) list[state.editingIndex] = updated;
-        else list.unshift(updated);
       }
-
-      markTabDirty(state.activeTab);
-      closeEditModal();
-      renderAll();
     }
 
     function downloadFile(filename, content, mimeType) {
@@ -1961,24 +2056,29 @@
       if (meta.kind === 'sentences') {
         lines.push('source,topic,build,write,rule,extra');
         for (const { source, topic, build, write, rule, ...extra } of list.filter(Boolean)) {
+          // Distinguish an explicitly empty label from a missing optional field.
+          if (source === '') extra.source = '';
+          if (topic === '') extra.topic = '';
           lines.push([source, topic, JSON.stringify(build), JSON.stringify(write), JSON.stringify(rule), JSON.stringify(extra)].map(escCsv).join(','));
         }
       } else if (meta.kind === 'vocab') {
-        lines.push(['id', 'word', 'ru', 'category', 'emoji', 'example', 'exampleRu'].join(','));
+        const columns = ['id', 'word', 'ru', 'category', 'emoji', 'example', 'exampleRu'];
+        if (meta.lang === 'nl') columns.push('fsrsJson');
+        lines.push(columns.join(','));
         list.forEach((c) => {
-          lines.push([c.id, c.word, c.ru, c.category, c.emoji, c.example, c.exampleRu].map(escCsv).join(','));
+          lines.push(columns.map(key => escCsv(key === 'fsrsJson' ? JSON.stringify(c.fsrs) : c[key])).join(','));
         });
       } else if (meta.lang === 'nl') {
-        lines.push(['id', 'lemma', 'ru', 'auxiliary', 'presIk', 'presJij', 'presWij', 'pastSg', 'pastPl', 'participle', 'examplesJson', 'fsrsFormsJson'].join(','));
-        list.forEach((v) => {
-          const f = v.forms || {};
+        lines.push(['id', 'lemma', 'ru', 'auxiliary', 'presIk', 'presJij', 'presWij', 'pastSg', 'pastPl', 'participle', 'examplesJson', 'fsrsFormsJson', 'extraJson'].join(','));
+        for (const { id, lemma, ru, auxiliary, forms, examples, fsrs, ...extra } of list) {
+          const { presIk, presJij, presWij, pastSg, pastPl, participle, ...otherForms } = forms;
+          const { forms: schedules, ...otherFsrs } = fsrs;
           lines.push([
-            v.id, v.lemma, v.ru, (v.auxiliary || ['hebben']).join('/'),
-            f.presIk, f.presJij, f.presWij, f.pastSg, f.pastPl, f.participle,
-            JSON.stringify(v.examples || []),
-            JSON.stringify(v.fsrs?.forms || {})
+            id, lemma, ru, auxiliary.join('/'), presIk, presJij, presWij, pastSg, pastPl, participle,
+            JSON.stringify(examples), JSON.stringify(schedules),
+            JSON.stringify({ ...extra, forms: otherForms, fsrs: otherFsrs })
           ].map(escCsv).join(','));
-        });
+        }
       } else {
         lines.push(['id', 'lemma', 'ru', 'v1', 'v2', 'v3', 'examplesJson', 'fsrsFormsJson'].join(','));
         list.forEach((v) => {
@@ -2045,18 +2145,31 @@
       return rows;
     }
 
-    function selectNewItems(existing, incoming, kind) {
+    function readCsvJson(row, key, index, fallback) {
+      if (!row[key]) return fallback;
+      try {
+        return JSON.parse(row[key]);
+      } catch (error) {
+        throw new Error(`Запись ${index + 1}, ${key}: ${error.message}`);
+      }
+    }
+
+    function selectNewItems(existing, incoming, meta) {
+      const { kind } = meta;
       const ids = new Set();
       const contents = new Set();
       const clean = value => String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
       function contentKey(item) {
         if (kind !== 'sentences') {
-          return JSON.stringify([clean(kind === 'vocab' ? item.word : item.lemma), clean(item.ru)]);
+          const term = kind === 'vocab' ? item.word : item.lemma;
+          return JSON.stringify([clean(meta.lang === 'nl' ? NlMarkup.clean(term) : term), clean(item.ru)]);
         }
         return JSON.stringify(Object.keys(SENTENCE_STAGES).map(key => {
-          const task = item[key];
-          const answers = Array.isArray(task?.answers) ? task.answers.map(clean).sort() : [];
-          return task && [clean(task.prompt), clean(task.instruction), answers];
+          const task = key === 'build' ? cleanBuild(item.build) : item[key];
+          if (!task) return null;
+          const [prompt, instruction] = getSentencePromptParts(task);
+          const answers = Array.isArray(task.answers) ? task.answers.map(clean).sort() : [];
+          return [clean(prompt), clean(instruction), answers];
         }));
       }
 
@@ -2123,50 +2236,51 @@
             const headers = rows[0].map((h) => h.trim());
             const objs = rows.slice(1).map((r) => {
               const obj = {};
-              headers.forEach((h, idx) => { obj[h] = (r[idx] || '').trim(); });
+              headers.forEach((h, idx) => { obj[h] = sourceText(r[idx], meta.lang); });
               return obj;
             });
 
             if (meta.kind === 'sentences') {
               importedItems = objs.map(({ source, topic, build, write, rule, extra }) => ({
-                ...JSON.parse(extra || '{}'), source, topic, build: JSON.parse(build), write: JSON.parse(write),
+                ...JSON.parse(extra || '{}'), ...(source && { source }), ...(topic && { topic }),
+                build: JSON.parse(build), write: JSON.parse(write),
                 ...(rule ? { rule: JSON.parse(rule) } : {})
               }));
             } else if (meta.kind === 'vocab') {
               importedItems = objs
                 .filter((o) => o.word || o.ru)
-                .map((o) => normalizeVocabCard(o, meta.lang));
+                .map((o, index) => normalizeVocabCard({
+                  ...o, fsrs: meta.lang === 'nl' ? readCsvJson(o, 'fsrsJson', index) : undefined
+                }, meta.lang));
             } else if (meta.lang === 'nl') {
               importedItems = objs
                 .filter((o) => o.lemma || o.ru)
-                .map((o) => {
-                  let parsedExamples = [];
-                  let parsedFormsFsrs = undefined;
-                  if (o.examplesJson) {
-                    try { parsedExamples = JSON.parse(o.examplesJson); } catch (err) {}
-                  }
-                  if (o.fsrsFormsJson) {
-                    try { parsedFormsFsrs = JSON.parse(o.fsrsFormsJson); } catch (err) {}
-                  }
+                .map((o, index) => {
+                  const parsedExamples = readCsvJson(o, 'examplesJson', index, []);
+                  if (!Array.isArray(parsedExamples)) throw new Error(`Запись ${index + 1}, examplesJson: ожидался массив примеров.`);
+                  const parsedFormsFsrs = readCsvJson(o, 'fsrsFormsJson', index);
+                  const extra = readCsvJson(o, 'extraJson', index, {});
                   return normalizeVerbItem({
-                    id: o.id,
+                    ...extra, id: o.id,
                     lemma: o.lemma,
                     ru: o.ru,
                     auxiliary: o.auxiliary ? o.auxiliary.split('/').map((s) => s.trim()) : ['hebben'],
                     forms: {
-                      v1: o.lemma,
-                      presIk: o.presIk || '',
-                      presJij: o.presJij || '',
-                      presU: o.presJij || '',
-                      presHij: o.presJij || '',
-                      presWij: o.presWij || o.lemma,
-                      presZijPl: o.presWij || o.lemma,
-                      pastSg: o.pastSg || '',
-                      pastPl: o.pastPl || '',
-                      participle: o.participle || ''
+                      // Older files only had six form columns. For new files do
+                      // not synthesize missing forms or replace 'hij is' by 'hij bent'.
+                      ...(extra.forms ?? {
+                        presU: o.presJij || '', presHij: o.presJij || '',
+                        presZijPl: o.presWij || NlMarkup.clean(o.lemma)
+                      }),
+                      presIk: o.presIk || undefined,
+                      presJij: o.presJij || undefined,
+                      presWij: o.presWij || (extra.forms ? undefined : NlMarkup.clean(o.lemma)),
+                      pastSg: o.pastSg || undefined,
+                      pastPl: o.pastPl || undefined,
+                      participle: o.participle || undefined
                     },
                     examples: parsedExamples,
-                    fsrs: parsedFormsFsrs ? { forms: parsedFormsFsrs } : undefined
+                    fsrs: parsedFormsFsrs ? { ...extra.fsrs, forms: parsedFormsFsrs } : undefined
                   }, 'nl');
                 });
             } else {
@@ -2208,10 +2322,11 @@
               }
             }
           }
+          importedItems.forEach((item, index) => validateNlMarkup(item, meta, index));
           let summary = `Импортировано записей: ${importedItems.length}.`;
           if (append) {
             const existing = state.data[tabKey];
-            const additions = selectNewItems(existing, importedItems, meta.kind);
+            const additions = selectNewItems(existing, importedItems, meta);
             summary = `Добавлено: ${additions.length}. Пропущено дублей: ${importedItems.length - additions.length}.`;
             if (!additions.length) {
               setImportStatus(summary);
@@ -2324,8 +2439,8 @@
           const exIdx = Number(btn.getAttribute('data-ex-idx'));
           const item = state.data[state.activeTab][idx];
           const ex = item && item.examples && item.examples[exIdx];
-          if (ex && ex.nl) {
-            speakText(ex.nl, TAB_META[state.activeTab].speechLang);
+          if (ex && exampleText(ex)) {
+            speakText(exampleText(ex), TAB_META[state.activeTab].speechLang);
           }
         }
       });

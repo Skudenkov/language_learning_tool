@@ -308,7 +308,9 @@ function getSentencePromptParts(task) {
 }
 
 function getCatalogGrammarEntry(task, isRule) {
-  return isRule ? sentenceGrammarNL.rules[task.prompt] : sentenceGrammarNL.sentences[task.answers?.[0]];
+  if (isRule) return sentenceGrammarNL.rules[task.prompt];
+  const reference = task.answers?.[0];
+  return sentenceGrammarNL.sentences[NlMarkup.clean(reference)];
 }
 
 function getSentenceGrammar(task, isRule) {

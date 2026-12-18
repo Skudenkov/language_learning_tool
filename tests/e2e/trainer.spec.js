@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.js';
 
 test.describe('trainer UI/E2E', () => {
   test.beforeEach(async ({ page, mockBackend }) => {
-    await page.goto('/trainer-%D1%81%D1%82%D0%B0%D0%B1%D0%B8%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9.html');
+    await page.goto('/trainer.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await expect(page.locator('#mode-picker-screen')).toBeAttached();
   });

@@ -19,7 +19,7 @@ test.describe('интеграционный цикл словарь → трен
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.json$/);
 
-    await page.goto('/trainer-%D1%81%D1%82%D0%B0%D0%B1%D0%B8%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9.html');
+    await page.goto('/trainer.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await expect(page.locator('#mode-picker-screen')).toBeVisible();
     await page.reload();
@@ -29,7 +29,7 @@ test.describe('интеграционный цикл словарь → трен
   });
 
   test('сохраняет настройки тренировки и восстанавливает их после reload', async ({ page, mockBackend }) => {
-    await page.goto('/trainer-%D1%81%D1%82%D0%B0%D0%B1%D0%B8%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9.html');
+    await page.goto('/trainer.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await page.locator('#btn-open-drawer').click();
     await page.locator('#retention-slider').fill('95');

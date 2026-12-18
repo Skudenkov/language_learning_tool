@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Irreguliere verba</title>
+  <script src="nl-markup.js"></script>
   <script src="shared.js"></script>
   <script src="firebase-client.js"></script>
   <style>
@@ -105,6 +106,7 @@
   const esc = window.escapeHtml;
   const text = (value, fallback = '—') => String(value ?? '').trim() || fallback;
   const formsOf = v => (v && typeof v.forms === 'object' ? v.forms : v);
+  const lemmaOf = v => NlMarkup.clean(v.lemma || formsOf(v)?.v1 || '');
   function form(v, ...keys) {
     const f = formsOf(v) || {};
     for (const key of keys) if (f[key] !== undefined && String(f[key]).trim()) return f[key];
@@ -125,11 +127,10 @@
     const verbs = filteredVerbs();
     if (!verbs.length) { rows.innerHTML = `<tr><td colspan="${Math.max(columns.length, 1)}" class="empty">Глаголы не найдены</td></tr>`; return; }
     rows.innerHTML = verbs.map(v => {
-      const f = formsOf(v) || {};
       const past = state.number === 'singularis'
         ? form(v, 'pastSg', 'imperfectumSg', 'ovtSg', 'ovt:sg')
         : form(v, 'pastPl', 'imperfectumPl', 'ovtPl', 'ovt:pl');
-      const values = { lemma: `<strong>${esc(text(v.lemma || f.v1))}</strong>`, ru: esc(text(v.ru || v.translation)), present: esc(text(present(v))), perfectum: esc(text(form(v, 'participle', 'perfectum', 'voltooidDeelwoord', 'v3'))), imperfectum: esc(text(past)) };
+      const values = { lemma: `<strong>${esc(text(lemmaOf(v)))}</strong>`, ru: esc(text(v.ru || v.translation)), present: esc(text(present(v))), perfectum: esc(text(form(v, 'participle', 'perfectum', 'voltooidDeelwoord', 'v3'))), imperfectum: esc(text(past)) };
       return `<tr>${columns.map(c => `<td>${values[c.id]}</td>`).join('')}</tr>`;
     }).join('');
   }
@@ -189,7 +190,7 @@
       const url = FirebaseClient.nodeUrl({ baseUrl: CONFIG.databaseURL, uid: auth.uid, idToken: auth.idToken, nodeName: 'Irregular_verbs_nl' });
       const payload = await FirebaseClient.requestJson(url);
       const list = Array.isArray(payload) ? payload : Array.isArray(payload?.verbs) ? payload.verbs : Object.values(payload || {});
-      state.verbs = list.filter(v => v && typeof v === 'object' && (v.lemma || v.forms)).sort((a, b) => String(a.lemma || '').localeCompare(String(b.lemma || ''), 'nl'));
+      state.verbs = list.filter(v => v && typeof v === 'object' && (v.lemma || v.forms)).sort((a, b) => lemmaOf(a).localeCompare(lemmaOf(b), 'nl'));
       status.textContent = `Загружено: ${state.verbs.length}`; renderFilters(); render();
     } catch (error) { status.textContent = `Ошибка загрузки: ${error.message || error}`; document.getElementById('rows').innerHTML = '<tr><td colspan="5" class="empty">Не удалось загрузить данные</td></tr>'; }
   }
