@@ -14,6 +14,8 @@
   <script src="fsrs.js"></script>
   <style>
     #sentences[data-stage="build"] #sentence-bank { min-height: 3rem; }
+    /* The old answer badges are only used when grammar colors are off. */
+    .nl-grammar .verb-action { color: inherit; background: none; font-weight: inherit; padding: 0; }
     .nl-grammar .nl-Subject { color: var(--nl-subject); }
     .nl-grammar .nl-RegularVerb { color: var(--nl-regular); }
     .nl-grammar .nl-IrregularVerb { color: var(--nl-irregular); }
@@ -1073,7 +1075,11 @@
       if (options.legacy || (options.lang || state.lang) !== 'nl') return resolveLegacyPhrase(rawText, options);
       const segments = options.segments || NlMarkup.read(rawText) || [];
       const index = variantIndex(segments, options);
-      return segments.map(s => ({ type: s.type, text: s.options[index] ?? s.options[0] ?? '' }));
+      return segments.map(s => ({
+        type: s.type,
+        text: s.options[index] ?? s.options[0],
+        parts: s.variants[index] ?? s.variants[0]
+      }));
     }
 
     function stripMarkup(rawText, options = {}) {
@@ -1114,13 +1120,15 @@
       };
     }
 
-    // Existing answer feedback in verb practice is independent of NL roles.
-    function renderHighlightedPhraseHtml(rawText, options = {}) {
-      return resolvePhrase(rawText, options).map(({ type, text }) => {
-        const value = escapeHtml(text);
-        if (type === 'verb' && options.highlightTarget !== false) return '<span class="target-highlight">' + value + '</span>';
-        if (type === 'aux' && options.highlightAux !== false) return '<span class="aux-highlight">' + value + '</span>';
-        return value;
+    function renderVerbPhraseHtml(task, masked = false) {
+      // EN/FR can have a gap inferred from unmarked text, rather than a marker.
+      if (masked && state.lang !== 'nl') return escapeHtml(task.maskedSentence);
+      return resolvePhrase(task.rawText || task.sentence, task).map(({ type, text, parts }) => {
+        if (masked && type === task.targetType) return '______';
+        const value = parts ? NlMarkup.html(parts) : escapeHtml(text);
+        if (masked || (type !== 'verb' && type !== 'aux')) return value;
+        const badge = type === 'verb' ? 'target-highlight' : 'aux-highlight';
+        return `<span class="verb-action ${badge}">${value}</span>`;
       }).join('');
     }
 
@@ -2637,18 +2645,11 @@
       }
     }
 
-    function renderIrregularContextFeedbackDetail(task, chosenOption = '', isCorrect = false) {
+    function revealVerbPhrase(task, chosenOption = '', isCorrect = false) {
+      const highlightedPhrase = renderVerbPhraseHtml(task);
+      document.getElementById('prompt-main').innerHTML = highlightedPhrase;
       const detailEl = document.getElementById('prompt-feedback-detail');
-      if (!detailEl || !task) return;
-
-      const markupOpts = {
-        highlightTarget: true,
-        highlightAux: true,
-        pronoun: task.pronoun || '',
-        number: task.slot || ''
-      };
-      const highlightedPhrase = renderHighlightedPhraseHtml(task.rawText || task.sentence, markupOpts);
-      const cleanPhrase = stripMarkup(task.rawText || task.sentence, markupOpts);
+      if (!detailEl) return;
 
       detailEl.innerHTML = `
         <div class="flex flex-wrap items-center gap-2 mb-1">
@@ -2656,7 +2657,7 @@
           ${!isCorrect && chosenOption ? `<span style="color: var(--err-text);">Ваш ответ: <strong>${escapeHtml(chosenOption)}</strong></span>` : ''}
         </div>
         <div class="leading-relaxed">${highlightedPhrase}</div>
-        <div class="text-xs mt-1" style="color: var(--text-muted);">Полная фраза: ${escapeHtml(cleanPhrase)}</div>
+        ${state.lang === 'nl' ? '' : `<div class="text-xs mt-1" style="color: var(--text-muted);">Полная фраза: ${escapeHtml(task.sentence)}</div>`}
       `;
       detailEl.classList.remove('hidden');
     }
@@ -2686,17 +2687,7 @@
         }
       });
 
-      const promptMain = document.getElementById('prompt-main');
-      if (promptMain) {
-        promptMain.innerHTML = renderHighlightedPhraseHtml(task.rawText || task.sentence, {
-          highlightTarget: true,
-          highlightAux: true,
-          pronoun: task.pronoun || '',
-          number: task.slot || ''
-        });
-      }
-
-      renderIrregularContextFeedbackDetail(task, chosenOption, isCorrect);
+      revealVerbPhrase(task, chosenOption, isCorrect);
 
       const statusEl = document.getElementById('status-banner');
       if (isCorrect) {
@@ -2886,16 +2877,7 @@
             btn.classList.add('is-correct');
           }
         });
-        const pm = document.getElementById('prompt-main');
-        if (pm) {
-          pm.innerHTML = renderHighlightedPhraseHtml(task.rawText || task.sentence, {
-            highlightTarget: true,
-            highlightAux: true,
-            pronoun: task.pronoun || '',
-            number: task.slot || ''
-          });
-        }
-        renderIrregularContextFeedbackDetail(task, '', false);
+        revealVerbPhrase(task);
 
         const statusEl = document.getElementById('status-banner');
         if (statusEl) {
@@ -3212,7 +3194,7 @@
       document.getElementById('nlGrammarHighlight').checked = state.nlGrammarHighlight;
       document.documentElement.classList.toggle('nl-grammar', enabled);
       document.getElementById('nlGrammarLegend').hidden = !enabled ||
-        !['en-ru', 'context', 'irregular', 'sentences'].includes(state.mode);
+        !['en-ru', 'context', 'irregular', 'irregular-context', 'sentences'].includes(state.mode);
     }
 
     function renderAll() {
@@ -3727,18 +3709,7 @@
             ? ''
             : formatActiveVerbFormContourHeader(task.verb, formKey, 'recognition', scheduler, now, state.lang);
         }
-        if (mainEl) {
-          if (state.answered) {
-            mainEl.innerHTML = renderHighlightedPhraseHtml(task.rawText || task.sentence, {
-              highlightTarget: true,
-              highlightAux: true,
-              pronoun: task.pronoun || '',
-              number: task.slot || ''
-            });
-          } else {
-            mainEl.textContent = task.maskedSentence;
-          }
-        }
+        if (mainEl) mainEl.innerHTML = renderVerbPhraseHtml(task, !state.answered);
         if (subEl) {
           if (state.lang === 'nl') {
             const mappedTense = task.tense ? mapNlTenseDisplay(task.tense) : '';
