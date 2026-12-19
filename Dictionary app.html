@@ -754,6 +754,7 @@
         word: sourceText(obj.word, lang),
         ru: String(obj.ru || '').trim(),
         category: String(obj.category || 'Текст и структура').trim(),
+        lesson: String(obj.lesson ?? '').trim(),
         emoji: String(obj.emoji || '📘').trim(),
         example: sourceText(obj.example, lang),
         exampleRu: String(obj.exampleRu || '').trim(),
@@ -1104,6 +1105,7 @@
             plain(item.word).toLowerCase().includes(q) ||
             item.ru.toLowerCase().includes(q) ||
             item.category.toLowerCase().includes(q) ||
+            item.lesson.toLowerCase().includes(q) ||
             plain(item.example).toLowerCase().includes(q) ||
             item.exampleRu.toLowerCase().includes(q)
           );
@@ -1261,6 +1263,7 @@
             <th class="py-3 px-3 font-semibold">Слово / фраза (${meta.lang.toUpperCase()})</th>
             <th class="py-3 px-3 font-semibold">Перевод (RU)</th>
             <th class="py-3 px-3 font-semibold">Категория</th>
+            <th class="py-3 px-3 font-semibold">Урок</th>
             <th class="py-3 px-3 font-semibold">Пример с разметкой</th>
             <th class="py-3 px-3 font-semibold">FSRS-6</th>
             <th class="py-3 px-3 font-semibold text-right w-28">Действия</th>
@@ -1270,7 +1273,7 @@
         if (rows.length === 0) {
           tbody.innerHTML = `
             <tr>
-              <td colspan="7" class="py-8 px-4 text-center text-xs sm:text-sm" style="color: var(--text-muted);">
+              <td colspan="8" class="py-8 px-4 text-center text-xs sm:text-sm" style="color: var(--text-muted);">
                 Записей не найдено. Нажмите «⬇ Загрузить из БД» или «+ Добавить запись».
               </td>
             </tr>
@@ -1290,6 +1293,7 @@
                 ${escapeHtml(item.category)}
               </span>
             </td>
+            <td class="py-2.5 px-3 text-xs whitespace-nowrap">${escapeHtml(item.lesson || '—')}</td>
             <td class="py-2.5 px-3 text-xs max-w-xs">
               ${item.example ? `<div>${formatMarkedSentenceHtml(item.example, meta)}</div>` : '<span style="color: var(--text-muted);">—</span>'}
               ${item.exampleRu ? `<div style="color: var(--text-muted);">${escapeHtml(item.exampleRu)}</div>` : ''}
@@ -1780,6 +1784,10 @@
             </datalist>
           </div>
           <div class="flex flex-col gap-1">
+            <label for="f-lesson" class="text-xs font-medium" style="color: var(--text-muted);">Урок</label>
+            <input id="f-lesson" type="text" value="${escapeHtml(item.lesson)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+          </div>
+          <div class="flex flex-col gap-1">
             <label class="text-xs font-medium" style="color: var(--text-muted);">Пример предложения (${meta.lang.toUpperCase()}) — выделите целевое слово как <code>${meta.lang === 'nl' ? '[target:слово]' : '[[слово]]'}</code></label>
             ${meta.lang === 'nl'
               ? `<textarea id="f-example" rows="2" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm">${escapeHtml(item.example)}</textarea>`
@@ -1975,6 +1983,7 @@
           emoji: document.getElementById('f-emoji').value || '📘',
           ru: document.getElementById('f-ru').value,
           category: document.getElementById('f-category').value || 'Текст и структура',
+          lesson: document.getElementById('f-lesson').value,
           example: document.getElementById('f-example').value,
           exampleRu: document.getElementById('f-example-ru').value
         }, meta.lang);
@@ -2087,7 +2096,7 @@
           lines.push([source, topic, JSON.stringify(build), JSON.stringify(write), JSON.stringify(rule), JSON.stringify(extra)].map(escCsv).join(','));
         }
       } else if (meta.kind === 'vocab') {
-        const columns = ['id', 'word', 'ru', 'category', 'emoji', 'example', 'exampleRu'];
+        const columns = ['id', 'word', 'ru', 'category', 'lesson', 'emoji', 'example', 'exampleRu'];
         if (meta.lang === 'nl') columns.push('fsrsJson');
         lines.push(columns.join(','));
         list.forEach((c) => {

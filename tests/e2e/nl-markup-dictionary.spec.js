@@ -26,11 +26,15 @@ test('NL: словарная разметка сохраняется в JSON, CS
     return route.fulfill({ json: payload });
   });
   await openDictionary(page, 'nl-ru');
-  const item = { word: '{Subject:leraar}', example: '{Subject:Onze} [target:{Subject:leraar}] {IrregularVerb:is} "goed", toch?', ru: 'учитель' };
+  const item = { word: '{Subject:leraar}', example: '{Subject:Onze} [target:{Subject:leraar}] {IrregularVerb:is} "goed", toch?', ru: 'учитель', lesson: '1 Mond (2.1)' };
   await page.locator('#btn-add-row').click();
+  await expect(page.locator('#f-lesson')).toHaveValue('');
   for (const [field, value] of Object.entries(item)) await page.locator('#f-' + field).fill(value);
   await page.locator('#edit-form button[type=submit]').click();
   await expect(page.locator('#table-body')).toContainText('Onze leraar is "goed", toch?');
+  await expect(page.getByRole('columnheader', { name: 'Урок', exact: true })).toBeVisible();
+  await page.locator('#search-input').fill('mond (2.1)');
+  await expect(page.getByRole('cell', { name: item.lesson })).toBeVisible();
   await page.locator('#search-input').fill('subject');
   await expect(page.locator('#visible-count')).toHaveText('0');
   await page.locator('#search-input').fill('leraar is');
