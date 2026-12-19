@@ -232,6 +232,56 @@
       }
     }
 
+    @media (max-width: 639px) {
+      main:not(.sentence-page) > header {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0 8px;
+        padding: 4px 8px;
+        border-radius: 16px;
+      }
+
+      main:not(.sentence-page) .trainer-heading,
+      main:not(.sentence-page) .trainer-intro { display: contents; }
+
+      main:not(.sentence-page) .trainer-titles {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: baseline;
+        column-gap: 8px;
+        margin-bottom: 2px;
+      }
+
+      main:not(.sentence-page) #header-title { font-size: 12px; line-height: 16px; }
+      #header-subtitle { font-size: 11px; line-height: 14px; }
+      #btn-open-drawer { grid-area: 2 / 1 / 4 / 2; }
+      #nlGrammarLegend:not([hidden]) { display: none; }
+
+      header .word-stats {
+        display: grid;
+        grid-template-columns: 1.15fr 1.1fr .75fr;
+        gap: 2px;
+        text-align: center;
+        font-size: clamp(10px, 2.8vw, 11px);
+        line-height: 15px;
+      }
+
+      header .word-stats > div {
+        padding: 0;
+        border: 0;
+        background: none;
+      }
+
+      header .word-stats > div > div {
+        display: inline;
+        font-size: inherit;
+        line-height: inherit;
+      }
+    }
+
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
@@ -634,13 +684,13 @@
   <main class="max-w-3xl mx-auto flex flex-col gap-4">
     <!-- Шапка тренажёра -->
     <header class="trainer-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
+      <div class="trainer-heading flex flex-wrap items-center justify-between gap-3">
+        <div class="trainer-intro flex items-center gap-2.5">
           <button id="btn-open-drawer" type="button"
                   class="chip-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
             ☰ Меню
           </button>
-          <div>
+          <div class="trainer-titles">
             <h1 id="header-title" class="text-base sm:text-lg font-bold m-0">
               Заучивание слов · EN/NL/FR
             </h1>
