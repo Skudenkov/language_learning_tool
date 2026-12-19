@@ -36,6 +36,37 @@ test.describe('dictionary UI/E2E', () => {
     await expect(page.locator('#btn-export-csv')).toBeEnabled();
   });
 
+  test('урок 274 слов NL загружается из БД, его можно очистить, новые слова без урока', async ({ page }) => {
+    const words = Array.from({ length: 274 }, (_, i) => ({
+      id: 'nl-' + i, word: 'woord ' + i, ru: 'слово ' + i, lesson: '1 Mond (2.1)',
+      fsrs: { recognition: { reps: i }, spelling: { reps: 2 } }
+    }));
+    let payload = { words };
+    await page.route('**/Nl_vocab_trainer.json*', route => {
+      if (route.request().method() === 'PUT') payload = route.request().postDataJSON();
+      return route.fulfill({ json: payload });
+    });
+    await page.locator('#btn-pull-all').click();
+    await expect(page.locator('#badge-nl-ru')).toHaveText('(274)');
+    await page.locator('[data-tab="nl-ru"]').click();
+    await expect(page.getByRole('cell', { name: '1 Mond (2.1)', exact: true })).toHaveCount(274);
+    await page.locator('#btn-push-tab').click();
+    await expect(page.locator('#conn-status')).toContainText('сохранён');
+    expect(payload.words).toMatchObject(words);
+    await page.locator('#table-body [data-action="edit"]').first().click();
+    await expect(page.locator('#f-lesson')).toHaveValue('1 Mond (2.1)');
+    await page.locator('#f-lesson').fill('');
+    await page.locator('#edit-form button[type=submit]').click();
+    await page.locator('#btn-push-tab').click();
+    await expect(page.locator('#conn-status')).toContainText('сохранён');
+    await page.locator('#btn-pull-all').click();
+    await expect(page.locator('#conn-status')).toContainText('Загружено');
+    await expect(page.locator('#dirty-indicator')).toBeHidden();
+    await expect(page.getByRole('cell', { name: '1 Mond (2.1)', exact: true })).toHaveCount(273);
+    await page.locator('#btn-add-row').click();
+    await expect(page.locator('#f-lesson')).toHaveValue('');
+  });
+
   test('кнопка пополнения: чужой раздел и одни дубли не меняют вкладку', async ({ page }) => {
     await expect(page.locator('#conn-status')).toContainText('Загружено');
     await page.locator('[data-tab="en-ru"]').click();
