@@ -44,11 +44,12 @@
     const prompt = NlMarkup.read(phrase);
     const answer = NlMarkup.read(task.answers[0]);
     if (!prompt || !answer) return null;
-    const answerParts = NlMarkup.parts(answer);
+    const forms = getSentenceGrammar(task, false)?.[1];
+    const answerParts = NlMarkup.displayParts(NlMarkup.parts(answer), { forms });
     const plainAnswer = answerParts.map(part => part.text).join('');
     if (!plainAnswer.trim()) return null;
     return {
-      ...task, phraseParts: NlMarkup.parts(prompt), answerParts,
+      ...task, phraseParts: NlMarkup.displayParts(NlMarkup.parts(prompt), { forms }), answerParts,
       plainAnswers: [plainAnswer, ...task.answers.slice(1)]
     };
   }

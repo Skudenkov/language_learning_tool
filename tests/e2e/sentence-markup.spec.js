@@ -10,6 +10,74 @@ async function openLessons(page, builds, stage = 'build') {
   await expect(page.locator('#sentences')).toHaveAttribute('data-stage', stage);
 }
 
+const paint = locator => locator.evaluate(el => {
+  const { color, backgroundColor } = getComputedStyle(el);
+  return { color, backgroundColor };
+});
+
+for (const { meaning, marked, plain, roles } of [
+  {
+    meaning: 'zijn',
+    marked: 'Toen {Subject:Marie} jong {IrregularVerb:was}, {RegularVerb:studeerde} {Subject:ze} hard.',
+    plain: 'Toen Marie jong was, studeerde ze hard.',
+    roles: { Time: ['Toen'], Subject: ['Marie', 'ze'], HebbenZijn: ['was'], RegularVerb: ['studeerde'] }
+  },
+  {
+    meaning: 'wassen',
+    marked: '{Subject:Ik} {IrregularVerb:was} mijn hond.',
+    plain: 'Ik was mijn hond.',
+    roles: { Subject: ['Ik'], IrregularVerb: ['was'] }
+  }
+]) {
+  test(`Цвет и фон was от ${meaning} сохраняются от примера до собранного ответа`, async ({ page, mockBackend }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openLessons(page, [{ prompt: marked, answers: [marked] }]);
+    const bank = page.locator('#sentence-bank');
+    const answer = page.locator('#sentence-answer');
+    const legend = page.locator('#nlGrammarLegend');
+    const toggle = () => page.locator('#nlGrammarHighlight').evaluate(el => el.click());
+    await toggle();
+    await expect(legend).toBeVisible();
+    const irregular = await paint(legend.locator('.nl-IrregularVerb'));
+    const auxiliary = await paint(legend.locator('.nl-HebbenZijn'));
+    expect(irregular.color).not.toBe(auxiliary.color);
+    expect(irregular.backgroundColor).not.toBe(auxiliary.backgroundColor);
+
+    async function checkPalette(area) {
+      for (const [role, words] of Object.entries(roles)) {
+        const spans = area.locator('.nl-' + role);
+        expect((await spans.allTextContents()).sort()).toEqual([...words].sort());
+        const expected = await paint(legend.locator('.nl-' + role));
+        expect(expected.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+        for (const span of await spans.all()) expect(await paint(span)).toEqual(expected);
+      }
+      if (meaning === 'wassen') await expect(area.locator('.nl-HebbenZijn')).toHaveCount(0);
+    }
+
+    await checkPalette(page.locator('#sentence-phrase'));
+    await checkPalette(bank);
+    const words = plain.split(' ');
+    const pick = word => bank.getByText(word, { exact: true }).click();
+    for (const word of words.slice(0, 2)) await pick(word);
+    const remaining = await bank.locator('button').allTextContents();
+    await toggle();
+    await expect(legend).toBeHidden();
+    const highlights = page.locator('#sentences :is(.nl-Time, .nl-Subject, .nl-HebbenZijn, .nl-RegularVerb, .nl-IrregularVerb)');
+    expect(await highlights.evaluateAll(nodes => nodes.every(node =>
+      getComputedStyle(node).color === getComputedStyle(node.parentElement).color &&
+      getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)'
+    ))).toBe(true);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await toggle();
+    await expect(bank.locator('button')).toHaveText(remaining);
+    await expect(answer.locator('button:not(#sentence-speak)')).toHaveText(words.slice(0, 2));
+    for (const word of words.slice(2)) await pick(word);
+    await checkPalette(answer);
+    await page.locator('#sentence-skip').click();
+    await checkPalette(page.locator('#sentence-status'));
+  });
+}
+
 test('Роль остаётся у своего вхождения при клике, перетаскивании и возврате в банк', async ({ page, mockBackend }) => {
   await page.addInitScript(() => {
     window.speechSynthesis.speak = utterance => { window.lastSpeech = utterance.text; };

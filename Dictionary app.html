@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="nl-grammar.css" />
   <script src="nl-markup.js"></script>
   <script src="shared.js"></script>
   <script src="firebase-client.js"></script>
@@ -282,6 +283,8 @@
         </div>
       </div>
 
+      <div id="nlGrammarLegend" hidden class="text-xs" aria-label="Грамматическая подсветка NL"></div>
+
       <!-- Таблица словаря / глаголов -->
       <div class="overflow-x-auto rounded-2xl" style="border: 1px solid var(--border-subtle);">
         <table class="w-full text-left border-collapse text-xs sm:text-sm">
@@ -500,15 +503,38 @@
       }
     }
 
-    function formatMarkedSentenceHtml(rawText, meta) {
+    function formatBuildHtml(task) {
+      if (!task) return '';
+      const [phrase] = getSentencePromptParts(task);
+      const context = { forms: getSentenceGrammar(task, false)?.[1] };
+      const meta = TAB_META['sentences-nl'];
+      const prompt = formatMarkedSentenceHtml(phrase, meta, context) + escapeHtml((task.prompt || '').slice(phrase.length));
+      return prompt + '<br>' + formatMarkedSentenceHtml(task.answers?.[0], meta, context);
+    }
+
+    function formatNlFormsHtml(verb) {
+      const render = NlMarkup.verbFormatter(verb.lemma);
+      const form = value => render(value || '—');
+      const f = verb.forms || {};
+      return `<div>OTT (ik/jij/wij): ${[f.presIk, f.presJij, f.presWij].map(form).join(' / ')}</div>
+              <div>OVT (sg/pl): ${[f.pastSg, f.pastPl].map(form).join(' / ')}</div>
+              <div>Voltooid: ${form(f.participle)}</div>`;
+    }
+
+    function formatMarkedSentenceHtml(rawText, meta, context = {}) {
       if (meta.lang === 'nl') {
         const segments = NlMarkup.read(rawText, { vocab: meta.kind === 'vocab' });
         if (!segments) return '<span style="color:var(--err-text)">Ошибка разметки</span>';
-        return segments.map(segment => {
-          const value = escapeHtml(segment.options.join(' / '));
-          const cls = segment.type === 'aux' ? 'mark-aux' : ['verb', 'target'].includes(segment.type) ? 'mark-main' : '';
-          return cls ? `<span class="${cls}">${value}</span>` : value;
-        }).join('');
+        return segments.map(segment => segment.variants.map(variant => {
+          // Keep the legacy exercise badges, but never color a whole action
+          // when it contains independently marked fragments.
+          if (variant.length === 1 && !variant[0].role && !variant[0].noHighlight) {
+            if (segment.type === 'aux' || (segment.type === 'verb' && rawText.startsWith('[[', segment.start))) {
+              variant = [{ ...variant[0], role: 'IrregularVerb' }];
+            }
+          }
+          return NlMarkup.html(NlMarkup.displayParts(variant, context));
+        }).join(' / ')).join('');
       }
       let html = escapeHtml(String(rawText || ''));
       html = html.replace(/\[\[([^\[\]]+)\]\]/g, '<span class="mark-main">[[$1]]</span>');
@@ -1205,6 +1231,8 @@
       if (!thead || !tbody) return;
 
       const meta = TAB_META[state.activeTab];
+      document.documentElement.classList.toggle('nl-grammar', meta.lang === 'nl');
+      document.getElementById('nlGrammarLegend').hidden = meta.lang !== 'nl';
       const rows = getFilteredAndSortedRows();
 
       const totalEl = document.getElementById('total-count');
@@ -1219,7 +1247,8 @@
           <tr style="border-bottom:1px solid var(--border-subtle)">
             <td class="py-2.5 px-3">${idx + 1}</td>
             <td class="py-2.5 px-3">${escapeHtml(item.source || 'Базовые конструкции')}<br><strong>${escapeHtml(item.topic)}</strong></td>
-            ${[cleanBuild(item.build), item.write].map(task => `<td class="py-2.5 px-3">${escapeHtml(task?.prompt)}<br><span style="color:var(--text-muted)">${escapeHtml(task?.answers?.[0])}</span></td>`).join('')}
+            <td class="py-2.5 px-3">${formatBuildHtml(item.build)}</td>
+            <td class="py-2.5 px-3">${escapeHtml(item.write?.prompt)}<br><span style="color:var(--text-muted)">${escapeHtml(item.write?.answers?.[0])}</span></td>
             <td class="py-2.5 px-3 whitespace-nowrap">
               <button type="button" data-action="edit" data-idx="${idx}" aria-label="Редактировать" class="tab-btn rounded-xl px-2.5 py-1">✎</button>
               <button type="button" data-action="delete" data-idx="${idx}" aria-label="Удалить" class="tab-btn rounded-xl px-2.5 py-1">🗑</button>
@@ -1253,7 +1282,7 @@
           <tr style="border-bottom: 1px solid var(--border-subtle);">
             <td class="py-2.5 px-3 text-xs" style="color: var(--text-muted);">${rowNum + 1}</td>
             <td class="py-2.5 px-3 font-semibold">
-              <span>${escapeHtml(item.emoji || '📘')}</span> ${escapeHtml(meta.lang === 'nl' ? NlMarkup.clean(item.word) : item.word)}
+              <span>${escapeHtml(item.emoji || '📘')}</span> ${meta.lang === 'nl' ? formatMarkedSentenceHtml(item.word, meta) : escapeHtml(item.word)}
             </td>
             <td class="py-2.5 px-3">${escapeHtml(item.ru)}</td>
             <td class="py-2.5 px-3 text-xs">
@@ -1303,13 +1332,11 @@
 
         tbody.innerHTML = rows.map(({ item, idx }, rowNum) => {
           const f = item.forms || {};
+          const lemma = isNl ? NlMarkup.clean(item.lemma) : item.lemma;
           const auxList = item.auxiliary || ['hebben'];
           const auxBadgesHtml = isNl
             ? `<div class="mt-1 flex flex-wrap gap-1">${auxList.map((a) => `
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                      style="background-color: var(--aux-bg); color: var(--aux-text);">
-                  ${escapeHtml(a)}
-                </span>`).join('')}</div>`
+                <span class="nl-HebbenZijn text-[11px]">${escapeHtml(a)}</span>`).join('')}</div>`
             : '';
 
           const nlIssues = isNl ? validateNlVerbExamples(item) : [];
@@ -1321,9 +1348,7 @@
             : '';
 
           const formsHtml = isNl
-            ? `<div>OTT (ik/jij/wij): <strong>${escapeHtml(f.presIk || '—')}</strong> / <strong>${escapeHtml(f.presJij || '—')}</strong> / <strong>${escapeHtml(f.presWij || '—')}</strong></div>
-               <div>OVT (sg/pl): <strong>${escapeHtml(f.pastSg || '—')}</strong> / <strong>${escapeHtml(f.pastPl || '—')}</strong></div>
-               <div>Voltooid: <strong>${escapeHtml(f.participle || '—')}</strong></div>`
+            ? formatNlFormsHtml(item)
             : `<div>V1: <strong>${escapeHtml(f.v1 || item.lemma)}</strong> · V2: <strong>${escapeHtml(f.v2 || '—')}</strong> · V3: <strong>${escapeHtml(f.v3 || '—')}</strong></div>`;
 
           const exList = Array.isArray(item.examples) ? item.examples : [];
@@ -1334,7 +1359,7 @@
                           class="tab-btn rounded px-1.5 py-0.5 text-[10px] cursor-pointer shrink-0">🔊</button>
                   <div>
                     ${ex.tense ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase mr-1" style="background: var(--bg-soft); color: var(--text-muted);">${escapeHtml(ex.tense)}${ex.person ? `·${escapeHtml(ex.person)}` : ''}</span>` : ''}
-                    <span>${formatMarkedSentenceHtml(exampleText(ex), meta)}</span>
+                    <span>${formatMarkedSentenceHtml(exampleText(ex), meta, { lemma })}</span>
                     ${ex.ru ? `<span style="color: var(--text-muted);"> — ${escapeHtml(ex.ru)}</span>` : ''}
                   </div>
                 </div>
@@ -1345,7 +1370,7 @@
             <tr style="border-bottom: 1px solid var(--border-subtle);">
               <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}</td>
               <td class="py-2.5 px-3 align-top">
-                <div class="font-semibold">${escapeHtml(isNl ? NlMarkup.clean(item.lemma) : item.lemma)}</div>
+                <div class="font-semibold">${isNl ? formatMarkedSentenceHtml(item.lemma, meta) : escapeHtml(item.lemma)}</div>
                 ${auxBadgesHtml}
                 ${statusBadgeHtml}
               </td>
@@ -2448,6 +2473,7 @@
 
     async function init() {
       loadLocalCache();
+      document.getElementById('nlGrammarLegend').innerHTML = NlMarkup.legendHtml();
       bindEvents();
       renderAll();
       await pullAllFromFirebase(true);

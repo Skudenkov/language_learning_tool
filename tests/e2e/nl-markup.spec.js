@@ -70,7 +70,7 @@ test('NL → RU: explicit roles follow the shared palette and persist only for N
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
     const palette = [];
-    for (const role of ['Subject', 'RegularVerb', 'IrregularVerb']) {
+    for (const role of ['Subject', 'RegularVerb', 'HebbenZijn']) {
       const expected = await color(legend.locator(`.nl-${role}`));
       await expect(sub.locator(`.nl-${role}`)).toHaveCSS('color', expected);
       palette.push(expected);
@@ -100,13 +100,14 @@ test('NL context: an explicit target hides only the second occurrence; feedback 
   await expect(main.locator('.nl-Subject')).toHaveText('ik');
   const options = page.locator('#choices-container');
   const option = text => options.getByRole('button', { name: text, exact: true });
-  for (const [text, role] of [['werk', 'RegularVerb'], ['ik', 'Subject'], ['heb', 'IrregularVerb']]) {
+  for (const [text, role] of [['werk', 'RegularVerb'], ['ik', 'Subject'], ['heb', 'HebbenZijn']]) {
     await expect(option(text).locator(`.nl-${role}`)).toHaveText(text);
   }
-  await expect(option('nu').locator('[class*="nl-"]')).toHaveCount(0);
+  await expect(option('nu').locator('.nl-Time')).toHaveText('nu');
   expect(await speak(page)).toBe('Op het werk werk ik en heb plezier.');
   await option('ik').click();
   await expect(page.locator('#status-banner')).toHaveText('Неверно. Правильно: werk');
+  await expect(option('werk').locator('.nl-RegularVerb')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(option('werk').locator('.nl-RegularVerb')).toHaveCSS('color', await color(option('werk')));
   await expect(option('ik').locator('.nl-Subject')).toHaveCSS('color', await color(option('ik')));
 });
@@ -131,7 +132,7 @@ test('NL irregular: toggling grammar and changing theme preserve the exercise, i
   expect(await field.evaluate(el => [el.selectionStart, el.selectionEnd])).toEqual([1, 2]);
   await expect(page.locator('#prompt-main .nl-RegularVerb')).toHaveText('werken');
   await expect(page.locator('#prompt-sub .nl-Subject')).toHaveText('Ik');
-  await expect(page.locator('#prompt-sub .nl-IrregularVerb')).toHaveText('heb');
+  await expect(page.locator('#prompt-sub .nl-HebbenZijn')).toHaveText('heb');
   await expect(page.locator('#prompt-sub .nl-RegularVerb')).toHaveText('gewerkt');
   expect(await speak(page)).toMatch(/^werken\. (werkt|werken)\. werkte\. hebben gewerkt$/);
 });
@@ -163,7 +164,8 @@ test('NL verb practice: each mask hides its role; the full phrase uses the legen
   await expect(page.locator('#nlGrammarLegend')).toBeVisible();
   await expect(prompt).toHaveText('Ik heb gisteren ______.');
   await expectPromptRole(page, 'Subject', 'Ik');
-  await expectPromptRole(page, 'IrregularVerb', 'heb');
+  await expectPromptRole(page, 'Time', 'gisteren');
+  await expectPromptRole(page, 'HebbenZijn', 'heb');
   await expectNeutralBlank(prompt);
   await expect(page.locator('#choices-container [data-option="gewerkt"]')).toBeVisible();
   expect(await speak(page)).toBe('Ik heb gisteren gewerkt.');
@@ -174,7 +176,7 @@ test('NL verb practice: each mask hides its role; the full phrase uses the legen
   await page.locator('#choices-container [data-option="heb"]').click();
   await expect(page.locator('#status-banner')).toHaveText('Верно!');
   await expect(prompt).toHaveText('Ik heb gisteren gewerkt.');
-  await expectPromptRole(page, 'IrregularVerb', 'heb');
+  await expectPromptRole(page, 'HebbenZijn', 'heb');
   await expectPromptRole(page, 'RegularVerb', 'gewerkt');
 });
 

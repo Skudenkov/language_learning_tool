@@ -3,6 +3,24 @@
 (function (global) {
   'use strict';
   const roles = ['Subject', 'RegularVerb', 'IrregularVerb'];
+  // These are display categories, not new requirements for stored strings.
+  const labels = {
+    Subject: 'Подлежащее', RegularVerb: 'Правильный глагол',
+    IrregularVerb: 'Неправильный глагол', HebbenZijn: 'hebben / zijn', Time: 'Время'
+  };
+  const hebbenZijn = /^(?:hebben|heb|hebt|heeft|had|hadden|gehad|zijn|ben|bent|is|was|waren|geweest|wees|weest|zijt)$/iu;
+  const timeWords = [
+    'vroeger', 'eerst', 'toen', 'tijdens', 'terwijl', 'daarna', 'ondertussen', 'vervolgens', 'later', '^dan',
+    'straks', 'nu', 'vandaag', 'gisteren', 'eergisteren', 'morgen', 'overmorgen', 'vanmorgen',
+    'vanochtend', 'vanmiddag', 'vanavond', 'vannacht', 'binnenkort', 'onlangs', 'toentertijd',
+    'gister(?:en)?(?:ochtend|middag|avond|nacht)', 'morgen(?:ochtend|middag|avond|nacht)',
+    "['’]s\\s+(?:morgens|ochtends|middags|avonds|nachts)", 'ten\\s+slotte',
+    '(?:vorig|volgend|dit|elk)\\s+(?:jaar|weekend)', '(?:vorige|volgende|deze)\\s+(?:week|maand)',
+    '(?:elke\\s+)?(?:maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)',
+    'elke\\s+(?:dag|week|maand|ochtend|middag|avond|nacht)', 'om\\s+\\d{1,2}(?::\\d\\d)?\\s+uur'
+  ];
+  const boundary = '[\\p{L}\\p{M}\\p{N}_-]';
+  const timePattern = new RegExp('(?<!' + boundary + ')(?:' + timeWords.join('|') + ')(?!' + boundary + ')', 'giu');
   const actions = ['verb', 'aux', 'pronoun', 'target'];
   const legacy = { '[[': ['verb', ']]'], '{{': ['aux', '}}'], '((': ['pronoun', '))'] };
   const literal = '{}[]|\\';
@@ -150,7 +168,10 @@
     }
     if (damagedRole) {
       for (const segment of segments) {
-        for (const variant of segment.variants) for (const part of variant) part.role = null;
+        for (const variant of segment.variants) for (const part of variant) {
+          part.role = null;
+          part.noHighlight = true;
+        }
       }
     }
     return segments;
@@ -172,12 +193,61 @@
     return (read(source, options) || []).map(s => s.value).join('');
   }
 
+  // Decorate before splitting or shuffling. Never classify possessive "zijn"
+  // as a verb, or "was" from (af)wassen as a past tense of zijn.
+  function displayParts(fragments, { lemma = '', forms = [] } = {}) {
+    const result = [];
+    for (const part of fragments) {
+      const { text, role } = part;
+      if (part.noHighlight) {
+        result.push(part);
+      } else if ((role === 'IrregularVerb' || role === 'RegularVerb') && hebbenZijn.test(text)) {
+        const washing = /^was$/i.test(text) && (/wassen$/i.test(lemma) ||
+          forms.some(form => /wassen\s*→\s*was\b/i.test(form)));
+        result.push(washing ? part : { text, role: 'HebbenZijn' });
+      } else if (role) {
+        result.push(part);
+      } else {
+        let last = 0;
+        for (const match of text.matchAll(timePattern)) {
+          if (match.index > last) result.push({ text: text.slice(last, match.index) });
+          result.push({ text: match[0], role: 'Time' });
+          last = match.index + match[0].length;
+        }
+        if (last < text.length) result.push({ text: text.slice(last) });
+      }
+    }
+    return result;
+  }
+
   function html(fragments) {
     return fragments.map(({ text, role }) => {
       const escaped = global.escapeHtml(text);
-      return roles.includes(role) ? '<span class="nl-' + role + '">' + escaped + '</span>' : escaped;
+      return Object.hasOwn(labels, role) ? '<span class="nl-' + role + '">' + escaped + '</span>' : escaped;
     }).join('');
   }
 
-  global.NlMarkup = Object.freeze({ parse, read, clean, parts, html, normalizeAnswer });
+  // The forms table stores conjugations as plain strings, sometimes with a
+  // pronoun, multiple auxiliaries and a fixed complement (e.g. "coach worden").
+  function verbFormatter(rawLemma) {
+    const marked = parts(read(rawLemma) || []);
+    const lemma = join(marked);
+    const verbRole = marked.find(p => p.role === 'RegularVerb' || p.role === 'IrregularVerb')?.role;
+    const fixed = new Set(marked.filter(p => !p.role).flatMap(p => p.text.trim().split(/\s+/)));
+    return value => {
+      if (!value || value === '—') return global.escapeHtml(value);
+      const words = String(value).split(/([\s/]+)/).map((text, index) => {
+        if (!text || /[\s/]/.test(text) || (verbRole && fixed.has(text))) return { text };
+        if (index === 0 && /^(ik|jij|je|u|hij|zij|ze|het|wij|we|jullie)$/i.test(text)) return { text, role: 'Subject' };
+        return { text, role: verbRole || 'IrregularVerb' };
+      });
+      return html(displayParts(words, { lemma }));
+    };
+  }
+
+  function legendHtml() {
+    return html(Object.entries(labels).map(([role, text]) => ({ role, text })));
+  }
+
+  global.NlMarkup = Object.freeze({ parse, read, clean, parts, displayParts, html, verbFormatter, legendHtml, normalizeAnswer });
 })(window);

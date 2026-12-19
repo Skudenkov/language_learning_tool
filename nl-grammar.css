@@ -1,0 +1,50 @@
+/* One palette for NL examples, cards, word chips and their legends. */
+.nl-grammar {
+  --nl-subject: #1d4ed8;
+  --nl-subject-bg: #e1ecff;
+  --nl-regular: #137044;
+  --nl-regular-bg: #d9f8e6;
+  --nl-irregular: #b6273b;
+  --nl-irregular-bg: #ffe4e6;
+  --nl-aux: #b34800;
+  --nl-aux-bg: #ffead5;
+  --nl-time: #7e22b8;
+  --nl-time-bg: #f3e8ff;
+}
+@media (prefers-color-scheme: dark) {
+  .nl-grammar {
+    --nl-subject: #9dcaff;
+    --nl-subject-bg: #193763;
+    --nl-regular: #86efac;
+    --nl-regular-bg: #113f32;
+    --nl-irregular: #ff9f9b;
+    --nl-irregular-bg: #542431;
+    --nl-aux: #ffb567;
+    --nl-aux-bg: #512e15;
+    --nl-time: #d8b4fe;
+    --nl-time-bg: #40255e;
+  }
+}
+.nl-grammar .nl-Subject { color: var(--nl-subject); background-color: var(--nl-subject-bg); }
+.nl-grammar .nl-RegularVerb { color: var(--nl-regular); background-color: var(--nl-regular-bg); }
+.nl-grammar .nl-IrregularVerb { color: var(--nl-irregular); background-color: var(--nl-irregular-bg); }
+.nl-grammar .nl-HebbenZijn { color: var(--nl-aux); background-color: var(--nl-aux-bg); }
+.nl-grammar .nl-Time { color: var(--nl-time); background-color: var(--nl-time-bg); }
+.nl-grammar :is(.nl-Subject, .nl-RegularVerb, .nl-IrregularVerb, .nl-HebbenZijn, .nl-Time) {
+  padding: .045em .29em;
+  border-radius: .36em;
+  font-weight: 700;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.nl-grammar :is(.is-correct, .is-wrong) :is(.nl-Subject, .nl-RegularVerb, .nl-IrregularVerb, .nl-HebbenZijn, .nl-Time) {
+  color: inherit;
+  background: none;
+}
+#nlGrammarLegend:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .6rem;
+  align-items: center;
+  line-height: 1.5;
+}

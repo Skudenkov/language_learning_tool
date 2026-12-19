@@ -82,3 +82,31 @@ it('allows consecutive literal closing parentheses outside a legacy pronoun', ()
   expect(clean('((Jij|U)) [[gaat]] (met hen (en mij)).')).toBe('Jij gaat (met hen (en mij)).');
   expect(clean('[pronoun:{Subject:Jij|{Subject:U}] [verb:hebt|heeft].')).toBe('Jij hebt.');
 });
+
+describe('NL: палитра не меняет исходный текст и структуру упражнений', () => {
+  const { displayParts, verbFormatter } = context.window.NlMarkup;
+  const display = source => displayParts(parts(parse(source)));
+
+  it('выделяет отдельные маркеры времени без учёта регистра, но не части слов', () => {
+    const source = 'Vroeger, EERST! Toen, tijdens, TerWIjl — toenemen en eersteklas. ’s Avonds om 9 uur.';
+    const output = display(source);
+    expect(output.map(p => p.text).join('')).toBe(source);
+    expect(output.filter(p => p.role === 'Time').map(p => p.text)).toEqual([
+      'Vroeger', 'EERST', 'Toen', 'tijdens', 'TerWIjl', '’s Avonds', 'om 9 uur'
+    ]);
+    expect(display('{Subject:Zijn eerste les}')[0].role).toBe('Subject');
+    expect(html(displayParts(parts(read('{Typo:Ik} werk vandaag.'))))).toBe('Ik werk vandaag.');
+  });
+
+  it('распознаёт hebben и zijn только в глагольной роли', () => {
+    for (const word of 'heb hebben hebt heeft had hadden gehad ben bent is zijn Was waren geweest wees'.split(' ')) {
+      expect(display('{IrregularVerb:' + word + '}')[0].role).toBe('HebbenZijn');
+    }
+    expect(html(display('zijn huis en zijn hond'))).toBe('zijn huis en zijn hond');
+    expect(verbFormatter('{IrregularVerb:afwassen}')('was af')).not.toContain('nl-HebbenZijn');
+    expect(verbFormatter('coach {IrregularVerb:worden}')('hij is coach geworden')).toBe(
+      '<span class="nl-Subject">hij</span> <span class="nl-HebbenZijn">is</span> coach <span class="nl-IrregularVerb">geworden</span>');
+    expect(verbFormatter('{RegularVerb:werken}')('heeft gewerkt')).toBe(
+      '<span class="nl-HebbenZijn">heeft</span> <span class="nl-RegularVerb">gewerkt</span>');
+  });
+});
