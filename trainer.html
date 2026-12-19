@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="nl-grammar.css" />
   <script src="nl-markup.js"></script>
   <script src="shared.js"></script>
   <script src="firebase-client.js"></script>
@@ -16,11 +17,11 @@
     #sentences[data-stage="build"] #sentence-bank { min-height: 3rem; }
     /* The old answer badges are only used when grammar colors are off. */
     .nl-grammar .verb-action { color: inherit; background: none; font-weight: inherit; padding: 0; }
-    .nl-grammar .nl-Subject { color: var(--nl-subject); }
-    .nl-grammar .nl-RegularVerb { color: var(--nl-regular); }
-    .nl-grammar .nl-IrregularVerb { color: var(--nl-irregular); }
-    .nl-grammar :is(.is-correct, .is-wrong) :is(.nl-Subject, .nl-RegularVerb, .nl-IrregularVerb) { color: inherit; }
-    #nlGrammarLegend:not([hidden]) { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+    .nl-grammar :is(.meta-badge-aux, .meta-badge-aux-zijn) {
+      background-color: var(--nl-aux-bg);
+      color: var(--nl-aux);
+      border-color: transparent;
+    }
     main.sentence-page:not(:has(#sentences[data-stage="build"])) #nlGrammarLegend { display: none; }
     #nlGrammarSetting[hidden] { display: none; }
 
@@ -51,9 +52,6 @@
     main.sentence-page #study-card, main.sentence-page #header-subtitle,
     main.sentence-page .word-stats { display: none; }
     :root {
-      --nl-subject: #1d4ed8;
-      --nl-regular: #047857;
-      --nl-irregular: #a34508;
       --bg-page: #f4f6fb;
       --bg-card: #ffffff;
       --bg-soft: #eef2f7;
@@ -73,9 +71,6 @@
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --nl-subject: #93c5fd;
-        --nl-regular: #6ee7b7;
-        --nl-irregular: #fbbf24;
         --bg-page: #0b1120;
         --bg-card: #111827;
         --bg-soft: #1e293b;
@@ -694,11 +689,7 @@
           <div id="count-new" class="text-sm font-bold mt-0.5">0</div>
         </div>
       </div>
-      <div id="nlGrammarLegend" hidden class="text-xs font-semibold" aria-label="Грамматическая подсветка NL">
-        <span class="nl-Subject">Подлежащее</span>
-        <span class="nl-RegularVerb">Правильный глагол</span>
-        <span class="nl-IrregularVerb">Неправильный глагол</span>
-      </div>
+      <div id="nlGrammarLegend" hidden class="text-xs" aria-label="Грамматическая подсветка NL"></div>
     </header>
 
     <!-- Карточка задания -->
@@ -1123,9 +1114,10 @@
     function renderVerbPhraseHtml(task, masked = false) {
       // EN/FR can have a gap inferred from unmarked text, rather than a marker.
       if (masked && state.lang !== 'nl') return escapeHtml(task.maskedSentence);
+      const lemma = state.lang === 'nl' ? NlMarkup.clean(task.verb.lemma) : '';
       return resolvePhrase(task.rawText || task.sentence, task).map(({ type, text, parts }) => {
         if (masked && type === task.targetType) return '______';
-        const value = parts ? NlMarkup.html(parts) : escapeHtml(text);
+        const value = parts ? NlMarkup.html(NlMarkup.displayParts(parts, { lemma: type === 'verb' ? lemma : '' })) : escapeHtml(text);
         if (masked || (type !== 'verb' && type !== 'aux')) return value;
         const badge = type === 'verb' ? 'target-highlight' : 'aux-highlight';
         return `<span class="verb-action ${badge}">${value}</span>`;
@@ -2399,7 +2391,7 @@
     const nlCardViews = new WeakMap();
     function readNlCard(card) {
       if (!nlCardViews.has(card)) {
-        const parts = NlMarkup.parts(NlMarkup.read(card.word) || []);
+        const parts = NlMarkup.displayParts(NlMarkup.parts(NlMarkup.read(card.word) || []));
         nlCardViews.set(card, {
           text: parts.map(p => p.text).join(''),
           parts,
@@ -2428,7 +2420,8 @@
         }))
       };
       if (mode === 'context') {
-        task.maskedParts = maskVocabExample(card.example, word, nl ? readNlCard(card).example : null);
+        const masked = maskVocabExample(card.example, word, nl ? readNlCard(card).example : null);
+        task.maskedParts = nl ? NlMarkup.displayParts(masked) : masked;
         task.exampleRu = card.exampleRu || card.ru;
         task.speechText = card.example || card.word;
       }
@@ -2560,11 +2553,12 @@
       const end = start + match[2].length;
       const result = [];
       let offset = 0;
-      for (const { text, role } of parts) {
+      for (const part of parts) {
+        const { text } = part;
         const next = offset + text.length;
-        if (offset < start) result.push({ text: text.slice(0, start - offset), role });
+        if (offset < start) result.push({ ...part, text: text.slice(0, start - offset) });
         if (offset <= start && start < next) result.push(blank);
-        if (next > end) result.push({ text: text.slice(Math.max(0, end - offset)), role });
+        if (next > end) result.push({ ...part, text: text.slice(Math.max(0, end - offset)) });
         offset = next;
       }
       return result;
@@ -2647,13 +2641,14 @@
 
     function revealVerbPhrase(task, chosenOption = '', isCorrect = false) {
       const highlightedPhrase = renderVerbPhraseHtml(task);
+      const answer = state.lang === 'nl' ? NlMarkup.verbFormatter(task.verb.lemma)(task.answer) : escapeHtml(task.answer);
       document.getElementById('prompt-main').innerHTML = highlightedPhrase;
       const detailEl = document.getElementById('prompt-feedback-detail');
       if (!detailEl) return;
 
       detailEl.innerHTML = `
         <div class="flex flex-wrap items-center gap-2 mb-1">
-          <span>Эталон: <span class="target-highlight">${escapeHtml(task.answer)}</span></span>
+          <span>Эталон: <span class="verb-action target-highlight">${answer}</span></span>
           ${!isCorrect && chosenOption ? `<span style="color: var(--err-text);">Ваш ответ: <strong>${escapeHtml(chosenOption)}</strong></span>` : ''}
         </div>
         <div class="leading-relaxed">${highlightedPhrase}</div>
@@ -2819,11 +2814,12 @@
         const f = task.verb.forms || {};
         if (state.lang === 'nl') {
           const aux = formatAuxiliaryLabel(task.verb.auxiliary);
+          const form = NlMarkup.verbFormatter(task.verb.lemma);
           detailEl.innerHTML = `
-            <div><strong>${escapeHtml(plainTerm(task.verb.lemma))}</strong> — ${escapeHtml(task.verb.ru)} <span class="meta-badge meta-badge-aux">aux: ${escapeHtml(aux)}</span></div>
-            <div class="mt-1">OTT (${escapeHtml(task.pronounLabel)}): <span class="target-highlight">${escapeHtml(task.fields[0]?.expected || '')}</span> ·
-            OVT: <span class="target-highlight">${escapeHtml(f.pastSg || '')}</span> / <span class="target-highlight">${escapeHtml(f.pastPl || '')}</span> ·
-            Voltooid deelwoord: <span class="aux-highlight">${escapeHtml(aux)}</span> <span class="target-highlight">${escapeHtml(f.participle || '')}</span></div>
+            <div><strong>${form(plainTerm(task.verb.lemma))}</strong> — ${escapeHtml(task.verb.ru)} <span class="meta-badge meta-badge-aux">aux: ${escapeHtml(aux)}</span></div>
+            <div class="mt-1">OTT (${escapeHtml(task.pronounLabel)}): <span class="verb-action target-highlight">${form(task.fields[0]?.expected || '')}</span> ·
+            OVT: <span class="verb-action target-highlight">${form(f.pastSg || '')}</span> / <span class="verb-action target-highlight">${form(f.pastPl || '')}</span> ·
+            Voltooid deelwoord: <span class="verb-action aux-highlight">${form(aux)}</span> <span class="verb-action target-highlight">${form(f.participle || '')}</span></div>
           `;
         } else {
           detailEl.innerHTML = `
@@ -3156,6 +3152,7 @@
       verbs.forEach((verb) => {
         if (!verb || typeof verb !== 'object') return;
         const rowForms = getVerbFormsForTab(verb, activeTab, state.lang);
+        const form = state.lang === 'nl' ? NlMarkup.verbFormatter(verb.lemma) : escapeHtml;
         const col1Metrics = formatVerbFormMetricsCompact(verb, rowForms.col1FormKey, scheduler, now, state.lang);
         const col2Metrics = formatVerbFormMetricsCompact(verb, rowForms.col2FormKey, scheduler, now, state.lang);
         const col3Metrics = state.lang === 'nl'
@@ -3170,15 +3167,15 @@
         tr.style.borderBottom = '1px solid var(--border-subtle)';
         tr.innerHTML = `
           <td class="py-2 px-2 align-top">
-            <div class="font-semibold">${escapeHtml(rowForms.col1)}${auxBadgeHtml}</div>
+            <div class="font-semibold">${form(rowForms.col1)}${auxBadgeHtml}</div>
             <div class="text-[10px] leading-tight mt-0.5" style="color: var(--text-muted);">${escapeHtml(col1Metrics)}</div>
           </td>
           <td class="py-2 px-2 align-top">
-            <div>${escapeHtml(rowForms.col2)}</div>
+            <div>${form(rowForms.col2)}</div>
             <div class="text-[10px] leading-tight mt-0.5" style="color: var(--text-muted);">${escapeHtml(col2Metrics)}</div>
           </td>
           <td class="py-2 px-2 align-top">
-            <div>${escapeHtml(rowForms.col3)}</div>
+            <div>${form(rowForms.col3)}</div>
             <div class="text-[10px] leading-tight mt-0.5" style="color: var(--text-muted);">${escapeHtml(col3Metrics)}</div>
           </td>
         `;
@@ -3770,7 +3767,7 @@
         if (mainEl) {
           if (state.lang === 'nl') {
             const lemma = NlMarkup.read(verb.lemma || verb.forms?.v1);
-            mainEl.innerHTML = NlMarkup.html(NlMarkup.parts(lemma || [])) + ' — ' + escapeHtml(verb.ru);
+            mainEl.innerHTML = NlMarkup.html(NlMarkup.displayParts(NlMarkup.parts(lemma || []))) + ' — ' + escapeHtml(verb.ru);
           } else mainEl.textContent = verb.lemma + ' — ' + verb.ru;
         }
         if (subEl) {
@@ -3785,7 +3782,8 @@
             const segments = NlMarkup.read(source);
             if (!segments?.length) continue;
             const index = variantIndex(segments, { pronoun: task.pronounGroup, number: ex.slot || ex.person });
-            subEl.innerHTML = 'Пример: ' + NlMarkup.html(NlMarkup.parts(segments, index));
+            const parts = NlMarkup.displayParts(NlMarkup.parts(segments, index), { lemma: NlMarkup.clean(verb.lemma) });
+            subEl.innerHTML = 'Пример: ' + NlMarkup.html(parts);
             break;
           }
         }
@@ -3882,7 +3880,7 @@
         if (state.lang === 'nl') {
           const view = readNlCard(card);
           if (mainEl) mainEl.innerHTML = NlMarkup.html(view.parts);
-          if (subEl) subEl.innerHTML = NlMarkup.html(NlMarkup.parts(view.example || []));
+          if (subEl) subEl.innerHTML = NlMarkup.html(NlMarkup.displayParts(NlMarkup.parts(view.example || [])));
         } else {
           if (mainEl) mainEl.textContent = card.word;
           if (subEl) subEl.textContent = card.example || '';
@@ -3970,7 +3968,7 @@
 
         row.innerHTML = `
           <div class="min-w-0 flex-1">
-            <div class="font-semibold truncate">${escapeHtml(card.emoji || '📘')} ${escapeHtml(plainTerm(card.word))}</div>
+            <div class="font-semibold truncate">${escapeHtml(card.emoji || '📘')} ${state.lang === 'nl' ? NlMarkup.html(readNlCard(card).parts) : escapeHtml(card.word)}</div>
             <div class="truncate" style="color: var(--text-muted);">${escapeHtml(card.ru || '')}</div>
             <div class="text-[11px] mt-0.5 flex flex-wrap gap-x-2" style="color: var(--text-muted);">
               <span>👁 Узнавание: ${escapeHtml(formatContourSummary(rec))}</span>
@@ -4248,6 +4246,7 @@
 
     async function initApp() {
       loadTrainerPreferences();
+      document.getElementById('nlGrammarLegend').innerHTML = NlMarkup.legendHtml();
       bindEvents();
 
       if ('speechSynthesis' in window) {

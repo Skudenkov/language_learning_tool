@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Irreguliere verba</title>
+  <link rel="stylesheet" href="nl-grammar.css" />
   <script src="nl-markup.js"></script>
   <script src="shared.js"></script>
   <script src="firebase-client.js"></script>
@@ -104,6 +105,15 @@
   try { savedColumns = JSON.parse(localStorage.getItem('irreguliere-verba-columns') || 'null'); } catch (_error) { savedColumns = null; }
   const state = { number: 'singularis', person: 'ik', verbs: [], filter: 'all', columns: Array.isArray(savedColumns) ? savedColumns : defaultColumns };
   const esc = window.escapeHtml;
+  const trainerKey = 'language_learning_trainer_preferences_v1';
+  function syncPalette() {
+    const prefs = LanguageLearningShared.readStorage(trainerKey);
+    document.documentElement.classList.toggle('nl-grammar', prefs?.nlGrammarHighlight === true);
+  }
+  syncPalette();
+  window.addEventListener('storage', event => {
+    if (event.key === trainerKey || event.key === null) syncPalette();
+  });
   const text = (value, fallback = '—') => String(value ?? '').trim() || fallback;
   const formsOf = v => (v && typeof v.forms === 'object' ? v.forms : v);
   const lemmaOf = v => NlMarkup.clean(v.lemma || formsOf(v)?.v1 || '');
@@ -130,7 +140,14 @@
       const past = state.number === 'singularis'
         ? form(v, 'pastSg', 'imperfectumSg', 'ovtSg', 'ovt:sg')
         : form(v, 'pastPl', 'imperfectumPl', 'ovtPl', 'ovt:pl');
-      const values = { lemma: `<strong>${esc(text(lemmaOf(v)))}</strong>`, ru: esc(text(v.ru || v.translation)), present: esc(text(present(v))), perfectum: esc(text(form(v, 'participle', 'perfectum', 'voltooidDeelwoord', 'v3'))), imperfectum: esc(text(past)) };
+      const renderForm = NlMarkup.verbFormatter(v.lemma || formsOf(v)?.v1);
+      const values = {
+        lemma: `<strong>${renderForm(text(lemmaOf(v)))}</strong>`,
+        ru: esc(text(v.ru || v.translation)),
+        present: renderForm(text(present(v))),
+        perfectum: renderForm(text(form(v, 'participle', 'perfectum', 'voltooidDeelwoord', 'v3'))),
+        imperfectum: renderForm(text(past))
+      };
       return `<tr>${columns.map(c => `<td>${values[c.id]}</td>`).join('')}</tr>`;
     }).join('');
   }
