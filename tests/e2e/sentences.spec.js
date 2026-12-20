@@ -202,7 +202,37 @@ test('Письмо без карточек и повтор правила пос
   await action.click();
   await expect(status).toContainText('пройдены');
 });
-for (const title of ['Sch3 • Een dag uit mijn leven', 'Sch4 • Wie was dat?', 'Mond4 • Helemaal zen', 'Mond4']) {
+test('Уроки идут по учебнику, пустые недоступны, варианты названия объединены', async ({ page, mockBackend }) => {
+  const tasks = ['Мой урок', '  ', 'Hoofdstuk 7 · De dag van een vrijwilliger', '4 Mond (2.1)', 'Scr3 · Een dag uit mijn leven', '3 Schrif (2.1)']
+    .map((source, i) => ({ ...catalog[i], source }));
+  await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: tasks }));
+  await page.goto('/trainer.html');
+  await page.locator('#open-sentences').click();
+  const course = page.locator('#sentence-course');
+  const textbook = ['Mond', 'Schrif'].flatMap(type =>
+    Array.from({ length: 12 }, (_, i) => `${i + 1} ${type} (2.1)`));
+  await expect(course.locator('option')).toHaveText([...textbook, 'Мой урок', 'Базовые конструкции']);
+  await expect(course.locator('option:enabled')).toHaveText(['4 Mond (2.1)', '3 Schrif (2.1)', 'Мой урок', 'Базовые конструкции']);
+  await expect(course).toHaveValue('4 Mond (2.1)');
+  await expect(page.locator('#sentence-progress')).toContainText('1 / 1');
+  await course.selectOption('3 Schrif (2.1)');
+  await expect(page.locator('#sentence-progress')).toContainText('1 / 3');
+  for (const [title, index] of [['Мой урок', 0], ['Базовые конструкции', 1]]) {
+    await course.selectOption(title);
+    await expect(page.locator('#sentence-prompt')).toHaveText(tasks[index].build.prompt);
+  }
+});
+
+test('Без доступных заданий тренировка не запускается', async ({ page, mockBackend }) => {
+  await page.goto('/trainer.html');
+  await page.locator('#open-sentences').click();
+  await expect(page.locator('#sentence-status')).toContainText('пока нет заданий');
+  await expect(page.locator('#sentence-course')).toBeDisabled();
+  await expect(page.locator('#sentence-mode')).toBeDisabled();
+  await expect(page.locator('#sentence-action')).toBeHidden();
+});
+
+for (const title of ['3 Schrif (2.1)', '4 Schrif (2.1)', '4 Mond (2.1)', '6 Mond (2.1)']) {
   test(title + ': обе стадии всех заданий', async ({ page, mockBackend }) => {
     test.setTimeout(90000);
     await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: catalog }));
@@ -214,14 +244,14 @@ for (const title of ['Sch3 • Een dag uit mijn leven', 'Sch4 • Wie was dat?',
     expect(tasks.length).toBeGreaterThanOrEqual(9);
     const action = page.locator('#sentence-action');
     for (const { build, write } of tasks) {
-      await expect(page.locator('#sentence-prompt')).toHaveText(build.prompt);
+      await expect(page.locator('#sentence-prompt')).toHaveText([build.prompt, build.instruction].filter(Boolean).join(' '));
       for (const token of build.answers[0].split(' ')) {
         await page.locator('#sentence-bank').getByRole('button', { name: token, exact: true }).first().click();
       }
       await action.click();
       await expect(page.locator('#sentence-status')).toHaveText('Верно!');
       await action.click();
-      await expect(page.locator('#sentence-prompt')).toHaveText(write.prompt);
+      await expect(page.locator('#sentence-prompt')).toHaveText([write.prompt, write.instruction].filter(Boolean).join(' '));
       await page.locator('#sentence-input').fill(write.answers.at(-1).replaceAll('’', "'"));
       await action.click();
       await expect(page.locator('#sentence-status')).toHaveText('Верно!');
@@ -279,7 +309,7 @@ test('Старое название, пропуск и три попытки п�
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
   await page.goto('/trainer.html');
   await page.locator('#open-sentences').click();
-  await expect(page.locator('#sentence-course option:checked')).toHaveText('Mond4');
+  await expect(page.locator('#sentence-course option:checked')).toHaveText('6 Mond (2.1)');
   const skip = page.getByRole('button', { name: '🤷 Не знаю', exact: true });
   const action = page.locator('#sentence-action');
   await skip.click();

@@ -10,12 +10,6 @@
   const ruleButton = el('sentence-rule');
   const explanation = el('sentence-explanation');
   let mistakes = 0;
-  const titles = new Map([
-    ['H3 • Een dag uit mijn leven', 'Sch3 • Een dag uit mijn leven'],
-    ['H4 • Wie was dat?', 'Sch4 • Wie was dat?'],
-    ['H4 • Helemaal zen', 'Mond4 • Helemaal zen'],
-    ['H6 • Artiesten in', 'Mond4']
-  ]);
   const status = el('sentence-status');
   const normalize = text => text.normalize('NFC').toLowerCase().replace(/[’‘]/g, "'").replace(/[.,!?]/g, '').trim().replace(/\s+/g, ' ');
   const course = el('sentence-course');
@@ -23,7 +17,7 @@
   const retry = new Set();
   let catalog = [];
   course.onchange = () => {
-    lessons = catalog.filter(item => (item.source || 'Базовые конструкции') === course.value);
+    lessons = catalog.filter(item => item.source === course.value);
     const rules = lessons.filter(item => item.rule?.prompt && item.rule.answers?.length);
     mode.querySelector('[value="rule"]').disabled = !rules.length;
     if (mode.value === 'rule' && !rules.length) mode.value = 'guided';
@@ -350,10 +344,21 @@
       catalog = (Array.isArray(data) ? data : []).filter(lesson =>
         [lesson?.build, lesson?.write].every(task => typeof task?.prompt === 'string' && typeof task.hint === 'string' &&
           Array.isArray(task.answers) && task.answers.length && task.answers.every(a => typeof a === 'string' && a.trim())));
-      catalog = catalog.map(item => ({ ...item, build: readBuild(item.build), source: titles.get(item.source) || item.source }));
+      catalog = catalog.map(item => ({
+        ...item, build: readBuild(item.build),
+        source: LessonCatalog.normalize(item.source) || LessonCatalog.basic
+      }));
+      const available = new Set(catalog.map(item => item.source));
+      // Keep the textbook order even if tasks arrived out of order. Unlisted
+      // and unassigned collections remain accessible after the numbered lessons.
+      for (const title of new Set([...LessonCatalog.lessons, ...available])) {
+        const option = new Option(title, title);
+        option.disabled = !available.has(title);
+        course.add(option);
+      }
       if (!catalog.length) { status.textContent = 'В словаре пока нет заданий на конструкции.'; return; }
-      for (const title of new Set(catalog.map(item => item.source || 'Базовые конструкции'))) course.add(new Option(title, title));
       mode.disabled = course.disabled = false;
+      course.value = course.querySelector('option:enabled').value;
       course.onchange();
     } catch {
       if (current === request) status.textContent = 'Не удалось загрузить задания. Проверь подключение и открой режим снова.';

@@ -29,7 +29,8 @@ test('NL: словарная разметка сохраняется в JSON, CS
   const item = { word: '{Subject:leraar}', example: '{Subject:Onze} [target:{Subject:leraar}] {IrregularVerb:is} "goed", toch?', ru: 'учитель', lesson: '1 Mond (2.1)' };
   await page.locator('#btn-add-row').click();
   await expect(page.locator('#f-lesson')).toHaveValue('');
-  for (const [field, value] of Object.entries(item)) await page.locator('#f-' + field).fill(value);
+  for (const field of ['word', 'example', 'ru']) await page.locator('#f-' + field).fill(item[field]);
+  await page.locator('#f-lesson').selectOption(item.lesson);
   await page.locator('#edit-form button[type=submit]').click();
   await expect(page.locator('#table-body')).toContainText('Onze leraar is "goed", toch?');
   await expect(page.getByRole('columnheader', { name: 'Урок', exact: true })).toBeVisible();

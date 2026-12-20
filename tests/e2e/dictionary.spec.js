@@ -55,7 +55,7 @@ test.describe('dictionary UI/E2E', () => {
     expect(payload.words).toMatchObject(words);
     await page.locator('#table-body [data-action="edit"]').first().click();
     await expect(page.locator('#f-lesson')).toHaveValue('1 Mond (2.1)');
-    await page.locator('#f-lesson').fill('');
+    await page.locator('#f-lesson').selectOption('');
     await page.locator('#edit-form button[type=submit]').click();
     await page.locator('#btn-push-tab').click();
     await expect(page.locator('#conn-status')).toContainText('сохранён');
@@ -65,6 +65,49 @@ test.describe('dictionary UI/E2E', () => {
     await expect(page.getByRole('cell', { name: '1 Mond (2.1)', exact: true })).toHaveCount(273);
     await page.locator('#btn-add-row').click();
     await expect(page.locator('#f-lesson')).toHaveValue('');
+  });
+
+  test('общий список из 24 уроков, перенос старых названий и выбор урока без заданий', async ({ page }) => {
+    const titles = ['Mond', 'Schrif'].flatMap(track =>
+      Array.from({ length: 12 }, (_, i) => `${i + 1} ${track} (2.1)`));
+    await expect(page.locator('#conn-status')).toContainText('Загружено');
+    await page.locator('[data-tab="nl-ru"]').click();
+    await page.locator('#table-body [data-action="edit"]').first().click();
+    await expect(page.locator('select#f-lesson option')).toHaveText(['Без урока', ...titles]);
+    await page.locator('#f-lesson').selectOption('12 Schrif (2.1)');
+    await page.locator('#edit-form button[type=submit]').click();
+    await expect(page.locator('#table-body tr').first()).toContainText('12 Schrif (2.1)');
+
+    await page.locator('[data-tab="sentences-nl"]').click();
+    const sources = ['Scr3 · Een dag uit mijn leven', undefined, 'Scr4 · Wie was dat?',
+      'M4 · Helemaal zen', 'M6 · Artiesten in beeld', 'Hoofdstuk 7 · De dag van een vrijwilliger'];
+    const tasks = sources.map((source, i) => {
+      const task = { prompt: 'Я читаю ' + i, answers: ['Ik lees.'], hint: '' };
+      return { source, build: task, write: task, topic: 'Тема ' + i };
+    });
+    await page.setInputFiles('#file-import', jsonFile(tasks));
+    await expect(page.locator('#filter-select option')).toHaveText([
+      'Все уроки', '4 Mond (2.1)', '6 Mond (2.1)', '3 Schrif (2.1)', '4 Schrif (2.1)', 'Базовые конструкции'
+    ]);
+    await page.locator('#filter-select').selectOption('3 Schrif (2.1)');
+    await expect(page.locator('#table-body tr')).toHaveText([/Тема 0/, /Тема 5/]);
+    await page.locator('#table-body [data-action="edit"]').first().click();
+    await expect(page.locator('select#f-source option')).toHaveText(['Базовые конструкции', ...titles]);
+    await expect(page.locator('#f-source')).toHaveValue('3 Schrif (2.1)');
+    await page.locator('#btn-edit-meta-names').click();
+    await expect(page.locator('select#meta-edit-source option')).toHaveText(['Базовые конструкции', ...titles]);
+    await page.locator('#meta-edit-source').selectOption('7 Mond (2.1)');
+    await page.locator('#btn-save-meta-modal').click();
+    await page.locator('#btn-cancel-modal').click();
+    await page.locator('#table-body [data-action="edit"]').first().click();
+    await expect(page.locator('#f-source')).toHaveValue('3 Schrif (2.1)');
+    await page.locator('#f-source').selectOption('12 Mond (2.1)');
+    await page.locator('#edit-form button[type=submit]').click();
+    await expect(page.locator('#table-body tr')).toHaveText([/Тема 5/]);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dict_table_utility_v2')).data['sentences-nl']);
+    expect(saved.map(item => item.source)).toEqual([
+      '12 Mond (2.1)', undefined, '4 Schrif (2.1)', '4 Mond (2.1)', '6 Mond (2.1)', '3 Schrif (2.1)'
+    ]);
   });
 
   test('кнопка пополнения: чужой раздел и одни дубли не меняют вкладку', async ({ page }) => {

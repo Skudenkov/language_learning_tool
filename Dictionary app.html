@@ -335,8 +335,8 @@
       </div>
       <div class="flex flex-col gap-3">
         <label class="flex flex-col gap-1 text-xs font-semibold">
-          <span>Урок (source)</span>
-          <input id="meta-edit-source" type="text" class="soft-input rounded-xl px-3 py-2 text-sm font-normal" />
+          <span id="meta-source-label">Урок</span>
+          <select id="meta-edit-source" class="input-field rounded-xl px-3 py-2 text-sm font-normal"></select>
         </label>
         <label class="flex flex-col gap-1 text-xs font-semibold">
           <span>Тема (topic)</span>
@@ -457,6 +457,7 @@
       sentenceEtag: null,
       sentencePath: '',
       sentenceRevision: 0,
+      pendingMetaEdits: [],
       dirtyTabs: {},
       editingIndex: null
     };
@@ -837,7 +838,7 @@
             const list = parsed.data[tabKey];
             if (Array.isArray(list)) {
               if (meta.kind === 'sentences') {
-                state.data[tabKey] = list;
+                state.data[tabKey] = list.map(normalizeSentenceSource);
                 if (parsed.sentenceDraft) {
                   state.sentencePath = parsed.sentenceDraft.path || '';
                   state.sentenceEtag = parsed.sentenceDraft.etag || null;
@@ -928,7 +929,7 @@
             const lessons = await res.json();
             if (lessons !== null && !Array.isArray(lessons)) throw new Error('В узле Sentence_tasks_nl ожидался массив заданий.');
             if (state.sentenceRevision !== sentenceRevision) return;
-            state.data[tabKey] = lessons || [];
+            state.data[tabKey] = (lessons || []).map(normalizeSentenceSource);
             state.sentenceEtag = res.headers.get('ETag');
             state.sentencePath = fullUrl.split('?')[0];
             delete state.dirtyTabs[tabKey];
@@ -1094,9 +1095,9 @@
       const filtered = indexed.filter(({ item }) => {
         if (meta.kind === 'sentences') {
           if (!item) return false;
-          const source = item.source || 'Базовые конструкции';
+          const source = item.source || LessonCatalog.basic;
           if (state.filter !== 'all' && source !== state.filter) return false;
-          return !q || JSON.stringify({ ...item, build: cleanBuild(item.build) }).toLowerCase().includes(q);
+          return !q || JSON.stringify({ ...item, source, build: cleanBuild(item.build) }).toLowerCase().includes(q);
         }
         if (meta.kind === 'vocab') {
           if (state.filter !== 'all' && item.category !== state.filter) return false;
@@ -1184,8 +1185,10 @@
 
       if (meta.kind === 'sentences') {
         sel.add(new Option('Все уроки', 'all'));
-        const sources = new Set(state.data[state.activeTab].filter(Boolean).map(item => item.source || 'Базовые конструкции'));
-        for (const source of sources) sel.add(new Option(source, source));
+        const sources = new Set(state.data[state.activeTab].filter(Boolean).map(item => item.source || LessonCatalog.basic));
+        for (const source of new Set([...LessonCatalog.lessons, ...sources])) {
+          if (sources.has(source)) sel.add(new Option(source, source));
+        }
       } else if (meta.kind === 'vocab') {
         const cats = new Set(TOPIC_CATEGORIES);
         (state.data[state.activeTab] || []).forEach((c) => {
@@ -1248,7 +1251,7 @@
         tbody.innerHTML = rows.map(({ item, idx }) => `
           <tr style="border-bottom:1px solid var(--border-subtle)">
             <td class="py-2.5 px-3">${idx + 1}</td>
-            <td class="py-2.5 px-3">${escapeHtml(item.source || 'Базовые конструкции')}<br><strong>${escapeHtml(item.topic)}</strong></td>
+            <td class="py-2.5 px-3">${escapeHtml(item.source || LessonCatalog.basic)}<br><strong>${escapeHtml(item.topic)}</strong></td>
             <td class="py-2.5 px-3">${formatBuildHtml(item.build)}</td>
             <td class="py-2.5 px-3">${escapeHtml(item.write?.prompt)}<br><span style="color:var(--text-muted)">${escapeHtml(item.write?.answers?.[0])}</span></td>
             <td class="py-2.5 px-3 whitespace-nowrap">
@@ -1596,6 +1599,21 @@
 
     const SENTENCE_STAGES = { build: 'Сборка', write: 'Письмо', rule: 'Вспомни правило' };
 
+    function normalizeSentenceSource(item) {
+      if (!item?.source) return item;
+      const source = LessonCatalog.normalize(item.source);
+      return source === item.source ? item : { ...item, source };
+    }
+
+    function lessonOptions(current, emptyLabel = 'Без урока') {
+      // Keep an imported, non-catalog value only on its own record.
+      const values = new Set(['', ...LessonCatalog.lessons]);
+      if (current) values.add(current);
+      return Array.from(values, value =>
+        `<option value="${escapeHtml(value)}"${value === current ? ' selected' : ''}>${escapeHtml(value || emptyLabel)}</option>`
+      ).join('');
+    }
+
     function sentenceField(id, label, value, rows = 1, required = false) {
       const attrs = `id="f-${id}" class="input-field rounded-xl px-3 py-2 text-sm" ${required ? 'required' : ''}`;
       const control = rows > 1
@@ -1641,10 +1659,12 @@
           ${options.map(opt => `<option value="${escapeHtml(opt)}"${opt === cur ? ' selected' : ''}>${opt ? escapeHtml(opt) : '—'}</option>`).join('')}
         </select>`;
       };
-      const sourceOptions = collectOptions('source', lesson.source);
+      const source = lesson.source === LessonCatalog.basic ? '' : lesson.source;
       const topicOptions = collectOptions('topic', lesson.topic);
       fields.innerHTML = `<div class="grid sm:grid-cols-2 gap-3">
-        <label class="flex flex-col gap-1 text-xs font-semibold"><span>Урок</span>${renderSelect('source', sourceOptions, lesson.source)}</label>
+        <label class="flex flex-col gap-1 text-xs font-semibold"><span>Урок</span>
+          <select id="f-source" class="input-field rounded-xl px-3 py-2 text-sm font-normal w-full">${lessonOptions(source, LessonCatalog.basic)}</select>
+        </label>
         <label class="flex flex-col gap-1 text-xs font-semibold"><span>Тема</span><div class="flex items-center gap-2">${renderSelect('topic', topicOptions, lesson.topic)}<button id="btn-edit-meta-names" type="button" class="soft-input rounded-xl px-3 py-2 text-sm shrink-0 cursor-pointer" title="Редактировать названия source и topic" aria-label="Редактировать названия source и topic">✏️</button></div></label>
       </div>${sections.join('')}`;
       const metaModal = document.getElementById('meta-edit-modal');
@@ -1655,7 +1675,11 @@
       };
       const openMetaModal = () => {
         if (!metaModal) return;
-        document.getElementById('meta-edit-source').value = document.getElementById('f-source').value;
+        const selectedSource = document.getElementById('f-source').value;
+        document.getElementById('meta-source-label').textContent = selectedSource
+          ? `Перенести все задания из «${selectedSource}» в урок`
+          : 'Урок для этого задания';
+        document.getElementById('meta-edit-source').innerHTML = lessonOptions(selectedSource, LessonCatalog.basic);
         document.getElementById('meta-edit-topic').value = document.getElementById('f-topic').value;
         metaModal.classList.remove('hidden');
         metaModal.classList.add('flex');
@@ -1679,17 +1703,9 @@
         const oldTopic = document.getElementById('f-topic').value.trim();
         const newSource = document.getElementById('meta-edit-source').value.trim();
         const newTopic = document.getElementById('meta-edit-topic').value.trim();
-        const items = state.data[state.activeTab] || [];
-        if (oldSource && newSource !== oldSource) {
-          for (const item of items) {
-            if (String(item?.source ?? '').trim() === oldSource) item.source = newSource;
-          }
-        }
-        if (oldTopic && newTopic !== oldTopic) {
-          for (const item of items) {
-            if (String(item?.topic ?? '').trim() === oldTopic) item.topic = newTopic;
-          }
-        }
+        // The parent editor can still be cancelled or fail validation.
+        if (oldSource && newSource !== oldSource) state.pendingMetaEdits.push(['source', oldSource, newSource]);
+        if (oldTopic && newTopic !== oldTopic) state.pendingMetaEdits.push(['topic', oldTopic, newTopic]);
         applySelectValue('f-source', newSource);
         applySelectValue('f-topic', newTopic);
         closeMetaModal();
@@ -1707,9 +1723,8 @@
     function readSentenceEditor(existing) {
       const value = id => document.getElementById(`f-${id}`).value.trim();
       const lesson = { ...existing };
-      for (const name of ['source', 'topic']) {
-        if (!existing || value(name) !== String(existing[name] ?? '').trim()) lesson[name] = value(name);
-      }
+      if ((value('source') || LessonCatalog.basic) !== (existing?.source || LessonCatalog.basic)) lesson.source = value('source');
+      if (!existing || value('topic') !== String(existing.topic ?? '').trim()) lesson.topic = value('topic');
       for (const key of Object.keys(SENTENCE_STAGES)) {
         if (key === 'rule' && !document.getElementById('f-rule-enabled').checked) {
           delete lesson.rule;
@@ -1785,7 +1800,7 @@
           </div>
           <div class="flex flex-col gap-1">
             <label for="f-lesson" class="text-xs font-medium" style="color: var(--text-muted);">Урок</label>
-            <input id="f-lesson" type="text" value="${escapeHtml(item.lesson)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            <select id="f-lesson" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm">${lessonOptions(item.lesson)}</select>
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-medium" style="color: var(--text-muted);">Пример предложения (${meta.lang.toUpperCase()}) — выделите целевое слово как <code>${meta.lang === 'nl' ? '[target:слово]' : '[[слово]]'}</code></label>
@@ -1932,6 +1947,7 @@
         modal.classList.remove('flex');
       }
       state.editingIndex = null;
+      state.pendingMetaEdits = [];
     }
 
     function parseExamplesLines(rawText, existingExamples = []) {
@@ -1961,6 +1977,13 @@
       try {
         const updated = readModalItem(meta, existing);
         validateNlMarkup(updated, meta, state.editingIndex ?? (meta.kind === 'sentences' ? list.length : 0));
+        if (meta.kind === 'sentences') {
+          for (const [field, from, to] of state.pendingMetaEdits) {
+            for (const item of list) {
+              if (String(item?.[field] ?? '').trim() === from) item[field] = to;
+            }
+          }
+        }
         if (existing) list[state.editingIndex] = updated;
         else if (meta.kind === 'sentences') list.push(updated);
         else list.unshift(updated);
@@ -2346,6 +2369,7 @@
           }
 
           if (meta.kind === 'sentences') {
+            importedItems = importedItems.map(normalizeSentenceSource);
             for (const [index, lesson] of importedItems.entries()) {
               for (const key of ['build', 'write', ...(lesson?.rule ? ['rule'] : [])]) {
                 const task = lesson?.[key];
