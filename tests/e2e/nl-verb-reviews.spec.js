@@ -1,11 +1,11 @@
 import { expect, nlVerbs, test } from './fixtures.js';
 
-async function openNlContext(page, verbs) {
+async function openNlVerbs(page, verbs, mode = 'irregular-context') {
   await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: { verbs } }));
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display: none !important; }' });
   await page.locator('[data-picker-lang="nl"]').click();
-  await page.locator('[data-picker-mode="irregular-context"]').click();
+  await page.locator(`[data-picker-mode="${mode}"]`).click();
 }
 
 async function chooseSettings(page, ...selectors) {
@@ -13,6 +13,25 @@ async function chooseSettings(page, ...selectors) {
   for (const selector of selectors) await page.locator(selector).click();
   await page.locator('#btn-close-drawer').click();
 }
+
+test('NL spelling asks only for OTT and OVT when a verb has no perfectum', async ({ page, mockBackend }) => {
+  const zullen = {
+    id: 'zullen', lemma: '{IrregularVerb:zullen}', ru: 'вспомогательный глагол будущего времени',
+    hasPerfectum: false,
+    forms: { v1: 'zullen', presIk: 'zal', presJij: 'zult', presU: 'zult', presHij: 'zal',
+      presWij: 'zullen', presZijPl: 'zullen', pastSg: 'zou', pastPl: 'zouden' }
+  };
+  await openNlVerbs(page, [zullen], 'irregular');
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('#nl-pronoun-filter').selectOption('wij');
+  await page.locator('#btn-close-drawer').click();
+
+  await expect(page.locator('#irregular-inputs-grid input')).toHaveCount(2);
+  await page.locator('#irr-input-ott').fill('zullen');
+  await page.locator('#irr-input-ovt').fill('zouden');
+  await page.locator('#btn-check-irregular').click();
+  await expect(page.locator('#status-banner')).toHaveText('Все формы верны!');
+});
 
 test('NL context counts and schedules available forms, not individual examples', async ({ page, mockBackend }) => {
   const now = Date.now();
@@ -33,7 +52,7 @@ test('NL context counts and schedules available forms, not individual examples',
       'ott:wij_jullie_zij': { recognition: { ...review, due: now + 3600000 } }
     } }
   };
-  await openNlContext(page, [verb]);
+  await openNlVerbs(page, [verb]);
   const newCount = page.locator('#count-new');
   const dueCount = page.locator('#count-due');
   await expect(newCount).toHaveText('2');
@@ -70,7 +89,7 @@ test('NL person selection distinguishes fixed subjects and resolves paired prono
   const hebben = { id: 'hebben', lemma: 'hebben', forms: { presJij: 'hebt', presU: 'heeft' }, examples: [
     { tense: 'ott', person: 'jij/u', nl: '((Jij|U)) [[hebt|heeft]] tijd.' }
   ] };
-  await openNlContext(page, [komen, hebben]);
+  await openNlVerbs(page, [komen, hebben]);
   const prompt = page.locator('#prompt-main');
   const count = page.locator('#count-new');
   await chooseSettings(page, '[data-context-person="jij"]');
@@ -107,7 +126,7 @@ test('NL easy uses other verbs in the matching form; hard restores spelling dist
     { lemma: 'koken', forms: { presIk: 'kook', pastPl: 'kookten', participle: 'gekookt' } },
     { lemma: 'zingen', forms: { presIk: 'zing', pastPl: 'zongen', participle: 'gezongen' } }
   ].map(verb => ({ ...verb, id: verb.lemma, auxiliary: ['hebben'] }));
-  await openNlContext(page, [werken, ...others]);
+  await openNlVerbs(page, [werken, ...others]);
 
   const options = page.locator('#choices-container button');
   const expectChoices = async values => expect((await options.allTextContents()).sort()).toEqual([...values].sort());

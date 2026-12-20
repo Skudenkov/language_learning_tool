@@ -382,20 +382,6 @@
       'irr-fr': { kind: 'verbs', lang: 'fr', speechLang: 'fr-FR', label: 'Глаголы FR', node: 'Irregular_verbs_fr', arrayKey: 'verbs' }
     };
 
-    const VERB_FORM_KEYS_BY_LANG = {
-      nl: [
-        'ott:ik',
-        'ott:jij_u',
-        'ott:hij_zij_het',
-        'ott:wij_jullie_zij',
-        'ovt:sg',
-        'ovt:pl',
-        'perfectum:perfectum'
-      ],
-      en: ['v1', 'v2', 'v3'],
-      fr: ['v1', 'v2', 'v3']
-    };
-
     const FORM_KEY_LABELS = {
       'ott:ik': 'OTT · ik',
       'ott:jij_u': 'OTT · jij/u',
@@ -420,6 +406,17 @@
       { key: 'ovt-pl', formKey: 'ovt:pl', tense: 'ovt', person: 'pl', label: 'OVT · мн. число (pl)', hint: 'Gisteren [[...]] wij ...' },
       { key: 'perfectum', formKey: 'perfectum:perfectum', tense: 'perfectum', person: 'all', label: 'Perfectum (+ {{hebben/zijn}})', hint: 'Ik {{heb/ben}} ... [[ge...]].' }
     ];
+
+    // Only an explicit opt-out (e.g. zullen) changes the standard seven slots.
+    function nlExampleSlots(item) {
+      return item?.hasPerfectum === false
+        ? NL_EXAMPLE_SLOTS.filter(slot => slot.tense !== 'perfectum')
+        : NL_EXAMPLE_SLOTS;
+    }
+
+    function verbFormKeys(item, lang) {
+      return lang === 'nl' ? nlExampleSlots(item).map(slot => slot.formKey) : ['v1', 'v2', 'v3'];
+    }
 
     const TOPIC_CATEGORIES = [
       'Текст и структура',
@@ -519,7 +516,7 @@
       const f = verb.forms || {};
       return `<div>OTT (ik/jij/wij): ${[f.presIk, f.presJij, f.presWij].map(form).join(' / ')}</div>
               <div>OVT (sg/pl): ${[f.pastSg, f.pastPl].map(form).join(' / ')}</div>
-              <div>Voltooid: ${form(f.participle)}</div>`;
+              ${verb.hasPerfectum === false ? '' : `<div>Voltooid: ${form(f.participle)}</div>`}`;
     }
 
     function formatMarkedSentenceHtml(rawText, meta, context = {}) {
@@ -558,8 +555,9 @@
       const exList = Array.isArray(item.examples) ? item.examples : [];
       const issues = [];
 
-      if (exList.length < 7) {
-        issues.push(`Примеров: ${exList.length}/7`);
+      const required = nlExampleSlots(item).length;
+      if (exList.length < required) {
+        issues.push(`Примеров: ${exList.length}/${required}`);
       }
 
       const ottCount = exList.filter((e) => (e.tense || '').toLowerCase() === 'ott').length;
@@ -568,7 +566,7 @@
 
       if (ottCount < 4) issues.push(`OTT: ${ottCount}/4`);
       if (ovtCount < 2) issues.push(`OVT: ${ovtCount}/2`);
-      if (perfList.length < 1) issues.push('Нет Perfectum');
+      if (item.hasPerfectum !== false && perfList.length < 1) issues.push('Нет Perfectum');
 
       const actions = exList.map(ex => NlMarkup.read(exampleText(ex)) || []);
       const missingMain = actions.filter(parts => !parts.some(s => s.type === 'verb')).length;
@@ -640,7 +638,7 @@
      * verb.fsrs.forms[formKey] -> { recognition, spelling, lastReview }
      */
     function normalizeVerbFormsFsrs(obj, lang = 'en', fallbackPair = null, now = Date.now()) {
-      const formKeys = VERB_FORM_KEYS_BY_LANG[lang] || ['v1', 'v2', 'v3'];
+      const formKeys = verbFormKeys(obj, lang);
       const nestedFsrs = obj && obj.fsrs && typeof obj.fsrs === 'object' ? obj.fsrs : {};
       const rawForms = nestedFsrs.forms && typeof nestedFsrs.forms === 'object' ? nestedFsrs.forms : {};
 
@@ -686,11 +684,10 @@
     /**
      * Слияние поформенного FSRS при синхронизации/миграции с приоритетом более свежего lastReview по каждой форме.
      */
-    function mergeVerbFormsFsrs(existingVerbFsrs, incomingVerbFsrs, lang = 'en', now = Date.now()) {
-      const a = normalizeVerbFormsFsrs({ fsrs: existingVerbFsrs }, lang, null, now);
-      const b = normalizeVerbFormsFsrs({ fsrs: incomingVerbFsrs }, lang, a, now);
+    function mergeVerbFormsFsrs(existingVerb, incomingVerb, lang = 'en', now = Date.now()) {
+      const a = normalizeVerbFormsFsrs({ ...incomingVerb, fsrs: existingVerb.fsrs }, lang, null, now);
+      const b = normalizeVerbFormsFsrs(incomingVerb, lang, a, now);
       const allKeys = new Set([
-        ...(VERB_FORM_KEYS_BY_LANG[lang] || []),
         ...Object.keys(a.forms || {}),
         ...Object.keys(b.forms || {})
       ]);
@@ -788,7 +785,7 @@
         : [];
 
       const complete = lang === 'nl' && hasFsrsPair(obj.fsrs) &&
-        VERB_FORM_KEYS_BY_LANG.nl.every(key => hasFsrsPair(obj.fsrs.forms?.[key]));
+        verbFormKeys(obj, lang).every(key => hasFsrsPair(obj.fsrs.forms?.[key]));
       const fsrs = complete ? obj.fsrs : normalizeVerbFormsFsrs(obj, lang);
 
       return {
@@ -796,7 +793,7 @@
         id: obj.id || `irr-${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         lemma: sourceText(obj.lemma || forms.v1, lang),
         ru: String(obj.ru || '').trim(),
-        auxiliary: normalizeAuxiliaryList(obj.auxiliary, lang),
+        auxiliary: lang === 'nl' && obj.hasPerfectum === false ? undefined : normalizeAuxiliaryList(obj.auxiliary, lang),
         separablePrefix: lang === 'nl' ? obj.separablePrefix : obj.separablePrefix ?? null,
         forms,
         examples,
@@ -903,7 +900,7 @@
         if (!prev || (lang === 'nl' && JSON.stringify(prev.fsrs) === JSON.stringify(norm.fsrs))) return norm;
         return {
           ...norm,
-          fsrs: mergeVerbFormsFsrs(prev.fsrs, norm.fsrs, lang)
+          fsrs: mergeVerbFormsFsrs(prev, norm, lang)
         };
       });
     }
@@ -1061,7 +1058,7 @@
     }
 
     function renderVerbPerFormFsrsHtml(item, lang) {
-      const keys = VERB_FORM_KEYS_BY_LANG[lang] || ['v1', 'v2', 'v3'];
+      const keys = verbFormKeys(item, lang);
       const formsFsrs = item.fsrs?.forms || {};
 
       return `
@@ -1205,7 +1202,7 @@
         const opts = meta.lang === 'nl'
           ? [
               { value: 'all', label: 'Все глаголы NL' },
-              { value: 'needs-markup', label: 'Требуют разметки / не все 7 примеров' },
+              { value: 'needs-markup', label: 'Требуют разметки / не все примеры' },
               { value: 'aux-hebben', label: 'Вспомогательный: hebben' },
               { value: 'aux-zijn', label: 'Вспомогательный: zijn' },
               { value: 'no-examples', label: 'Без примеров' }
@@ -1340,16 +1337,17 @@
         tbody.innerHTML = rows.map(({ item, idx }, rowNum) => {
           const f = item.forms || {};
           const lemma = isNl ? NlMarkup.clean(item.lemma) : item.lemma;
-          const auxList = item.auxiliary || ['hebben'];
-          const auxBadgesHtml = isNl
+          const auxList = item.auxiliary || [];
+          const auxBadgesHtml = isNl && auxList.length
             ? `<div class="mt-1 flex flex-wrap gap-1">${auxList.map((a) => `
                 <span class="nl-HebbenZijn text-[11px]">${escapeHtml(a)}</span>`).join('')}</div>`
             : '';
 
           const nlIssues = isNl ? validateNlVerbExamples(item) : [];
+          const required = isNl ? nlExampleSlots(item).length : 0;
           const statusBadgeHtml = isNl
             ? (nlIssues.length === 0
-                ? `<div class="mt-1"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background: var(--ok-bg); color: var(--ok-text);">✓ 7/7 размечено</span></div>`
+                ? `<div class="mt-1"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background: var(--ok-bg); color: var(--ok-text);">✓ ${required}/${required} размечено</span></div>`
                 : `<div class="mt-1 flex flex-wrap gap-1">${nlIssues.map((iss) => `
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background: var(--warn-bg); color: var(--warn-text);">${escapeHtml(iss)}</span>`).join('')}</div>`)
             : '';
@@ -1441,9 +1439,10 @@
       renderTable();
     }
 
-    function mapNlExamplesToSlots(existingExamples = []) {
+    function mapNlExamplesToSlots(item) {
+      const existingExamples = item?.examples || [];
       const used = new Set();
-      const slots = NL_EXAMPLE_SLOTS.map(slot => {
+      const slots = nlExampleSlots(item).map(slot => {
         const index = existingExamples.findIndex((ex, i) => {
           if (used.has(i) || (ex.tense || '').toLowerCase() !== slot.tense) return false;
           const person = (ex.slot || ex.person || ex.number || '').toLowerCase().replaceAll('_', '/');
@@ -1463,7 +1462,7 @@
     }
 
     function renderPerFormFsrsEditor(item, lang) {
-      const keys = VERB_FORM_KEYS_BY_LANG[lang] || ['v1', 'v2', 'v3'];
+      const keys = verbFormKeys(item, lang);
       const formsFsrs = item.fsrs?.forms || {};
 
       return `
@@ -1528,7 +1527,7 @@
       const now = Date.now();
       const baseFsrs = lang === 'nl' && existingItem?.fsrs?.forms
         ? existingItem.fsrs : normalizeVerbFormsFsrs(existingItem || {}, lang, null, now);
-      const keys = VERB_FORM_KEYS_BY_LANG[lang] || ['v1', 'v2', 'v3'];
+      const keys = verbFormKeys(existingItem, lang);
       const nextForms = { ...(baseFsrs.forms || {}) };
 
       keys.forEach((fk) => {
@@ -1816,13 +1815,14 @@
       } else if (meta.lang === 'nl') {
         const item = existing || normalizeVerbItem({}, 'nl');
         const f = item.forms || {};
-        const auxList = item.auxiliary || ['hebben'];
+        const hasPerfectum = item.hasPerfectum !== false;
+        const auxList = item.auxiliary || [];
         const hasHebben = auxList.includes('hebben');
         const hasZijn = auxList.includes('zijn');
-        const slots = mapNlExamplesToSlots(item.examples || []);
+        const slots = mapNlExamplesToSlots(item);
 
         fieldsEl.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="grid grid-cols-1 ${hasPerfectum ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2.5">
             <div class="flex flex-col gap-1">
               <label class="text-xs font-medium" style="color: var(--text-muted);">Инфинитив (lemma) *</label>
               <input id="f-lemma" type="text" required value="${escapeHtml(item.lemma)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
@@ -1831,7 +1831,7 @@
               <label class="text-xs font-medium" style="color: var(--text-muted);">Перевод на русский *</label>
               <input id="f-ru" type="text" required value="${escapeHtml(item.ru)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
             </div>
-            <div class="flex flex-col gap-1">
+            ${hasPerfectum ? `<div class="flex flex-col gap-1">
               <label class="text-xs font-medium" style="color: var(--text-muted);">Вспомогательный глагол (верхний уровень)</label>
               <div class="flex items-center gap-3 py-2 px-3 rounded-xl soft-surface text-xs font-semibold">
                 <label class="inline-flex items-center gap-1.5 cursor-pointer">
@@ -1841,16 +1841,16 @@
                   <input id="f-aux-zijn" type="checkbox" ${hasZijn ? 'checked' : ''} /> zijn
                 </label>
               </div>
-            </div>
+            </div>` : ''}
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+          <div class="grid grid-cols-2 ${hasPerfectum ? 'sm:grid-cols-6' : 'sm:grid-cols-5'} gap-2">
             <div class="flex flex-col gap-1">
               <label class="text-[11px] font-medium" style="color: var(--text-muted);">OTT (ik)</label>
               <input id="f-pres-ik" type="text" value="${escapeHtml(f.presIk || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-[11px] font-medium" style="color: var(--text-muted);">OTT (jij/hij)</label>
+              <label class="text-[11px] font-medium" style="color: var(--text-muted);">OTT (jij${!f.presHij || f.presHij === f.presJij ? '/hij' : ''})</label>
               <input id="f-pres-jij" type="text" value="${escapeHtml(f.presJij || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
             </div>
             <div class="flex flex-col gap-1">
@@ -1865,15 +1865,15 @@
               <label class="text-[11px] font-medium" style="color: var(--text-muted);">OVT (pl)</label>
               <input id="f-past-pl" type="text" value="${escapeHtml(f.pastPl || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
             </div>
-            <div class="flex flex-col gap-1">
+            ${hasPerfectum ? `<div class="flex flex-col gap-1">
               <label class="text-[11px] font-medium" style="color: var(--text-muted);">Voltooid</label>
               <input id="f-participle" type="text" value="${escapeHtml(f.participle || '')}" class="input-field rounded-xl px-2.5 py-1.5 text-xs" />
-            </div>
+            </div>` : ''}
           </div>
 
           <div class="soft-surface rounded-2xl p-3 flex flex-col gap-2.5">
             <div class="text-xs font-semibold">
-              4 OTT + 2 OVT + 1 Perfectum · <code>[pronoun:{Subject:Ik}] [aux:{IrregularVerb:heb}] [verb:{RegularVerb:gewerkt}].</code>
+              4 OTT + 2 OVT${hasPerfectum ? ' + 1 Perfectum · <code>[pronoun:{Subject:Ik}] [aux:{IrregularVerb:heb}] [verb:{RegularVerb:gewerkt}].</code>' : ''}
             </div>
             ${slots.map((slot) => `
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
@@ -2019,15 +2019,14 @@
         const presWij = document.getElementById('f-pres-wij').value.trim();
         const pastSg = document.getElementById('f-past-sg').value.trim();
         const pastPl = document.getElementById('f-past-pl').value.trim();
-        const participle = document.getElementById('f-participle').value.trim();
+        const participle = document.getElementById('f-participle')?.value.trim();
 
         const auxArr = [];
-        if (document.getElementById('f-aux-hebben').checked) auxArr.push('hebben');
-        if (document.getElementById('f-aux-zijn').checked) auxArr.push('zijn');
-        if (auxArr.length === 0) auxArr.push('hebben');
+        if (document.getElementById('f-aux-hebben')?.checked) auxArr.push('hebben');
+        if (document.getElementById('f-aux-zijn')?.checked) auxArr.push('zijn');
 
         const examples = [...(existing?.examples || [])];
-        mapNlExamplesToSlots(examples).forEach((slot) => {
+        mapNlExamplesToSlots(existing).forEach((slot) => {
           const nlVal = document.querySelector(`[data-slot-nl="${slot.key}"]`).value;
           const ruVal = (document.querySelector(`[data-slot-ru="${slot.key}"]`)?.value || '').trim();
           if (slot.index >= 0) {
@@ -2044,7 +2043,8 @@
         const nextFsrs = collectPerFormFsrsFromModal(existing, 'nl');
 
         const previousForms = existing?.forms || {};
-        const changes = { presIk, presJij, presWij, pastSg, pastPl, participle };
+        const changes = { presIk, presJij, presWij, pastSg, pastPl };
+        if (participle !== undefined) changes.participle = participle;
         const formsChanged = !existing || NlMarkup.clean(existing.lemma) !== plainLemma ||
           Object.entries(changes).some(([key, val]) => val !== (previousForms[key] || ''));
         return normalizeVerbItem({
@@ -2131,7 +2131,7 @@
           const { presIk, presJij, presWij, pastSg, pastPl, participle, ...otherForms } = forms;
           const { forms: schedules, ...otherFsrs } = fsrs;
           lines.push([
-            id, lemma, ru, auxiliary.join('/'), presIk, presJij, presWij, pastSg, pastPl, participle,
+            id, lemma, ru, auxiliary?.join('/'), presIk, presJij, presWij, pastSg, pastPl, participle,
             JSON.stringify(examples), JSON.stringify(schedules),
             JSON.stringify({ ...extra, forms: otherForms, fsrs: otherFsrs })
           ].map(escCsv).join(','));
@@ -2321,7 +2321,7 @@
                     ...extra, id: o.id,
                     lemma: o.lemma,
                     ru: o.ru,
-                    auxiliary: o.auxiliary ? o.auxiliary.split('/').map((s) => s.trim()) : ['hebben'],
+                    auxiliary: o.auxiliary,
                     forms: {
                       // Older files only had six form columns. For new files do
                       // not synthesize missing forms or replace 'hij is' by 'hij bent'.

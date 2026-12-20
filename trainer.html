@@ -1247,6 +1247,7 @@
       let earliestDue = Infinity;
 
       specs.forEach((spec) => {
+        if (verb.hasPerfectum === false && spec.key === 'perfectum:perfectum') return;
         const c = getVerbFormFsrsContour(verb, spec.key, track, lang, nowMs);
         if (c.status === 'new' || (c.reps || 0) === 0) {
           hasNew = true;
@@ -2550,7 +2551,7 @@
               expected: participle,
               acceptedPrefixes: auxList
             }
-          ],
+          ].filter(field => field.key !== 'participle' || verb.hasPerfectum !== false),
           speechText: `${verb.lemma || f.v1 || ''}. ${presByGroup[chosenGroup] || ''}. ${f.pastSg || ''}. ${auxList[0] || ''} ${participle || ''}`
         };
       }
@@ -2866,10 +2867,10 @@
           const aux = formatAuxiliaryLabel(task.verb.auxiliary);
           const form = NlMarkup.verbFormatter(task.verb.lemma);
           detailEl.innerHTML = `
-            <div><strong>${form(plainTerm(task.verb.lemma))}</strong> — ${escapeHtml(task.verb.ru)} <span class="meta-badge meta-badge-aux">aux: ${escapeHtml(aux)}</span></div>
+            <div><strong>${form(plainTerm(task.verb.lemma))}</strong> — ${escapeHtml(task.verb.ru)} ${task.verb.hasPerfectum === false ? '' : `<span class="meta-badge meta-badge-aux">aux: ${escapeHtml(aux)}</span>`}</div>
             <div class="mt-1">OTT (${escapeHtml(task.pronounLabel)}): <span class="verb-action target-highlight">${form(task.fields[0]?.expected || '')}</span> ·
             OVT: <span class="verb-action target-highlight">${form(f.pastSg || '')}</span> / <span class="verb-action target-highlight">${form(f.pastPl || '')}</span> ·
-            Voltooid deelwoord: <span class="verb-action aux-highlight">${form(aux)}</span> <span class="verb-action target-highlight">${form(f.participle || '')}</span></div>
+            ${task.verb.hasPerfectum === false ? 'Нет формы Perfectum' : `Voltooid deelwoord: <span class="verb-action aux-highlight">${form(aux)}</span> <span class="verb-action target-highlight">${form(f.participle || '')}</span>`}</div>
           `;
         } else {
           detailEl.innerHTML = `
@@ -3204,12 +3205,13 @@
         const rowForms = getVerbFormsForTab(verb, activeTab, state.lang);
         const form = state.lang === 'nl' ? NlMarkup.verbFormatter(verb.lemma) : escapeHtml;
         const col1Metrics = formatVerbFormMetricsCompact(verb, rowForms.col1FormKey, scheduler, now, state.lang);
-        const col2Metrics = formatVerbFormMetricsCompact(verb, rowForms.col2FormKey, scheduler, now, state.lang);
+        const col2Metrics = state.lang === 'nl' && verb.hasPerfectum === false
+          ? '' : formatVerbFormMetricsCompact(verb, rowForms.col2FormKey, scheduler, now, state.lang);
         const col3Metrics = state.lang === 'nl'
           ? formatVerbFormMetricsCompact(verb, rowForms.col3FormKey, scheduler, now, state.lang)
           : `${formatVerbFormMetricsCompact(verb, 'v2', scheduler, now, state.lang)} / ${formatVerbFormMetricsCompact(verb, 'v3', scheduler, now, state.lang)}`;
 
-        const auxBadgeHtml = state.lang === 'nl'
+        const auxBadgeHtml = state.lang === 'nl' && verb.hasPerfectum !== false
           ? `<span class="meta-badge meta-badge-aux ml-1">${escapeHtml(formatAuxiliaryLabel(verb.auxiliary))}</span>`
           : '';
 
@@ -3598,7 +3600,7 @@
           badge.textContent = auxItem;
           container.appendChild(badge);
         });
-      } else {
+      } else if (verb.hasPerfectum !== false) {
         const auxLabel = formatAuxiliaryLabel(verb.auxiliary);
         const auxBadge = document.createElement('span');
         auxBadge.className = `meta-badge meta-badge-aux${compactClass}`;

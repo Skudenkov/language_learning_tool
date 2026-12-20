@@ -99,6 +99,26 @@ test('NL: формы проверяются при импорте и редак�
   expect(await cached(page, 'irr-nl')).toMatchObject([{ lemma: verb.lemma, forms: verb.forms, examples: edited.examples }]);
 });
 
+test('NL: у zullen после редактирования остаются шесть форм без вспомогательного глагола', async ({ page, mockBackend }) => {
+  const examples = ['Ik [[zal]] gaan.', 'Jij [[zult]] gaan.', 'Hij [[zal]] gaan.', 'Wij [[zullen]] gaan.',
+    'Ik [[zou]] gaan.', 'Wij [[zouden]] gaan.'].map((nl, i) => ({
+    nl, tense: i < 4 ? 'ott' : 'ovt', person: ['ik', 'jij/u', 'hij/zij/het', 'wij/jullie/zij', 'sg', 'pl'][i]
+  }));
+  await openDictionary(page, 'irr-nl');
+  await page.setInputFiles('#file-import', json([{ lemma: 'zullen', ru: 'буду', hasPerfectum: false, examples }]));
+  await expect(page.locator('#table-body')).toContainText('6/6 размечено');
+  await page.locator('#table-body [data-action=edit]').click();
+  await expect(page.locator('[data-slot-nl]')).toHaveCount(6);
+  await expect(page.locator('#f-participle, #f-aux-hebben')).toHaveCount(0);
+  await page.locator('#f-ru').fill('вспомогательный глагол будущего времени');
+  await page.locator('#edit-form button[type=submit]').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  const [verb] = await cached(page, 'irr-nl');
+  expect(verb).toMatchObject({ hasPerfectum: false, examples });
+  expect(verb.auxiliary).toBeUndefined();
+  expect(Object.keys(verb.fsrs.forms)).toHaveLength(6);
+});
+
 test('NL: разметка build не меняет дубли и допускается только в первом ответе', async ({ page, mockBackend }) => {
   await openDictionary(page, 'sentences-nl');
   const task = { prompt: 'Я работаю.', answers: ['Ik werk.', 'Werk ik.'], hint: '' };
