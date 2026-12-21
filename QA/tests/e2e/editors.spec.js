@@ -48,8 +48,10 @@ test('verb table: column order and visibility persist, filters and forms use sel
   for (const [person, form] of Object.entries({ jij: 'komt', u: 'komt', hij: '—', wij: 'komen', ik: 'kom' })) {
     await page.locator('[data-person="' + person + '"]').click();
     await expect(rows.locator('td').nth(2)).toHaveText(form);
+    await expect(rows.locator('td').last()).toHaveText(person === 'wij' ? 'kwamen' : 'kwam');
   }
   await page.locator('[data-number="pluralis"]').click();
+  await expect(rows.locator('td').nth(2)).toHaveText('komen');
   await expect(rows.locator('td').last()).toHaveText('kwamen');
   await page.locator('[data-column-visible=ru]').uncheck();
   await page.locator('[data-column-index="2"]').dragTo(page.locator('[data-column-index="0"]'));
@@ -276,7 +278,7 @@ test('verb table: legacy aliases, no active filter results, palette changes from
     await page.locator('[data-person=' + person + ']').click();
     await expect(page.locator('#rows td').nth(2)).toHaveText(value);
   }
-  await page.locator('[data-number=pluralis]').click();
+  await expect(page.locator('[data-number=pluralis]')).toHaveClass(/active/);
   await expect(page.locator('#rows td').last()).toHaveText('waren');
   await page.locator('#settings-toggle').click();
   await page.locator('[data-filter=due]').click();

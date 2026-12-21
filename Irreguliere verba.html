@@ -22,6 +22,8 @@
     button:hover { border-color: #2563eb; }
     button.active { background: #2563eb; color: white; border-color: #2563eb; }
     .spacer { flex: 1; }
+    .grammar-toggle { flex-direction: row; align-items: center; gap: 8px; color: #475569; font-size: 13px; cursor: pointer; }
+    .grammar-toggle input { width: 16px; height: 16px; margin: 0; accent-color: #2563eb; cursor: pointer; }
     .settings { display: none; margin: 0 0 14px; padding: 14px; background: #f8fafc; border: 1px solid #dfe5ef; border-radius: 14px; }
     .settings.open { display: block; }
     .settings-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
@@ -62,9 +64,13 @@
         <button data-person="wij">wij / jullie / zij</button>
       </div>
       <span class="spacer"></span>
-      <button id="settings-toggle" title="Настройки подключения" aria-expanded="false">⚙️</button>
+      <button id="settings-toggle" title="Настройки" aria-controls="settings" aria-expanded="false">⚙️</button>
     </div>
     <div id="settings" class="settings">
+      <label class="grammar-toggle">
+        <input id="nlGrammarHighlight" type="checkbox">
+        Грамматическая подсветка NL
+      </label>
       <div class="filter-title">Разделы и фильтры</div>
       <div id="filters" class="filters"></div>
       <div class="settings-grid">
@@ -103,16 +109,32 @@
   ];
   let savedColumns = null;
   try { savedColumns = JSON.parse(localStorage.getItem('irreguliere-verba-columns') || 'null'); } catch (_error) { savedColumns = null; }
-  const state = { number: 'singularis', person: 'ik', verbs: [], filter: 'all', columns: Array.isArray(savedColumns) ? savedColumns : defaultColumns };
+  const state = {
+    person: 'ik',
+    lastSingular: 'ik',
+    get number() { return this.person === 'wij' ? 'pluralis' : 'singularis'; },
+    verbs: [], filter: 'all', columns: Array.isArray(savedColumns) ? savedColumns : defaultColumns
+  };
   const esc = window.escapeHtml;
   const trainerKey = 'language_learning_trainer_preferences_v1';
+  const paletteKey = 'irreguliere-verba-nl-grammar';
+  const paletteToggle = document.getElementById('nlGrammarHighlight');
+  function applyPalette(enabled) {
+    paletteToggle.checked = enabled;
+    document.documentElement.classList.toggle('nl-grammar', enabled);
+  }
   function syncPalette() {
-    const prefs = LanguageLearningShared.readStorage(trainerKey);
-    document.documentElement.classList.toggle('nl-grammar', prefs?.nlGrammarHighlight === true);
+    const local = LanguageLearningShared.readStorage(paletteKey);
+    applyPalette(typeof local === 'boolean' ? local :
+      LanguageLearningShared.readStorage(trainerKey)?.nlGrammarHighlight === true);
   }
   syncPalette();
+  paletteToggle.addEventListener('change', () => {
+    applyPalette(paletteToggle.checked);
+    LanguageLearningShared.writeStorage(paletteKey, paletteToggle.checked);
+  });
   window.addEventListener('storage', event => {
-    if (event.key === trainerKey || event.key === null) syncPalette();
+    if (event.key === paletteKey || event.key === trainerKey || event.key === null) syncPalette();
   });
   const text = (value, fallback = '—') => String(value ?? '').trim() || fallback;
   const formsOf = v => (v && typeof v.forms === 'object' ? v.forms : v);
@@ -228,8 +250,21 @@
     try { localStorage.setItem('irreguliere-verba-connection', JSON.stringify(CONFIG)); } catch (_error) { /* file:// may disable storage */ }
     document.getElementById('status').textContent = 'Параметры подключения сохранены.';
   };
-  document.querySelectorAll('[data-number]').forEach(b => b.onclick = () => { state.number = b.dataset.number; document.querySelectorAll('[data-number]').forEach(x => x.classList.toggle('active', x === b)); render(); });
-  document.querySelectorAll('[data-person]').forEach(b => b.onclick = () => { state.person = b.dataset.person; document.querySelectorAll('[data-person]').forEach(x => x.classList.toggle('active', x === b)); render(); });
+  const numberButtons = document.querySelectorAll('[data-number]');
+  const personButtons = document.querySelectorAll('[data-person]');
+  function selectPerson(person) {
+    state.person = person;
+    if (state.number === 'singularis') state.lastSingular = person;
+    numberButtons.forEach(b => b.classList.toggle('active', b.dataset.number === state.number));
+    personButtons.forEach(b => b.classList.toggle('active', b.dataset.person === state.person));
+    render();
+  }
+  numberButtons.forEach(b => {
+    b.onclick = () => selectPerson(b.dataset.number === 'pluralis' ? 'wij' : state.lastSingular);
+  });
+  personButtons.forEach(b => {
+    b.onclick = () => selectPerson(b.dataset.person);
+  });
   document.getElementById('reload').onclick = load; fillSettings(); renderFilters(); renderColumnSettings(); render(); load();
 </script>
 </body>

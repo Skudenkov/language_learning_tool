@@ -107,4 +107,26 @@ test('Таблица глаголов учитывает настройку тр
   const aux = page.locator('#rows .nl-HebbenZijn');
   await expect(aux).toHaveText('heeft');
   expect((await paint(aux))[1]).not.toBe('rgba(0, 0, 0, 0)');
+
+  const toggle = page.locator('#settings #nlGrammarHighlight');
+  await expect(toggle).toBeAttached();
+  await expect(toggle).toBeHidden();
+  await page.locator('#settings-toggle').click();
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAccessibleName('Грамматическая подсветка NL');
+  await expect(toggle).toBeChecked();
+  const colors = await paint(aux);
+  await toggle.uncheck();
+  await expect(aux).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.locator('#rows .nl-RegularVerb').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('language_learning_trainer_preferences_v1')).nlGrammarHighlight)).toBe(true);
+  await page.reload();
+  await expect(toggle).toBeHidden();
+  await page.locator("#settings-toggle").click();
+  await expect(toggle).not.toBeChecked();
+  await expect(aux).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.locator('[data-person=wij]').click();
+  await toggle.check();
+  expect(await paint(aux)).toEqual(colors);
+  await expect(page.locator('[data-number=pluralis]')).toHaveClass(/active/);
 });
