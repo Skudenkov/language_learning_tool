@@ -260,7 +260,7 @@ const {
     });
 
     const plainSent = stripMarkup(sentence);
-    const lowerSent = plainSent.toLowerCase();
+    // A substring (go in goes) is not a gap that maskSentenceWithBlank can replace.
     for (const cand of candidates) {
       if (!cand.val) continue;
       const escaped = escapeRegExp(cand.val).replace(/\s+/g, '\\s+');
@@ -268,9 +268,6 @@ const {
       const m = plainSent.match(re);
       if (m && m[2]) {
         return { answer: m[2], tense: (ex && ex.tense) || '', formKey: cand.formKey };
-      }
-      if (lowerSent.includes(cand.val.toLowerCase())) {
-        return { answer: cand.val, tense: (ex && ex.tense) || '', formKey: cand.formKey };
       }
     }
 
