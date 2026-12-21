@@ -81,3 +81,33 @@ test('Один PATCH для старых записей, фильтр и сня�
   await page.locator('#edit-form button[type=submit]').click();
   await expect(page.locator('#visible-count')).toHaveText('0');
 });
+
+test('NL: Дальше без ответа меняет слово и не переносит флаг', async ({ page, mockBackend }) => {
+  const words = ['huis', 'boek', 'water'].map((word, i) => ({
+    id: 'nl-' + i, word, ru: ['дом', 'книга', 'вода'][i],
+    fsrs: { spelling: { status: 'review', due: i + 1, reps: 3, stability: 3, difficulty: 5 } }
+  }));
+  await page.route('**/Nl_vocab_trainer.json*', route => route.fulfill({ json: { words } }));
+  await page.goto('/trainer.html');
+  await page.addStyleTag({ content: '.hidden { display:none !important }' });
+  await page.locator('[data-picker-lang=nl]').click();
+  await page.locator('[data-picker-mode=spelling]').click();
+  const flag = page.locator('#btn-flag');
+  const prompt = page.locator('#prompt-main');
+  const next = page.locator('#btn-next');
+  await expect(prompt).toHaveText('дом');
+  await flag.click();
+  const request = page.waitForRequest(req => req.method() === 'PATCH');
+  await next.click();
+  await expect(prompt).toHaveText('книга');
+  await expect(flag).toHaveText('🏳️');
+  await expect(flag).toBeEnabled();
+  expect((await request).postDataJSON()).toMatchObject({
+    'words/0/flagged': true, 'words/0/fsrs': { spelling: words[0].fsrs.spelling }
+  });
+  await next.click();
+  await expect(prompt).toHaveText('вода');
+  await next.click();
+  await expect(prompt).toHaveText('дом');
+  await expect(flag).toHaveText('🚩');
+});

@@ -2390,6 +2390,7 @@
 
     function goToNextCard() {
       clearAutoAdvance();
+      const skipped = !state.answered && state.currentItem;
       state.answered = false;
       state.lastAnswerCorrect = false;
       state.enHintVisible = false;
@@ -2417,7 +2418,15 @@
         state.currentItem = nextQueue[0] || null;
         state.currentTask = state.currentItem ? buildIrregularFormsTask(state.currentItem) : null;
       } else {
-        state.queue = buildVocabQueue();
+        if (skipped && pendingFlags.has(skipped)) {
+          syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'vocab', item: skipped }]);
+        }
+        // An unanswered due card would otherwise sort first again.
+        if (skipped && state.queue.length > 1 && state.queue[0] === skipped) {
+          state.queue.push(state.queue.shift());
+        } else {
+          state.queue = buildVocabQueue();
+        }
         state.currentItem = state.queue[0] || null;
         state.currentTask = state.currentItem ? buildVocabTask(state.currentItem, state.mode) : null;
       }
