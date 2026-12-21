@@ -35,7 +35,14 @@
 
 ## Проверка
 
-- `npm test` — Vitest (`QA/vitest.config.js`, `QA/tests/`): FSRS, разметка и миграция NL.
-- `npm run test:e2e` — Playwright, Chromium и локальный сервер Python из `QA/playwright.config.js`. Данные для браузерных тестов — `QA/tests/e2e/fixtures.js`.
+- `npm test` — Vitest (`QA/vitest.config.js`, `QA/tests/`): FSRS, Firebase, логика тренажёра, разметка и миграция NL.
+- `npm run test:e2e` — Playwright, Chromium и локальный сервер Python (`QA/server.py`, настройки в `QA/playwright.config.js`). Данные для браузерных тестов — `QA/tests/e2e/fixtures.js`.
 - Для одной области: `npm run test:e2e -- QA/tests/e2e/trainer-local.spec.js` (запуск через file:// с заблокированной сетью) или подставь нужный файл из `QA/tests/e2e/`.
 - Запускай npm-команды из корня проекта. Результаты Playwright в `QA/test-results/` не добавляй в Git.
+
+### Покрытие и поведенческие проверки
+
+- `npm run test:coverage` запускает Vitest и Playwright на временной копии приложения со счётчиками Istanbul. Нужен свободный порт 4173. Отчёт — `QA/coverage/index.html`, сводка — `QA/coverage/coverage-summary.json`. Отчёт и временные файлы не коммить. При падении теста проверь статус запуска: отчёт может быть неполным.
+- Сборщик: `QA/coverage.mjs`, контексты VM — `QA/coverage-setup.js`, дочерние процессы миграции — `QA/coverage-cli.mjs`. Считаются JS в корневых HTML, `js/` и `scripts/`, включая анонимные функции. Вызов функции сам по себе не доказывает правильность результата.
+- Для браузерных тестов импортируй `test` и `expect` из `QA/tests/e2e/fixtures.js`. Используй `mockBackend` для запросов к Firebase. Если тест сам закрывает дополнительную вкладку, вызови `await collectCoverage(tab)` перед закрытием.
+- `QA/tests/trainer.test.js` — правила и очереди; `QA/tests/firebase.test.js` — REST-клиент. В `QA/tests/e2e/`: `practice.spec.js` — действия ученика, `backend.spec.js` — форматы данных, отказы и повторная синхронизация, `editors.spec.js` — редакторы, экспорт и конфликты версий, `integration.spec.js` — переход от словаря к тренировке и сохранению результата.

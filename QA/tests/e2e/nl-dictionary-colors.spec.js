@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.js';
+import { test, expect, collectCoverage } from './fixtures.js';
 
 async function openDictionary(page, tab, data) {
   await page.goto('/Dictionary%20app.html');
@@ -54,6 +54,7 @@ test('NL editor: verbs, time and subjects share all five badge colors with the t
     expect(backgrounds.size).toBe(5);
     expect(backgrounds.has('rgba(0, 0, 0, 0)')).toBe(false);
   }
+  await collectCoverage(trainer);
   await trainer.close();
   await expect(rows.locator('td').nth(1).locator('.nl-IrregularVerb')).toHaveText('bakken');
   await expect(rows.locator('td').nth(3).locator('.nl-HebbenZijn')).toHaveText('heeft');

@@ -5,10 +5,15 @@
   "scripts": {
     "test": "vitest run --config QA/vitest.config.js",
     "test:watch": "vitest --config QA/vitest.config.js",
-    "test:e2e": "playwright test --config QA/playwright.config.js"
+    "test:e2e": "playwright test --config QA/playwright.config.js",
+    "test:coverage": "node QA/coverage.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "istanbul-lib-coverage": "^3.2.2",
+    "istanbul-lib-instrument": "^6.0.3",
+    "istanbul-lib-report": "^3.0.1",
+    "istanbul-reports": "^3.2.0",
     "vitest": "^3.2.4"
   }
 }

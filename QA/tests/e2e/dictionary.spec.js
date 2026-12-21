@@ -24,16 +24,24 @@ test.describe('dictionary UI/E2E', () => {
     }
   });
 
-  test('добавление, редактирование, удаление и экспорт', async ({ page }) => {
+  test('добавление, редактирование и удаление слова', async ({ page }) => {
     await page.locator('[data-tab="en-ru"]').click();
     await page.locator('#btn-add-row').click();
     await expect(page.locator('#edit-modal')).toBeVisible();
     await expect(page.locator('#f-word')).toBeVisible();
     await page.locator('#f-word').fill('tree');
     await page.locator('#f-ru').fill('дерево');
-    await page.locator('#btn-cancel-modal').click();
-    await expect(page.locator('#btn-export-json')).toBeEnabled();
-    await expect(page.locator('#btn-export-csv')).toBeEnabled();
+    const save = page.locator('#edit-form button[type=submit]');
+    await save.click();
+    const row = page.locator('#table-body tr').filter({ hasText: 'tree' });
+    await expect(row).toContainText('дерево');
+    await row.locator('[data-action=edit]').click();
+    await page.locator('#f-ru').fill('древо');
+    await save.click();
+    await expect(row).toContainText('древо');
+    await row.locator('[data-action=delete]').click();
+    await expect(row).toHaveCount(0);
+    await expect(page.locator('#table-body tr')).toHaveCount(4);
   });
 
   test('урок 274 слов NL загружается из БД, его можно очистить, новые слова без урока', async ({ page }) => {

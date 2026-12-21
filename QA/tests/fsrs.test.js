@@ -37,3 +37,23 @@ describe('FSRS6Scheduler', () => {
     expect(result.due).toBe(now + 300_000);
   });
 });
+
+it('normalizes invalid stored numbers and clamps retention and difficulty', () => {
+  const clean = context.createFsrsContourState({ reps: Infinity, due: NaN, lapses: '1', difficulty: -Infinity, stability: NaN }, now);
+  expect(clean).toEqual(context.createFsrsContourState(null, now));
+  expect(new Scheduler(weights, 0).requestRetention).toBe(0.8);
+  const scheduler = new Scheduler(weights, 1);
+  expect(scheduler.requestRetention).toBe(0.97);
+  expect(scheduler.clampDifficulty(NaN)).toBe(5);
+  expect(scheduler.clampStability(Infinity)).toBe(0.1);
+});
+
+it('later successes schedule hard < good < easy without modifying the input', () => {
+  const scheduler = new Scheduler();
+  const card = Object.freeze(scheduler.review({}, 3, now));
+  const results = [2, 3, 4].map(rating => scheduler.review(card, rating, now + 86400000 * 10));
+  expect(results[0].due).toBeLessThan(results[1].due);
+  expect(results[1].due).toBeLessThan(results[2].due);
+  expect(results.map(r => r.reps)).toEqual([2, 2, 2]);
+  expect(card.reps).toBe(1);
+});

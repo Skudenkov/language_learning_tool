@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures.js';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 

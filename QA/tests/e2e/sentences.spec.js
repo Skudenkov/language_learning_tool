@@ -329,3 +329,21 @@ test('Старое название, пропуск и три попытки п�
   await action.click();
   await expect(page.locator('#sentence-status')).toContainText('пройдены');
 });
+
+test('стрелки переставляют слова, сохраняют фокус и не выходят за границы ответа', async ({ page, mockBackend }) => {
+  await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [catalog[0]] }));
+  await page.goto('/trainer.html');
+  await page.locator('#open-sentences').click();
+  const bank = page.locator('#sentence-bank button');
+  const answer = page.locator('#sentence-answer button:not(#sentence-speak)');
+  await bank.first().click();
+  await bank.first().click();
+  const original = await answer.allTextContents();
+  await answer.first().press('ArrowLeft');
+  await expect(answer).toHaveText(original);
+  await answer.first().press('ArrowRight');
+  await expect(answer).toHaveText([original[1], original[0]]);
+  await expect(answer.last()).toBeFocused();
+  await answer.last().press('ArrowLeft');
+  await expect(answer).toHaveText(original);
+});

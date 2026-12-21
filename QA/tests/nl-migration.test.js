@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { convert, migrate, prepare, verify } from '../../scripts/migrate-nl.mjs';
 
@@ -93,4 +97,65 @@ it('rejects incomplete source exports and never mixes user trees', () => {
   delete incomplete.users.demo.Irregular_verbs_nl;
   expect(() => prepare(incomplete)).toThrow('все три раздела');
   expect(() => migrate(original, reviewed(), { users: { other: original.users.demo } })).toThrow('Другой пользователь');
+});
+
+it.each([
+  [{ review: 'check tense' }, 'требует ручной проверки'],
+  [{ error: 'invalid' }, 'ошибка'],
+  [{ marked: undefined }, 'не обработано'],
+  [{ version: 'outdated' }, 'конфликт']
+])('blocks the whole verb on incomplete review: %j', (change, status) => {
+  const batch = reviewed();
+  Object.assign(batch.fields[example], change);
+  const { ok, output, report } = migrate(original, batch, original);
+  expect(ok).toBe(false);
+  expect(report.fields[example].status).toBe(status);
+  expect(output.users.demo.Irregular_verbs_nl).toEqual(original.users.demo.Irregular_verbs_nl);
+});
+
+it('new fields in the current export block changes to the record and preserve user edits', () => {
+  const current = structuredClone(original);
+  current.users.demo.Irregular_verbs_nl.verbs[0].examples.push({ nl: 'Ik werk.' });
+  const result = migrate(original, reviewed(), current);
+  expect(result.ok).toBe(false);
+  expect(result.report.fields['Irregular_verbs_nl/verbs/0/examples/1/nl'].reason).toContain('Новое поле');
+  expect(result.output.users.demo.Irregular_verbs_nl).toEqual(current.users.demo.Irregular_verbs_nl);
+});
+
+it('non-string source fields are reported, not silently coerced', () => {
+  const invalid = structuredClone(original);
+  invalid.users.demo.Nl_vocab_trainer.words[0].word = 42;
+  const batch = prepare(invalid);
+  const path = 'Nl_vocab_trainer/words/0/word';
+  expect(batch.fields[path].error).toContain('строка');
+  expect(migrate(invalid, batch, invalid).report.fields[path].status).toBe('ошибка');
+});
+
+it('CLI writes reviewed copies only, refuses overwrites and withholds conflicted exports', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nl-migration-'));
+  const input = join(dir, 'input.json');
+  const batch = join(dir, 'batch.json');
+  const output = join(dir, 'checked');
+  const failed = join(dir, 'blocked');
+  const flags = process.env.QA_COVERAGE_DIR ? ['--import', './QA/coverage-cli.mjs'] : [];
+  const run = (...args) => spawnSync(process.execPath, [...flags, 'scripts/migrate-nl.mjs', ...args], { encoding: 'utf8' });
+  const read = path => JSON.parse(readFileSync(path, 'utf8'));
+  try {
+    writeFileSync(input, JSON.stringify(original));
+    expect(run('prepare', input, batch).status).toBe(0);
+    expect(read(batch)).toEqual(prepare(original));
+    expect(run('prepare', input, batch).stderr).toContain('EEXIST');
+    expect(run('check', input, batch, input, failed).status).toBe(1);
+    expect(existsSync(join(failed, 'Проверка.json'))).toBe(true);
+    expect(existsSync(join(failed, 'Словарь с разметкой NL.json'))).toBe(false);
+    writeFileSync(batch, JSON.stringify(reviewed()));
+    const result = run('check', input, batch, input, output);
+    expect(result.status, result.stderr).toBe(0);
+    const tree = read(join(output, 'Словарь с разметкой NL.json'));
+    for (const [node, data] of Object.entries(tree.users.demo)) expect(read(join(output, node + '.json'))).toEqual(data);
+    expect(tree.users.demo.Irregular_verbs_nl.verbs[0].lemma).toBe('{RegularVerb:werken}');
+    expect(read(input)).toEqual(original);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

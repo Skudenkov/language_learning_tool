@@ -9,3 +9,6 @@ node_modules/
 # Playwright output
 /QA/test-results/
 /QA/playwright-report/
+
+/QA/coverage/
+/QA/.coverage-*/
