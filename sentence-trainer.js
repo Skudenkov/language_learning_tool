@@ -3,6 +3,36 @@
   const input = el('sentence-input');
   const action = el('sentence-action');
   const skip = el('sentence-skip');
+  const flag = el('sentence-flag');
+  // Lessons have no stable IDs. Retain the original database slot and check
+  // both prompts before writing, even after shuffling or switching courses.
+  const pending = new Map();
+  const identity = item => JSON.stringify([item?.build?.prompt, item?.write?.prompt]);
+  flag.onclick = () => {
+    const lesson = lessons[index];
+    if (!lesson || lesson.flagged) return;
+    pending.set(lesson.flagKey, lesson);
+    lesson.flagged = true;
+    renderFlag(flag, true);
+  };
+  window.pushSentenceFlags = async (userBase, authQuery) => {
+    const batch = [...pending.values()].filter(item => item.userBase === userBase);
+    if (!batch.length) return;
+    const url = userBase + '/Sentence_tasks_nl.json' + authQuery;
+    const data = await FirebaseClient.requestJson(url);
+    const patch = {};
+    for (const item of batch) {
+      if (identity(data?.[item.slot]) !== item.signature) {
+        throw new Error('Предложения изменились в базе. Проверьте отмеченные задания.');
+      }
+      patch[item.slot + '/flagged'] = true;
+    }
+    const result = await fetch(url, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch)
+    });
+    if (!result.ok) throw new Error('HTTP ' + result.status);
+    for (const item of batch) pending.delete(item.flagKey);
+  };
   const speak = el('sentence-speak');
   const feedback = el('sentence-feedback');
   const help = el('sentence-help');
@@ -220,7 +250,8 @@
     passed = false;
     mistakes = 0;
     feedback.replaceChildren();
-    skip.hidden = false;
+    flag.hidden = skip.hidden = false;
+    renderFlag(flag, lessons[index].flagged === true);
     speak.hidden = false;
     action.hidden = false;
     action.textContent = 'Проверить';
@@ -302,7 +333,7 @@
       if (index < lessons.length) return showTask();
       status.textContent = 'Готово: все конструкции пройдены.';
       helpToggle.hidden = ruleButton.hidden = true;
-      action.hidden = true;
+      flag.hidden = action.hidden = true;
       return;
     }
     const task = currentTask();
@@ -334,20 +365,25 @@
     for (const id of ['sentence-bank', 'sentence-phrase', 'sentence-hint']) el(id).replaceChildren();
     el('sentence-answer').hidden = true;
     feedback.replaceChildren();
-    input.hidden = action.hidden = skip.hidden = speak.hidden = true;
+    input.hidden = action.hidden = flag.hidden = skip.hidden = speak.hidden = true;
     status.textContent = 'Загрузка заданий…';
     try {
       const auth = await ensureFirebaseAuth();
-      const url = getUserDbBasePath(state.backendUrl, auth) + '/Sentence_tasks_nl.json?auth=' + encodeURIComponent(auth.idToken);
+      const userBase = getUserDbBasePath(state.backendUrl, auth);
+      const url = userBase + '/Sentence_tasks_nl.json?auth=' + encodeURIComponent(auth.idToken);
       const data = await FirebaseClient.requestJson(url);
       if (current !== request) return;
-      catalog = (Array.isArray(data) ? data : []).filter(lesson =>
+      catalog = (Array.isArray(data) ? data : []).map((item, slot) => ({ ...item, slot })).filter(lesson =>
         [lesson?.build, lesson?.write].every(task => typeof task?.prompt === 'string' && typeof task.hint === 'string' &&
           Array.isArray(task.answers) && task.answers.length && task.answers.every(a => typeof a === 'string' && a.trim())));
-      catalog = catalog.map(item => ({
-        ...item, build: readBuild(item.build),
-        source: LessonCatalog.normalize(item.source) || LessonCatalog.basic
-      }));
+      catalog = catalog.map(item => {
+        const signature = identity(item);
+        const flagKey = JSON.stringify([userBase, item.slot, signature]);
+        return {
+          ...item, userBase, signature, flagKey, flagged: item.flagged === true || pending.has(flagKey),
+          build: readBuild(item.build), source: LessonCatalog.normalize(item.source) || LessonCatalog.basic
+        };
+      });
       const available = new Set(catalog.map(item => item.source));
       // Keep the textbook order even if tasks arrived out of order. Unlisted
       // and unassigned collections remain accessible after the numbered lessons.

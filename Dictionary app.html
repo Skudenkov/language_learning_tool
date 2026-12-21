@@ -80,6 +80,11 @@
       border: 1px solid var(--border-subtle);
     }
 
+    .flag-btn { position: relative; }
+    .flag-btn::before { content: 'ееее'; visibility: hidden; }
+    .flag-btn span { position: absolute; inset: 0; display: grid; place-items: center; }
+    .flag-btn[aria-pressed="true"] { background: var(--err-bg); border-color: var(--err-text); }
+
     .tab-btn {
       border: 1px solid var(--border-subtle);
       background-color: var(--bg-card);
@@ -231,6 +236,7 @@
           <input id="search-input" type="search" placeholder="Поиск по слову, переводу, формам или примеру..."
                  class="input-field rounded-2xl px-3.5 py-2 text-xs sm:text-sm flex-1 min-w-[200px]" />
 
+          <button id="filter-flag" type="button" class="tab-btn flag-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" aria-label="Только отмеченные записи" title="Только отмеченные записи" aria-pressed="false"><span aria-hidden="true">🚩</span></button>
           <select id="filter-select" class="input-field rounded-2xl px-3 py-2 text-xs sm:text-sm">
             <option value="all">Все записи</option>
           </select>
@@ -308,6 +314,7 @@
       </div>
 
       <form id="edit-form" class="flex flex-col gap-3">
+        <label class="text-sm cursor-pointer"><input type="checkbox" id="f-flagged" /> 🚩 Отмечено флагом</label>
         <div id="modal-fields" class="flex flex-col gap-3"></div>
         <div class="flex items-center justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
           <button id="btn-cancel-modal" type="button"
@@ -431,6 +438,7 @@
       activeTab: 'irr-nl',
       search: '',
       filter: 'all',
+      flaggedOnly: false,
       sort: 'default',
       connPanelOpen: false,
 
@@ -748,6 +756,7 @@
     function normalizeVocabCard(raw, lang = 'en') {
       const obj = raw && typeof raw === 'object' ? raw : {};
       return {
+        flagged: obj.flagged === true,
         id: obj.id || `${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         word: sourceText(obj.word, lang),
         ru: String(obj.ru || '').trim(),
@@ -790,6 +799,7 @@
 
       return {
         ...obj,
+        flagged: obj.flagged === true,
         id: obj.id || `irr-${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         lemma: sourceText(obj.lemma || forms.v1, lang),
         ru: String(obj.ru || '').trim(),
@@ -905,6 +915,19 @@
       });
     }
 
+    // Collect paths before normalization or filtering changes array indices.
+    function collectMissingFlags(patch, meta, payload) {
+      const wrapper = [meta.arrayKey, 'cards'].find(key => Array.isArray(payload?.[key]));
+      const records = wrapper ? payload[wrapper] : payload;
+      const path = wrapper ? meta.node + '/' + wrapper : meta.node;
+      for (const [key, item] of Object.entries(records || {})) {
+        if (!item || Object.hasOwn(item, 'flagged')) continue;
+        if (meta.kind === 'sentences' ? item.build || item.write : item.word || item.lemma || item.forms || item.ru) {
+          patch[path + '/' + key + '/flagged'] = false;
+        }
+      }
+    }
+
     async function pullAllFromFirebase(keepSentenceDraft = false) {
       const sentenceRevision = state.sentenceRevision;
       const appendButton = document.getElementById('btn-append-json');
@@ -913,6 +936,7 @@
       try {
         const auth = await authenticateFirebase();
         const keys = Object.keys(TAB_META);
+        const missingFlags = {};
 
         const results = await Promise.allSettled(keys.map(async (tabKey) => {
           const meta = TAB_META[tabKey];
@@ -926,6 +950,7 @@
             const lessons = await res.json();
             if (lessons !== null && !Array.isArray(lessons)) throw new Error('В узле Sentence_tasks_nl ожидался массив заданий.');
             if (state.sentenceRevision !== sentenceRevision) return;
+            collectMissingFlags(missingFlags, meta, lessons);
             state.data[tabKey] = (lessons || []).map(normalizeSentenceSource);
             state.sentenceEtag = res.headers.get('ETag');
             state.sentencePath = fullUrl.split('?')[0];
@@ -939,6 +964,7 @@
             return;
           }
 
+          collectMissingFlags(missingFlags, meta, payload);
           let rawList = [];
           if (Array.isArray(payload)) {
             rawList = payload;
@@ -968,6 +994,28 @@
         if (errors.length) {
           setStatus('Ошибка загрузки: ' + errors.map(result => result.reason.message).join('; '), true);
           return;
+        }
+        const paths = Object.keys(missingFlags);
+        if (paths.length) {
+          const base = state.dbUrl.trim().replace(/\/+$/, '');
+          const url = `${base}/users/${encodeURIComponent(auth.uid)}.json?auth=${encodeURIComponent(auth.idToken)}`;
+          const result = await fetch(url, {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(missingFlags)
+          });
+          if (!result.ok) throw new Error('Инициализация флагов: HTTP ' + result.status);
+          // The migration changes the sentence ETag. Don't adopt a revision
+          // containing unrelated edits made while this dictionary was open.
+          const node = TAB_META['sentences-nl'].node;
+          if (paths.some(path => path.startsWith(node + '/'))) {
+            const { fullUrl } = buildNodeEndpoint(node, auth);
+            const fresh = await fetch(fullUrl, { headers: { 'X-Firebase-ETag': 'true' } });
+            if (!fresh.ok) throw new Error('Версия предложений: HTTP ' + fresh.status);
+            const lessons = await fresh.json();
+            if (state.sentenceRevision === sentenceRevision &&
+                JSON.stringify(lessons.map(normalizeSentenceSource)) === JSON.stringify(state.data['sentences-nl'])) {
+              state.sentenceEtag = fresh.headers.get('ETag');
+            }
+          }
         }
         setStatus(`Загружено из Firebase (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
       } catch (err) {
@@ -1090,6 +1138,7 @@
       const indexed = list.map((item, idx) => ({ item, idx }));
 
       const filtered = indexed.filter(({ item }) => {
+        if (state.flaggedOnly && !item?.flagged) return false;
         if (meta.kind === 'sentences') {
           if (!item) return false;
           const source = item.source || LessonCatalog.basic;
@@ -1247,7 +1296,7 @@
         thead.innerHTML = '<tr>' + columns.map(label => `<th class="py-3 px-3">${label}</th>`).join('') + '</tr>';
         tbody.innerHTML = rows.map(({ item, idx }) => `
           <tr style="border-bottom:1px solid var(--border-subtle)">
-            <td class="py-2.5 px-3">${idx + 1}</td>
+            <td class="py-2.5 px-3">${idx + 1}${item.flagged ? ' 🚩' : ''}</td>
             <td class="py-2.5 px-3">${escapeHtml(item.source || LessonCatalog.basic)}<br><strong>${escapeHtml(item.topic)}</strong></td>
             <td class="py-2.5 px-3">${formatBuildHtml(item.build)}</td>
             <td class="py-2.5 px-3">${escapeHtml(item.write?.prompt)}<br><span style="color:var(--text-muted)">${escapeHtml(item.write?.answers?.[0])}</span></td>
@@ -1283,7 +1332,7 @@
 
         tbody.innerHTML = rows.map(({ item, idx }, rowNum) => `
           <tr style="border-bottom: 1px solid var(--border-subtle);">
-            <td class="py-2.5 px-3 text-xs" style="color: var(--text-muted);">${rowNum + 1}</td>
+            <td class="py-2.5 px-3 text-xs" style="color: var(--text-muted);">${rowNum + 1}${item.flagged ? ' 🚩' : ''}</td>
             <td class="py-2.5 px-3 font-semibold">
               <span>${escapeHtml(item.emoji || '📘')}</span> ${meta.lang === 'nl' ? formatMarkedSentenceHtml(item.word, meta) : escapeHtml(item.word)}
             </td>
@@ -1373,7 +1422,7 @@
 
           return `
             <tr style="border-bottom: 1px solid var(--border-subtle);">
-              <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}</td>
+              <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}${item.flagged ? ' 🚩' : ''}</td>
               <td class="py-2.5 px-3 align-top">
                 <div class="font-semibold">${isNl ? formatMarkedSentenceHtml(item.lemma, meta) : escapeHtml(item.lemma)}</div>
                 ${auxBadgesHtml}
@@ -1599,7 +1648,10 @@
     const SENTENCE_STAGES = { build: 'Сборка', write: 'Письмо', rule: 'Вспомни правило' };
 
     function normalizeSentenceSource(item) {
-      if (!item?.source) return item;
+      if (!item) return item;
+      const { flagged, ...fields } = item;
+      item = { ...fields, flagged: flagged === true };
+      if (!item.source) return item;
       const source = LessonCatalog.normalize(item.source);
       return source === item.source ? item : { ...item, source };
     }
@@ -1767,6 +1819,7 @@
 
       const meta = TAB_META[state.activeTab];
       const existing = index !== null ? state.data[state.activeTab][index] : null;
+      document.getElementById('f-flagged').checked = existing?.flagged === true;
       titleEl.textContent = existing
         ? `Редактирование (${meta.label})`
         : `Новая запись (${meta.label})`;
@@ -1976,6 +2029,7 @@
 
       try {
         const updated = readModalItem(meta, existing);
+        updated.flagged = document.getElementById('f-flagged').checked;
         validateNlMarkup(updated, meta, state.editingIndex ?? (meta.kind === 'sentences' ? list.length : 0));
         if (meta.kind === 'sentences') {
           for (const [field, from, to] of state.pendingMetaEdits) {
@@ -2119,7 +2173,7 @@
           lines.push([source, topic, JSON.stringify(build), JSON.stringify(write), JSON.stringify(rule), JSON.stringify(extra)].map(escCsv).join(','));
         }
       } else if (meta.kind === 'vocab') {
-        const columns = ['id', 'word', 'ru', 'category', 'lesson', 'emoji', 'example', 'exampleRu'];
+        const columns = ['id', 'word', 'ru', 'category', 'lesson', 'emoji', 'example', 'exampleRu', 'flagged'];
         if (meta.lang === 'nl') columns.push('fsrsJson');
         lines.push(columns.join(','));
         list.forEach((c) => {
@@ -2137,13 +2191,13 @@
           ].map(escCsv).join(','));
         }
       } else {
-        lines.push(['id', 'lemma', 'ru', 'v1', 'v2', 'v3', 'examplesJson', 'fsrsFormsJson'].join(','));
+        lines.push(['id', 'lemma', 'ru', 'v1', 'v2', 'v3', 'examplesJson', 'fsrsFormsJson', 'flagged'].join(','));
         list.forEach((v) => {
           const f = v.forms || {};
           lines.push([
             v.id, v.lemma, v.ru, f.v1, f.v2, f.v3,
             JSON.stringify(v.examples || []),
-            JSON.stringify(v.fsrs?.forms || {})
+            JSON.stringify(v.fsrs?.forms || {}), v.flagged
           ].map(escCsv).join(','));
         });
       }
@@ -2307,7 +2361,7 @@
               importedItems = objs
                 .filter((o) => o.word || o.ru)
                 .map((o, index) => normalizeVocabCard({
-                  ...o, fsrs: meta.lang === 'nl' ? readCsvJson(o, 'fsrsJson', index) : undefined
+                  ...o, flagged: o.flagged === 'true', fsrs: meta.lang === 'nl' ? readCsvJson(o, 'fsrsJson', index) : undefined
                 }, meta.lang));
             } else if (meta.lang === 'nl') {
               importedItems = objs
@@ -2353,7 +2407,7 @@
                     try { parsedFormsFsrs = JSON.parse(o.fsrsFormsJson); } catch (err) {}
                   }
                   return normalizeVerbItem({
-                    id: o.id,
+                    id: o.id, flagged: o.flagged === 'true',
                     lemma: o.lemma,
                     ru: o.ru,
                     forms: { v1: o.v1 || o.lemma, v2: o.v2 || '', v3: o.v3 || '' },
@@ -2458,6 +2512,11 @@
         renderTable();
       });
 
+      document.getElementById('filter-flag').onclick = event => {
+        state.flaggedOnly = !state.flaggedOnly;
+        event.currentTarget.setAttribute('aria-pressed', String(state.flaggedOnly));
+        renderTable();
+      };
       document.getElementById('filter-select').addEventListener('change', (e) => {
         state.filter = e.target.value;
         renderTable();

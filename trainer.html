@@ -136,6 +136,11 @@
       color: var(--err-text);
     }
 
+    .flag-btn { position: relative; }
+    .flag-btn::before { content: 'ееее'; visibility: hidden; }
+    .flag-btn span { position: absolute; inset: 0; display: grid; place-items: center; }
+    .flag-btn[aria-pressed="true"] { background: var(--err-bg); border-color: var(--err-text); }
+
     .mode-btn, .chip-btn {
       border: 1px solid var(--border-subtle);
       background-color: var(--bg-card);
@@ -807,6 +812,7 @@
         <!-- Статусная строка и нижние кнопки -->
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style="border-color: var(--border-subtle);">
           <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-flag" type="button" class="chip-btn flag-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" aria-label="Отметить запись" title="Отметить запись" aria-pressed="false"><span aria-hidden="true">🏳️</span></button>
             <button id="btn-dont-know" type="button"
                     class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
               🤷 Не знаю
@@ -859,7 +865,10 @@
       <div id="sentence-feedback" aria-live="polite"></div>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style="border-color: var(--border-subtle);">
-    <button id="sentence-skip" type="button" class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" hidden>🤷 Не знаю</button>
+    <div class="flex items-center gap-2">
+      <button id="sentence-flag" type="button" hidden class="chip-btn flag-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" aria-label="Отметить предложение" title="Отметить предложение" aria-pressed="false"><span aria-hidden="true">🏳️</span></button>
+      <button id="sentence-skip" type="button" class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" hidden>🤷 Не знаю</button>
+    </div>
     <button id="sentence-help-toggle" type="button" class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" aria-expanded="false" aria-controls="sentence-help" hidden>💡 Подсказка</button>
     <button id="sentence-rule" type="button" class="chip-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" aria-expanded="false" aria-controls="sentence-explanation" hidden>Правило</button>
     <button id="sentence-action" type="button" class="mode-btn is-active ml-auto rounded-2xl px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">Проверить</button>
@@ -1562,10 +1571,10 @@
       }
     }
 
-    async function syncFsrsMetricsToBackend(updates = []) {
+    async function syncFsrsMetricsToBackend(updates = [], includeSentences = false) {
       const statusEl = document.getElementById('fb-sync-status');
       const baseUrl = (state.backendUrl || '').trim().replace(/\/+$/, '');
-      if (!baseUrl || !Array.isArray(updates) || updates.length === 0) return;
+      if (!baseUrl || !Array.isArray(updates) || (!updates.length && !includeSentences)) return;
 
       try {
         const auth = await ensureFirebaseAuth();
@@ -1574,7 +1583,10 @@
         const authQuery = auth.idToken ? `?auth=${encodeURIComponent(auth.idToken)}` : '';
         const userBase = getUserDbBasePath(baseUrl, auth);
 
+        if (includeSentences) await window.pushSentenceFlags(userBase, authQuery);
+
         for (const upd of updates) {
+          const { id, fsrs } = upd.item;
           const meta = LANG_META[upd.lang];
           if (!meta) continue;
           const nodeName = upd.kind === 'verb' ? meta.irrNode : meta.dictNode;
@@ -1586,30 +1598,15 @@
           const nodeData = await getRes.json();
           if (!nodeData || typeof nodeData !== 'object') continue;
 
-          const patchPayload = {};
           const collectionKey = findBackendCollectionKey(nodeData, arrayKeys);
-
-          if (collectionKey && Array.isArray(nodeData[collectionKey])) {
-            const idx = nodeData[collectionKey].findIndex(
-              (item) => item && typeof item === 'object' && String(item.id || '') === String(upd.id)
-            );
-            if (idx === -1) continue;
-            patchPayload[`${collectionKey}/${idx}/fsrs`] = upd.fsrs;
-          } else if (Array.isArray(nodeData)) {
-            const idx = nodeData.findIndex(
-              (item) => item && typeof item === 'object' && String(item.id || '') === String(upd.id)
-            );
-            if (idx === -1) continue;
-            patchPayload[`${idx}/fsrs`] = upd.fsrs;
-          } else if (nodeData[upd.id] && typeof nodeData[upd.id] === 'object') {
-            patchPayload[`${upd.id}/fsrs`] = upd.fsrs;
-          } else {
-            const matchedEntry = Object.entries(nodeData).find(
-              ([, val]) => val && typeof val === 'object' && String(val.id || '') === String(upd.id)
-            );
-            if (!matchedEntry) continue;
-            patchPayload[`${matchedEntry[0]}/fsrs`] = upd.fsrs;
-          }
+          const records = collectionKey ? nodeData[collectionKey] : nodeData;
+          const key = !Array.isArray(records) && Object.hasOwn(records, id)
+            ? id : Object.keys(records).find(k => String(records[k]?.id || '') === String(id));
+          if (key == null) continue;
+          const path = collectionKey ? `${collectionKey}/${key}` : key;
+          const patchPayload = { [`${path}/fsrs`]: fsrs };
+          const sendFlag = pendingFlags.has(upd.item);
+          if (sendFlag) patchPayload[`${path}/flagged`] = true;
 
           const patchRes = await fetch(nodeUrl, {
             method: 'PATCH',
@@ -1617,6 +1614,7 @@
             body: JSON.stringify(patchPayload)
           });
 
+          if (patchRes.ok && sendFlag) pendingFlags.delete(upd.item);
           if (!patchRes.ok) {
             throw new Error(`HTTP ${patchRes.status} при обновлении FSRS-6`);
           }
@@ -1651,17 +1649,17 @@
           if (!LANG_META[lng]) continue;
           (state.vocabByLang[lng] || []).forEach((card) => {
             if (card && card.id && card.fsrs) {
-              updates.push({ lang: lng, kind: 'vocab', id: card.id, fsrs: card.fsrs });
+              updates.push({ lang: lng, kind: 'vocab', item: card });
             }
           });
           (state.irregularByLang[lng] || []).forEach((verb) => {
             if (verb && verb.id && verb.fsrs) {
-              updates.push({ lang: lng, kind: 'verb', id: verb.id, fsrs: verb.fsrs });
+              updates.push({ lang: lng, kind: 'verb', item: verb });
             }
           });
         }
 
-        await syncFsrsMetricsToBackend(updates);
+        await syncFsrsMetricsToBackend(updates, true);
       } finally {
         state.backendSyncing = false;
       }
@@ -2319,7 +2317,7 @@
 
       const poolIds = getFilteredCards(now, track).map((c) => c.id);
       recordCycleAttempt(card.id, poolIds, isCorrect);
-      syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'vocab', id: card.id, fsrs: card.fsrs }]);
+      syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'vocab', item: card }]);
       return rating;
     }
 
@@ -2339,7 +2337,7 @@
         recordCycleAttempt(cycleItemId, idsPool, isCorrect);
       }
       if (shouldSync) {
-        syncFsrsMetricsToBackend([{ lang, kind: 'verb', id: verb.id, fsrs: verb.fsrs }]);
+        syncFsrsMetricsToBackend([{ lang, kind: 'verb', item: verb }]);
       }
       return rating;
     }
@@ -2858,7 +2856,7 @@
 
       state.answered = true;
       state.lastAnswerCorrect = allOk;
-      syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'verb', id: targetVerb.id, fsrs: targetVerb.fsrs }]);
+      syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'verb', item: targetVerb }]);
 
       const detailEl = document.getElementById('prompt-feedback-detail');
       if (detailEl) {
@@ -3637,7 +3635,28 @@
       }
     }
 
+    function renderFlag(button, marked) {
+      button.setAttribute('aria-pressed', String(marked));
+      button.querySelector('span').textContent = marked ? '🚩' : '🏳️';
+      button.disabled = marked;
+    }
+
+    // Only send newly set flags: later reviews must not undo changes in the dictionary.
+    const pendingFlags = new WeakSet();
+    function flagCurrentItem() {
+      const item = state.currentItem;
+      if (!item || item.flagged) return;
+      item.flagged = true;
+      pendingFlags.add(item);
+      renderFlag(document.getElementById('btn-flag'), true);
+      if (state.answered) {
+        const kind = state.mode.startsWith('irregular') ? 'verb' : 'vocab';
+        syncFsrsMetricsToBackend([{ lang: state.lang, kind, item }]);
+      }
+    }
+
     function renderPromptAndOptions() {
+      renderFlag(document.getElementById('btn-flag'), state.currentItem?.flagged === true);
       const activeView = document.getElementById('active-task-view');
       const emptyView = document.getElementById('empty-state-view');
       const badgesWrap = document.getElementById('card-grammar-badges');
@@ -4282,6 +4301,7 @@
         renderPromptAndOptions();
       });
 
+      document.getElementById('btn-flag').addEventListener('click', flagCurrentItem);
       document.getElementById('btn-dont-know')?.addEventListener('click', handleDontKnow);
       document.getElementById('btn-next')?.addEventListener('click', goToNextCard);
 

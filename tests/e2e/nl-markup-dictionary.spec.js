@@ -160,7 +160,7 @@ test('NL: точные метрики не блокируют редактор, 
   await page.locator('#f-lemma').fill('{IrregularVerb:zijn}');
   await page.locator('#edit-form button[type=submit]').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
-  const expected = [{ ...verb, lemma: '{IrregularVerb:zijn}' }];
+  const expected = [{ ...verb, flagged: false, lemma: '{IrregularVerb:zijn}' }];
   expect(await cached(page, 'irr-nl')).toEqual(expected);
   const csv = await exportFile(page, 'csv');
   // Replace the tab first: the existing metrics must not mask a lossy CSV.
@@ -192,6 +192,6 @@ test('NL: только роли эталона меняются, встроен�
   await page.locator('#f-build-answers').fill([answer, task.answers[1]].join('\n'));
   await page.locator('#edit-form button[type=submit]').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
-  const expected = [{ ...lesson, build: { ...task, answers: [answer, task.answers[1]] } }];
+  const expected = [{ ...lesson, flagged: false, build: { ...task, answers: [answer, task.answers[1]] } }];
   expect(await cached(page, 'sentences-nl')).toEqual(expected);
 });
