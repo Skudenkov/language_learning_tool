@@ -10,7 +10,7 @@ import vm from 'node:vm';
 
 const browser = vm.createContext({ window: {} });
 for (const name of ['nl-markup.js', 'sentence-grammar-nl.js']) {
-  vm.runInContext(readFileSync(new URL('../' + name, import.meta.url), 'utf8'), browser, { filename: name });
+  vm.runInContext(readFileSync(new URL('../js/shared/' + name, import.meta.url), 'utf8'), browser, { filename: name });
 }
 const { parse } = browser.window.NlMarkup;
 const version = value => createHash('sha256').update(value).digest('hex');

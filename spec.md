@@ -7,7 +7,7 @@
 1. **Тренажёр** — [trainer.html](./trainer.html): обучение лексике и формам неправильных глаголов.
 2. **Утилита управления словарями** — [Dictionary app.html](./Dictionary%20app.html): просмотр, проверка, CRUD, импорт/экспорт и синхронизация.
 
-Общие модули: [shared.js](./shared.js), [firebase-client.js](./firebase-client.js), [fsrs.js](./fsrs.js). Приложения работают как статические HTML-файлы в браузере и используют Tailwind CDN, Web Speech API, localStorage и Firebase Realtime Database REST API. Поддерживаются EN, NL, FR с переводом на русский.
+Общие модули: [shared.js](./js/shared/shared.js), [firebase-client.js](./js/shared/firebase-client.js), [fsrs.js](./js/shared/fsrs.js). Приложения работают как статические HTML-файлы в браузере и используют Tailwind CDN, Web Speech API, localStorage и Firebase Realtime Database REST API. Поддерживаются EN, NL, FR с переводом на русский.
 
 ## 2. Тренажёр
 
@@ -29,7 +29,7 @@
 
 ## 3. FSRS-6 и очереди
 
-- Используется FSRS6SchedulerShared из [fsrs.js](./fsrs.js) с 19 весами FSRS-6.
+- Используется FSRS6SchedulerShared из [fsrs.js](./js/shared/fsrs.js) с 19 весами FSRS-6.
 - Целевая запоминаемость: 80–97%, по умолчанию 90%.
 - Контур содержит stability, difficulty, reps, lapses, lastReview, due, status и retrievability. Для карточек есть отдельные контуры распознавания и написания.
 - Приоритет очереди: новые и просроченные карточки; досрочные карточки сортируются по ближайшему due.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { convert, migrate, prepare, verify } from '../scripts/migrate-nl.mjs';
+import { convert, migrate, prepare, verify } from '../../scripts/migrate-nl.mjs';
 
 const original = { users: { demo: {
   Nl_vocab_trainer: { words: [{ id: 'w', word: 'werk', example: 'Ik [[werk]].' }] },

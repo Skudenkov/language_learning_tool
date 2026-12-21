@@ -1,0 +1,190 @@
+const {
+  saveTrainerPreferences,
+  loadTrainerPreferences,
+  bindSettingsEvents
+} = (() => {
+  const TRAINER_STORAGE_KEY = 'language_learning_trainer_preferences_v1';
+
+  function saveTrainerPreferences() {
+    LanguageLearningShared.writeStorage(TRAINER_STORAGE_KEY, {
+      lang: state.lang,
+      mode: state.mode,
+      category: state.category,
+      requestRetention: state.requestRetention,
+      autoplay: state.autoplay,
+      nlGrammarHighlight: state.nlGrammarHighlight,
+      nlPronounFilter: state.nlPronounFilter,
+      nlTenseFilter: state.nlTenseFilter,
+      nlContextPerson: state.nlContextPerson,
+      nlContextDifficulty: state.nlContextDifficulty,
+      maskTargetMode: state.maskTargetMode,
+      verbDictPronounTab: state.verbDictPronounTab,
+      verbDictExpanded: state.verbDictExpanded,
+      dictExpanded: state.dictExpanded,
+      selectedVoices: state.selectedVoices,
+      backendUrl: state.backendUrl,
+      firebaseApiKey: state.firebaseApiKey,
+      firebaseEmail: state.firebaseEmail,
+      firebasePassword: state.firebasePassword
+    });
+  }
+
+  function loadTrainerPreferences() {
+    const saved = LanguageLearningShared.readStorage(TRAINER_STORAGE_KEY, null);
+    if (!saved || typeof saved !== 'object') return;
+    if (LANG_META[saved.lang]) state.lang = saved.lang;
+    if (typeof saved.mode === 'string') state.mode = saved.mode;
+    if (typeof saved.category === 'string') state.category = saved.category;
+    if (Number.isFinite(saved.requestRetention)) {
+      state.requestRetention = Math.min(0.97, Math.max(0.80, saved.requestRetention));
+    }
+    ['autoplay', 'nlGrammarHighlight', 'verbDictExpanded', 'dictExpanded'].forEach((key) => {
+      if (typeof saved[key] === 'boolean') state[key] = saved[key];
+    });
+    ['nlPronounFilter', 'nlTenseFilter', 'maskTargetMode', 'verbDictPronounTab'].forEach((key) => {
+      if (typeof saved[key] === 'string') state[key] = saved[key];
+    });
+    if (['all', 'ik', 'jij', 'u', 'hij', 'wij'].includes(saved.nlContextPerson)) {
+      state.nlContextPerson = saved.nlContextPerson;
+    }
+    if (['easy', 'hard'].includes(saved.nlContextDifficulty)) {
+      state.nlContextDifficulty = saved.nlContextDifficulty;
+    }
+    if (saved.selectedVoices && typeof saved.selectedVoices === 'object') {
+      state.selectedVoices = { ...state.selectedVoices, ...saved.selectedVoices };
+    }
+    ['backendUrl', 'firebaseApiKey', 'firebaseEmail', 'firebasePassword'].forEach((key) => {
+      if (typeof saved[key] === 'string') state[key] = saved[key];
+    });
+  }
+
+  function bindSettingsEvents() {
+    document.getElementById('nlGrammarHighlight').addEventListener('change', (event) => {
+      state.nlGrammarHighlight = event.target.checked;
+      saveTrainerPreferences();
+      renderNlGrammarSetting();
+    });
+
+    document.getElementById('toggle-autoplay')?.addEventListener('change', (e) => {
+      state.autoplay = Boolean(e.target.checked);
+      saveTrainerPreferences();
+    });
+
+    document.getElementById('nl-pronoun-filter')?.addEventListener('change', (e) => {
+      state.nlPronounFilter = e.target.value || 'all';
+      saveTrainerPreferences();
+      if (state.startupStage === 'ready') {
+        rebuildQueueAndNext();
+      }
+    });
+
+    document.querySelectorAll('[data-context-person], [data-verb-difficulty]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const person = btn.dataset.contextPerson;
+        const key = person ? 'nlContextPerson' : 'nlContextDifficulty';
+        const value = person || btn.dataset.verbDifficulty;
+        if (state[key] === value) return;
+        state[key] = value;
+        state.practiceAhead = false;
+        state.cycleItemIds = [];
+        state.cycleReviewedIds = {};
+        state.cycleCorrectIds = {};
+        state.cycleAttempts = 0;
+        state.cycleCorrectAttempts = 0;
+        saveTrainerPreferences();
+        if (state.startupStage === 'ready') rebuildQueueAndNext();
+        else renderAll();
+      });
+    });
+
+    document.querySelectorAll('#nl-tense-filter-group button[data-tense-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-tense-filter');
+        if (!val || !['all', 'ott', 'ovt', 'perfectum'].includes(val)) return;
+        state.nlTenseFilter = val;
+        saveTrainerPreferences();
+        if (state.startupStage === 'ready') {
+          rebuildQueueAndNext();
+        } else {
+          renderAll();
+        }
+      });
+    });
+
+    document.querySelectorAll('#mask-target-group button[data-mask-target]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-mask-target');
+        if (!val || !['auto', 'verb', 'aux'].includes(val)) return;
+        state.maskTargetMode = val;
+        saveTrainerPreferences();
+        if (state.startupStage === 'ready') {
+          rebuildQueueAndNext();
+        } else {
+          renderAll();
+        }
+      });
+    });
+
+    document.getElementById('btn-toggle-verb-dict')?.addEventListener('click', () => {
+      state.verbDictExpanded = !state.verbDictExpanded;
+      saveTrainerPreferences();
+      renderVerbDictionary();
+    });
+
+    document.getElementById('voice-select')?.addEventListener('change', (e) => {
+      state.selectedVoices[state.lang] = e.target.value || '';
+      saveTrainerPreferences();
+      renderVoiceControls();
+      if (state.currentItem) {
+        const textToSpeak = state.currentTask?.rawText || state.currentTask?.speechText || state.currentItem.word || state.currentItem.lemma;
+        if (textToSpeak) speakText(textToSpeak, state.lang, null, state.currentTask || {});
+      }
+    });
+
+    document.getElementById('btn-toggle-dict')?.addEventListener('click', () => {
+      state.dictExpanded = !state.dictExpanded;
+      saveTrainerPreferences();
+      renderDictionary();
+    });
+
+    document.getElementById('retention-slider')?.addEventListener('input', (e) => {
+      const pct = Number(e.target.value || 90);
+      state.requestRetention = Math.min(0.97, Math.max(0.80, pct / 100));
+      saveTrainerPreferences();
+      const label = document.getElementById('retention-value-label');
+      if (label) label.textContent = `${pct}%`;
+    });
+
+    document.getElementById('fb-url')?.addEventListener('change', (e) => {
+      state.backendUrl = e.target.value.trim();
+      saveTrainerPreferences();
+    });
+    document.getElementById('fb-api-key')?.addEventListener('change', (e) => {
+      state.firebaseApiKey = e.target.value.trim();
+      saveTrainerPreferences();
+      state.firebaseIdToken = '';
+      state.firebaseUid = '';
+    });
+    document.getElementById('fb-email')?.addEventListener('change', (e) => {
+      state.firebaseEmail = e.target.value.trim();
+      saveTrainerPreferences();
+      state.firebaseIdToken = '';
+      state.firebaseUid = '';
+    });
+    document.getElementById('fb-password')?.addEventListener('change', (e) => {
+      state.firebasePassword = e.target.value;
+      saveTrainerPreferences();
+      state.firebaseIdToken = '';
+      state.firebaseUid = '';
+    });
+
+    document.getElementById('btn-fb-pull')?.addEventListener('click', () => pullFromBackend(false));
+    document.getElementById('btn-fb-push')?.addEventListener('click', () => pushAllFsrsMetricsToBackend(['en', 'nl', 'fr']));
+  }
+
+  return {
+    saveTrainerPreferences,
+    loadTrainerPreferences,
+    bindSettingsEvents
+  };
+})();

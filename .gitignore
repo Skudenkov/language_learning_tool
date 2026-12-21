@@ -5,3 +5,7 @@ node_modules/
 /Бэкап словаря.json
 /.nl-work/
 /NL-разметка/
+
+# Playwright output
+/QA/test-results/
+/QA/playwright-report/

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 const warn = vi.fn();
 const context = vm.createContext({ window: {}, console: { warn } });
 for (const file of ['shared.js', 'nl-markup.js']) {
-  vm.runInContext(fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(new URL('../../js/shared/' + file, import.meta.url), 'utf8'), context);
 }
 const { clean, parse, parts, read, html } = context.window.NlMarkup;
 

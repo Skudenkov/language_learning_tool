@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
-const source = fs.readFileSync(new URL('../fsrs.js', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../../js/shared/fsrs.js', import.meta.url), 'utf8');
 const context = { window: {}, Date, Math, Number, Object, String };
 context.window = context;
 vm.createContext(context);

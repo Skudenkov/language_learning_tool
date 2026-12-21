@@ -3,9 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test": "vitest run --config QA/vitest.config.js",
+    "test:watch": "vitest --config QA/vitest.config.js",
+    "test:e2e": "playwright test --config QA/playwright.config.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
