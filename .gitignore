@@ -1,14 +1,46 @@
-node_modules/
+# macOS: служебные файлы Finder
 .DS_Store
+._*
 
-# Private Firebase snapshots and offline annotation batches
-/Бэкап словаря.json
+# npm и локальные кеши
+node_modules/
+npm-debug.log*
+.vite/
+.vitest/
+__pycache__/
+*.pyc
+
+# Локальные настройки и ключи Firebase
+.env
+.env.*
+!.env.example
+!.env.*.example
+.firebase/
+firebase-debug.log*
+*-firebase-adminsdk-*.json
+serviceAccountKey.json
+
+# Приватные выгрузки Firebase и рабочие данные разметки NL
+/Бэкап словаря*.json
+/*-export.json
 /.nl-work/
 /NL-разметка/
+Проверка.json
+Словарь с разметкой NL.json
 
-# Playwright output
+# Playwright: результаты, отчёты и трассировки внутри них
 /QA/test-results/
 /QA/playwright-report/
+/QA/blob-report/
+/QA/playwright/.cache/
+/QA/playwright/.auth/
 
+# Istanbul: отчёт и временная копия приложения
 /QA/coverage/
 /QA/.coverage-*/
+
+# Результаты прямого запуска инструментов из корня
+/test-results/
+/playwright-report/
+/blob-report/
+/coverage/
