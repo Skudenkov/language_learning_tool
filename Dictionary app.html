@@ -1158,6 +1158,8 @@
           );
         } else {
           const auxList = item.auxiliary || [];
+          const lesson = meta.lang === 'nl' ? String(item.lesson || '') : '';
+          if (state.filter.startsWith('lesson:') && lesson !== state.filter.slice(7)) return false;
           if (state.filter === 'aux-hebben' && !auxList.includes('hebben')) return false;
           if (state.filter === 'aux-zijn' && !auxList.includes('zijn')) return false;
           if (state.filter === 'needs-markup' && !validateNlVerbExamples(item).length) return false;
@@ -1176,6 +1178,7 @@
           const auxStr = auxList.join(' ').toLowerCase();
           return (
             plain(item.lemma).toLowerCase().includes(q) ||
+            lesson.toLowerCase().includes(q) ||
             item.ru.toLowerCase().includes(q) ||
             auxStr.includes(q) ||
             formsStr.includes(q) ||
@@ -1251,6 +1254,8 @@
         const opts = meta.lang === 'nl'
           ? [
               { value: 'all', label: 'Все глаголы NL' },
+              ...Array.from(new Set(state.data['irr-nl'].map(v => v.lesson).filter(Boolean)),
+                lesson => ({ value: 'lesson:' + lesson, label: 'Урок: ' + lesson })),
               { value: 'needs-markup', label: 'Требуют разметки / не все примеры' },
               { value: 'aux-hebben', label: 'Вспомогательный: hebben' },
               { value: 'aux-zijn', label: 'Вспомогательный: zijn' },
@@ -1426,6 +1431,7 @@
               <td class="py-2.5 px-3 align-top">
                 <div class="font-semibold">${isNl ? formatMarkedSentenceHtml(item.lemma, meta) : escapeHtml(item.lemma)}</div>
                 ${auxBadgesHtml}
+                ${isNl && item.lesson ? `<div class="mt-1 text-xs whitespace-nowrap">${escapeHtml(item.lesson)}</div>` : ''}
                 ${statusBadgeHtml}
               </td>
               <td class="py-2.5 px-3 align-top">${escapeHtml(item.ru)}</td>
@@ -1884,6 +1890,9 @@
               <label class="text-xs font-medium" style="color: var(--text-muted);">Перевод на русский *</label>
               <input id="f-ru" type="text" required value="${escapeHtml(item.ru)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />
             </div>
+            <label class="flex flex-col gap-1 text-xs font-medium">Урок
+              <select id="f-lesson" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm">${lessonOptions(item.lesson)}</select>
+            </label>
             ${hasPerfectum ? `<div class="flex flex-col gap-1">
               <label class="text-xs font-medium" style="color: var(--text-muted);">Вспомогательный глагол (верхний уровень)</label>
               <div class="flex items-center gap-3 py-2 px-3 rounded-xl soft-surface text-xs font-semibold">
@@ -2106,6 +2115,7 @@
           lemma,
           ru,
           auxiliary: auxArr,
+          lesson: document.getElementById('f-lesson').value,
           forms: formsChanged ? {
             ...previousForms,
             ...changes,
