@@ -191,11 +191,18 @@ function handleIrregularCheck(forceWrong = false) {
     if (state.lang === 'nl') {
       const aux = formatAuxiliaryLabel(task.verb.auxiliary);
       const form = NlMarkup.verbFormatter(task.verb.lemma);
+      const target = value => `<span class="verb-action target-highlight">${form(value || '')}</span>`;
+      const perfectum = task.verb.hasPerfectum === false
+        ? 'Нет формы Perfectum'
+        : `Perfectum: <span class="verb-action aux-highlight">${form(aux)}</span> ${target(f.participle)}`;
       detailEl.innerHTML = `
         <div><strong>${form(plainTerm(task.verb.lemma))}</strong> — ${escapeHtml(task.verb.ru)} ${task.verb.hasPerfectum === false ? '' : `<span class="meta-badge meta-badge-aux">aux: ${escapeHtml(aux)}</span>`}</div>
-        <div class="mt-1">OTT (${escapeHtml(task.pronounLabel)}): <span class="verb-action target-highlight">${form(task.fields[0]?.expected || '')}</span> ·
-        OVT: <span class="verb-action target-highlight">${form(f.pastSg || '')}</span> / <span class="verb-action target-highlight">${form(f.pastPl || '')}</span> ·
-        ${task.verb.hasPerfectum === false ? 'Нет формы Perfectum' : `Voltooid deelwoord: <span class="verb-action aux-highlight">${form(aux)}</span> <span class="verb-action target-highlight">${form(f.participle || '')}</span>`}</div>
+        <div class="mt-1">
+          <div>Het present: ${target(task.fields[0]?.expected)}</div>
+          <div>Het imperfectum (singilar): ${target(f.pastSg)}</div>
+          <div>Het imperfectum: ${target(f.pastPl)}</div>
+          <div>${perfectum}</div>
+        </div>
       `;
     } else {
       detailEl.innerHTML = `

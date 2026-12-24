@@ -151,22 +151,33 @@ test('verb dictionary: language and pronoun changes select the corresponding con
   }
 });
 
-test('wrong NL past form records both forms; correct auxiliary prefix is accepted', async ({ page, mockBackend }) => {
-  await start(page, 'irregular', 'nl');
-  await page.locator('#btn-open-drawer').click();
-  await page.locator('#btn-open-settings').click();
-  await page.locator('#nl-pronoun-filter').selectOption('wij');
-  await page.locator('#btn-settings-back').click();
-  await page.locator('#irr-input-ott').fill('komen');
-  await page.locator('#irr-input-ovt').fill('komde');
-  await page.locator('#irr-input-participle').fill('zijn gekomen');
-  const pending = page.waitForRequest(r => r.method() === 'PATCH' && r.url().includes('Irregular_verbs_nl'));
-  await page.locator('#btn-check-irregular').click();
-  const forms = (await pending).postDataJSON()['verbs/0/fsrs'].forms;
-  for (const key of ['ovt:sg', 'ovt:pl']) expect(forms[key].spelling).toMatchObject({ reps: 1, lapses: 1 });
-  expect(forms['perfectum:perfectum'].spelling).toMatchObject({ reps: 1, lapses: 0 });
-  await expect(page.locator('#prompt-feedback-detail')).toContainText('kwamen');
-});
+for (const [result, past] of [['wrong', 'komde'], ['correct', 'kwamen']]) {
+  test(`${result} NL past form: show four lines and accept the auxiliary prefix`, async ({ page, mockBackend }) => {
+    await start(page, 'irregular', 'nl');
+    await page.locator('#btn-open-drawer').click();
+    await page.locator('#btn-open-settings').click();
+    await page.locator('#nl-pronoun-filter').selectOption('wij');
+    await page.locator('#btn-settings-back').click();
+    await page.locator('#irr-input-ott').fill('komen');
+    await page.locator('#irr-input-ovt').fill(past);
+    await page.locator('#irr-input-participle').fill('zijn gekomen');
+    const pending = page.waitForRequest(r => r.method() === 'PATCH' && r.url().includes('Irregular_verbs_nl'));
+    await page.locator('#btn-check-irregular').click();
+    const correct = result === 'correct';
+    await expect(page.locator('#status-banner')).toHaveText(correct ? 'Все формы верны!' : 'Есть ошибки в формах.');
+    const feedback = await page.locator('#prompt-feedback-detail').innerText();
+    expect(feedback.split('\n').slice(-4)).toEqual([
+      'Het present: komen',
+      'Het imperfectum (singilar): kwam',
+      'Het imperfectum: kwamen',
+      'Perfectum: zijn gekomen'
+    ]);
+    const forms = (await pending).postDataJSON()['verbs/0/fsrs'].forms;
+    expect(forms['ovt:sg'].spelling).toMatchObject(correct ? { reps: 0 } : { reps: 1, lapses: 1 });
+    expect(forms['ovt:pl'].spelling).toMatchObject({ reps: 1, lapses: correct ? 0 : 1 });
+    expect(forms['perfectum:perfectum'].spelling).toMatchObject({ reps: 1, lapses: 0 });
+  });
+}
 
 test('listening and writing: no speech engine, reveal answer, reset and submit again', async ({ page, mockBackend }) => {
   await page.addInitScript(() => { delete Window.prototype.speechSynthesis; delete window.speechSynthesis; });
