@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.js';
 import { readFileSync } from 'node:fs';
 
-const catalog = JSON.parse(readFileSync('Sentence_tasks_nl.json', 'utf8'));
+const catalog = JSON.parse(readFileSync('QA/fixtures/sentence-tasks-nl.json', 'utf8'));
 
 for (const width of [375, 1280]) {
   test(`Подсказка и правило не сдвигают задание (${width}px)`, async ({ page, mockBackend }) => {
@@ -57,7 +57,7 @@ for (const width of [375, 1280]) {
 }
 
 test('Правило не завершает задание и не стирает открытый ответ', async ({ page, mockBackend }) => {
-  const lesson = catalog.find(item => item.build.answers[0] === 'Gisteren werkte ik.');
+  const lesson = catalog.find(item => item.topic === 'Инверсия');
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
   await page.goto('/trainer.html');
   await page.locator('#open-sentences').click();
@@ -65,20 +65,20 @@ test('Правило не завершает задание и не стирае
   const explanation = page.locator('#sentence-explanation');
   await rule.click();
   await expect(explanation).toContainText('IVS');
-  await expect(explanation).toContainText('gewerkt');
+  await expect(explanation).toContainText('bakken');
   await expect(page.locator('#sentence-action')).toBeDisabled();
   await page.locator('#sentence-skip').click();
   await expect(explanation).toBeHidden();
   const status = page.locator('#sentence-status');
-  await expect(status).toContainText('Gisteren werkte ik.');
+  await expect(status).toContainText('Vandaag bak ik brood.');
   await rule.click();
   await expect(status).toBeHidden();
   await rule.click();
   await expect(status).toBeVisible();
-  await expect(status).toContainText('Gisteren werkte ik.');
+  await expect(status).toContainText('Vandaag bak ik brood.');
   await page.locator('#sentence-action').click();
   await rule.click();
-  await expect(explanation).toContainText('Daarna');
+  await expect(explanation).toContainText('Morgen');
 });
 
 test('Изменения из редактора предложений читаются тренажёром', async ({ page, mockBackend }) => {
@@ -92,14 +92,14 @@ test('Изменения из редактора предложений чита
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
   await page.locator('[data-tab="sentences-nl"]').click();
   await page.locator('#table-body [data-action="edit"]').click();
-  await expect(page.locator('#f-build-prompt')).toHaveValue('Вчера я работал.');
-  await expect(page.locator('#f-build-instruction')).toHaveValue('Начни с Gisteren.');
+  await expect(page.locator('#f-build-prompt')).toHaveValue('Сегодня я пеку хлеб.');
+  await expect(page.locator('#f-build-instruction')).toHaveValue('Начни с Vandaag.');
   await expect(page.locator('#f-build-explanation')).toHaveValue(/IVS/);
-  await page.locator('#f-build-explanation').fill('После Gisteren глагол стоит перед ik.');
+  await page.locator('#f-build-explanation').fill('После Vandaag глагол стоит перед ik.');
   await page.locator('#f-build-instruction').fill('Начни с обстоятельства времени.');
   await page.locator('#edit-form button[type="submit"]').click();
   await page.locator('#btn-push-tab').click();
-  await expect.poll(() => lessons[0].build.explanation).toBe('После Gisteren глагол стоит перед ik.');
+  await expect.poll(() => lessons[0].build.explanation).toBe('После Vandaag глагол стоит перед ik.');
   expect(lessons[0].build.extra).toBe('сохранить');
   await page.goto('/trainer.html');
   await page.locator('#open-sentences').click();
@@ -118,7 +118,7 @@ test('Подсказка разбирает текущее задание и з�
   await expect(panel).toBeHidden();
   await toggle.click();
   await expect(panel).toContainText('Imperfectum');
-  await expect(panel).toContainText('werken → werkte');
+  await expect(panel).toContainText('tekenen → tekende');
   await expect(panel).toContainText('Порядок слов: SVI');
   await toggle.click();
   await expect(panel).toBeHidden();
@@ -127,25 +127,25 @@ test('Подсказка разбирает текущее задание и з�
   await page.locator('#sentence-action').click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
-  await expect(panel).toContainText('koken → kookte');
+  await expect(panel).toContainText('schilderen → schilderde');
   await page.locator('#sentence-mode').selectOption('rule');
   await expect(panel).toBeHidden();
   await toggle.click();
-  await expect(panel).toContainText('lezen → lees');
+  await expect(panel).toContainText('kiezen → kies');
   await expect(panel).toContainText('Presens');
 });
 
 for (const connector of ['Dan', 'Daarna']) {
   test('Средний шаг рассказа: ' + connector, async ({ page, mockBackend }) => {
-    const lesson = catalog.find(item => item.rule?.prompt.includes('___ aten we.'));
+    const lesson = catalog.find(item => item.topic === 'Порядок действий');
     expect(lesson, 'В каталоге должно быть задание про средний шаг рассказа').toBeDefined();
     await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
     await page.goto('/trainer.html');
     await page.locator('#open-sentences').click();
     await page.locator('#sentence-mode').selectOption('rule');
-    await expect(page.locator('#sentence-prompt')).toContainText('___ aten we.');
+    await expect(page.locator('#sentence-prompt')).toContainText('___ namen we de trein.');
     const input = page.locator('#sentence-input');
-    await input.fill('aten');
+    await input.fill('namen');
     await input.press('Enter');
     await expect(page.locator('#sentence-status')).toContainText('следующий шаг');
     await input.fill(connector);
@@ -182,22 +182,22 @@ test('Письмо без карточек и повтор правила пос
   const status = page.locator('#sentence-status');
   const action = page.locator('#sentence-action');
   await expect(page.locator('#sentence-bank button')).toHaveCount(0);
-  await input.fill('Na het werk haalden we onze zoon op.');
+  await input.fill('We zetten mijn computer uit.');
   await action.click();
   await expect(status).toHaveText(lesson.write.hint);
-  await input.fill('Na het werk haalden we mijn zoon op.');
+  await input.fill('We zetten onze computer uit.');
   await action.click();
   await expect(status).toHaveText('Верно!');
   await page.locator('#sentence-mode').selectOption('rule');
   await input.fill('af');
   await action.click();
-  await expect(status).toContainText('Ответ: op');
-  await input.fill('op');
+  await expect(status).toContainText('Ответ: uit');
+  await input.fill('uit');
   await action.click();
   await action.click();
   await expect(page.locator('#sentence-progress')).toContainText('2 / 2');
   await expect(input).toHaveValue('');
-  await input.fill('op');
+  await input.fill('uit');
   await action.click();
   await action.click();
   await expect(status).toContainText('пройдены');
@@ -241,7 +241,7 @@ for (const title of ['3 Schrif (2.1)', '4 Schrif (2.1)', '4 Mond (2.1)', '6 Mond
     await page.locator('#open-sentences').click();
     await page.locator('#sentence-course').selectOption(title);
     const tasks = catalog.filter(item => item.source === title);
-    expect(tasks.length).toBeGreaterThanOrEqual(9);
+    expect(tasks).toHaveLength(2);
     const action = page.locator('#sentence-action');
     for (const { build, write } of tasks) {
       await expect(page.locator('#sentence-prompt')).toHaveText([build.prompt, build.instruction].filter(Boolean).join(' '));
@@ -262,15 +262,15 @@ for (const title of ['3 Schrif (2.1)', '4 Schrif (2.1)', '4 Mond (2.1)', '6 Mond
 }
 
 test('NL: собрать фразу и применить конструкцию без карточек', async ({ page, mockBackend }) => {
-  const [lesson] = JSON.parse(readFileSync('Sentence_tasks_nl.json', 'utf8'));
+  const [lesson] = catalog;
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
   await page.locator('#open-sentences').click();
   await expect(page.locator('header #sentence-course')).toBeVisible();
-  await expect(page.locator('#sentence-phrase')).toHaveText('Я работал дома.');
+  await expect(page.locator('#sentence-phrase')).toHaveText('Я рисовал цветы.');
   await expect(page.locator('#sentence-hint')).toHaveText('Начни с Ik.');
-  const firstWord = page.locator('#sentence-bank').getByRole('button', { name: 'werkte', exact: true });
+  const firstWord = page.locator('#sentence-bank').getByRole('button', { name: 'tekende', exact: true });
   await firstWord.scrollIntoViewIfNeeded();
   const from = await firstWord.boundingBox();
   const to = await page.locator('#sentence-answer').boundingBox();
@@ -278,18 +278,18 @@ test('NL: собрать фразу и применить конструкцию
   await page.mouse.down();
   await page.mouse.move(to.x + 20, to.y + 20, { steps: 5 });
   const preview = page.locator('.sentence-drag-preview');
-  await expect(preview).toHaveText('werkte');
+  await expect(preview).toHaveText('tekende');
   const floating = await preview.boundingBox();
   expect(floating.x).toBeCloseTo(to.x + 17, 0);
   await page.mouse.up();
   await expect(preview).toHaveCount(0);
-  await expect(page.locator('#sentence-answer button:not(#sentence-speak)')).toHaveText('werkte');
-  for (const word of ['Ik', 'thuis.']) {
+  await expect(page.locator('#sentence-answer button:not(#sentence-speak)')).toHaveText('tekende');
+  for (const word of ['Ik', 'bloemen.']) {
     await page.locator('#sentence-bank').getByRole('button', { name: word, exact: true }).click();
   }
   const assembled = page.locator('#sentence-answer button:not(#sentence-speak)');
   await assembled.nth(1).dragTo(assembled.first());
-  await expect(assembled).toHaveText(['Ik', 'werkte', 'thuis.']);
+  await expect(assembled).toHaveText(['Ik', 'tekende', 'bloemen.']);
   const action = page.locator('#sentence-action');
   await action.click();
   await expect(page.locator('#sentence-status')).toHaveText('Верно!');
@@ -304,7 +304,7 @@ test('NL: собрать фразу и применить конструкцию
 });
 
 test('Старое название, пропуск и три попытки письменного ввода', async ({ page, mockBackend }) => {
-  const task = { prompt: 'Я работал дома.', answers: ['Ik werkte thuis.'], hint: 'Прошедшее время.' };
+  const task = catalog[0].build;
   const lesson = { source: 'H6 • Artiesten in', build: task, write: task };
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
   await page.goto('/trainer.html');
@@ -315,11 +315,11 @@ test('Старое название, пропуск и три попытки п�
   await skip.click();
   await expect(page.locator('#sentence-status')).toContainText(task.answers[0]);
   await action.click();
-  await page.locator('#sentence-input').fill('Ik thuis');
+  await page.locator('#sentence-input').fill('Ik bloemen');
   const words = page.locator('#sentence-feedback span');
   for (let attempt = 0; attempt < 3; attempt++) {
     await action.click();
-    await expect(words).toHaveText(['ik', '___', 'thuis']);
+    await expect(words).toHaveText(['ik', '___', 'bloemen']);
     await expect(words.nth(1)).toHaveAttribute('style', /--err-text/);
     await expect(words.last()).toHaveAttribute('style', /--ok-text/);
   }

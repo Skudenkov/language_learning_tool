@@ -19,7 +19,7 @@
 | Разбор фраз, местоимения, пропуски в глаголах | `js/core/phrases.js`; нормализация и перемешивание — `js/core/utils.js` |
 | Перевод, письмо, диктант, аудирование, контекст | `js/modes/vocabulary.js` → `buildVocabTask`, проверка и показ; маска примера — `js/modes/context.js` |
 | Неправильные глаголы | `js/modes/irregular.js` — формы; `js/modes/irregular-context.js` — примеры, варианты и проверка |
-| Собери предложение · NL | `js/modes/sentence-trainer.js`; разбор — `js/shared/sentence-grammar-nl.js`; данные — `Sentence_tasks_nl.json` |
+| Собери предложение · NL | `js/modes/sentence-trainer.js`; разбор — `js/shared/sentence-grammar-nl.js`; данные — узел Firebase `users/<uid>/Sentence_tasks_nl`; тестовый набор — `QA/fixtures/sentence-tasks-nl.json` |
 | Общая часть карточки, пустое состояние, значки | `js/ui/prompt.js` → `renderPromptAndOptions` передаёт DOM-элементы в рендерер режима |
 | Ошибки ввода и флаги | `js/ui/feedback.js` |
 | Меню, фильтры, словари в меню, статистика | `js/ui/drawer.js`, `js/ui/dictionaries.js`, `js/ui/stats.js` |

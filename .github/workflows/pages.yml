@@ -25,7 +25,6 @@ jobs:
           mkdir -p dist
           cp trainer.html dist/index.html
           cp 'Dictionary app.html' trainer.html 'Irreguliere verba.html' dist/
-          cp Sentence_tasks_nl.json dist/
           cp -R css js dist/
 
       - uses: actions/upload-pages-artifact@v4

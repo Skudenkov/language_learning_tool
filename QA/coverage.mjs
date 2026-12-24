@@ -23,8 +23,8 @@ function measure(code, file) {
 
 try {
   mkdirSync(snapshots);
-  for (const path of ['QA/tests', 'QA/server.py', 'QA/playwright.config.js', 'QA/vitest.config.js', 'QA/coverage-setup.js', 'QA/coverage-cli.mjs',
-    'package.json', 'css', 'js', 'scripts', 'Sentence_tasks_nl.json']) {
+  for (const path of ['QA/tests', 'QA/fixtures', 'QA/server.py', 'QA/playwright.config.js', 'QA/vitest.config.js', 'QA/coverage-setup.js', 'QA/coverage-cli.mjs',
+    'package.json', 'css', 'js', 'scripts']) {
     cpSync(path, join(work, path), { recursive: true });
   }
   for (const dir of ['js', 'scripts']) {

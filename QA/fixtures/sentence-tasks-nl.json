@@ -1,0 +1,136 @@
+[
+  {
+    "source": "3 Schrif (2.1)",
+    "topic": "Прямой порядок",
+    "build": {
+      "prompt": "Я рисовал цветы. Начни с Ik.",
+      "answers": ["Ik tekende bloemen."],
+      "hint": "Сразу за ik поставь глагол в прошедшем времени.",
+      "grammar": ["Imperfectum", ["tekenen → tekende"], "SVI"]
+    },
+    "write": {
+      "prompt": "Я рисовал красками лодки.",
+      "answers": ["Ik schilderde boten."],
+      "hint": "Используй schilderen в прошедшем времени.",
+      "grammar": ["Imperfectum", ["schilderen → schilderde"], "SVI"]
+    },
+    "rule": {
+      "prompt": "Какую форму kiezen поставить в Ik ___ een kleur?",
+      "answers": ["kies"],
+      "hint": "Нужна форма первого лица настоящего времени.",
+      "grammar": ["Presens", ["kiezen → kies"], "SVI"]
+    }
+  },
+  {
+    "source": "3 Schrif (2.1)",
+    "topic": "Инверсия",
+    "build": {
+      "prompt": "Сегодня я пеку хлеб. Начни с Vandaag.",
+      "answers": ["Vandaag bak ik brood."],
+      "hint": "Проверь место подлежащего.",
+      "explanation": "IVS: после Vandaag поставь bak, а затем ik. Инфинитив — bakken."
+    },
+    "write": {
+      "prompt": "Завтра мы печём пирог.",
+      "instruction": "Начни с Morgen.",
+      "answers": ["Morgen bakken we een taart.", "Morgen bakken wij een taart."],
+      "hint": "Используй множественное число.",
+      "explanation": "После Morgen поставь bakken перед we или wij."
+    }
+  },
+  {
+    "source": "4 Schrif (2.1)",
+    "topic": "Порядок действий",
+    "build": {
+      "prompt": "Сначала мы купили билеты.",
+      "answers": ["Eerst kochten we kaartjes."],
+      "hint": "Начни с Eerst."
+    },
+    "write": {
+      "prompt": "Затем мы сели в поезд.",
+      "answers": ["Daarna namen we de trein.", "Dan namen we de trein."],
+      "hint": "Используй nemen в прошедшем времени."
+    },
+    "rule": {
+      "prompt": "Вставь связку между событиями: Eerst kochten we kaartjes. ___ namen we de trein. Ten slotte kwamen we aan.",
+      "answers": ["Dan", "Daarna"],
+      "hint": "Назови следующий шаг, не начало и не конец."
+    }
+  },
+  {
+    "source": "4 Schrif (2.1)",
+    "topic": "Отделяемая приставка",
+    "build": {
+      "prompt": "Я выключаю свет.",
+      "answers": ["Ik doe het licht uit."],
+      "hint": "Раздели глагол uitdoen."
+    },
+    "write": {
+      "prompt": "Мы выключаем наш компьютер.",
+      "answers": ["We zetten onze computer uit.", "Wij zetten onze computer uit."],
+      "hint": "Не забудь притяжательное местоимение перед computer."
+    },
+    "rule": {
+      "prompt": "Какая часть uitzetten пропущена? Ik zet de radio ___.",
+      "answers": ["uit"],
+      "hint": "Отделяемая часть стоит в конце."
+    }
+  },
+  {
+    "source": "4 Mond (2.1)",
+    "topic": "Вопрос",
+    "build": {
+      "prompt": "Ты видишь маяк?",
+      "answers": ["Zie je de vuurtoren?"],
+      "hint": "Начни с глагола."
+    },
+    "write": {
+      "prompt": "Вы видите корабль?",
+      "instruction": "Используй jullie.",
+      "answers": ["Zien jullie het schip?"],
+      "hint": "Согласуй глагол с jullie."
+    }
+  },
+  {
+    "source": "4 Mond (2.1)",
+    "topic": "Время суток",
+    "build": {
+      "prompt": "Вечером светит луна.",
+      "answers": ["’s Avonds schijnt de maan."],
+      "hint": "Начни с обозначения времени."
+    },
+    "write": {
+      "prompt": "Ночью я вижу звёзды.",
+      "answers": ["’s Nachts zie ik sterren."],
+      "hint": "Поставь время суток в начало."
+    }
+  },
+  {
+    "source": "6 Mond (2.1)",
+    "topic": "Два действия",
+    "build": {
+      "prompt": "Я пою и я танцую.",
+      "answers": ["Ik zing en ik dans."],
+      "hint": "Повтори подлежащее после en."
+    },
+    "write": {
+      "prompt": "Я слушаю, а ты играешь.",
+      "answers": ["Ik luister en jij speelt."],
+      "hint": "Свяжи фразы с помощью en."
+    }
+  },
+  {
+    "source": "6 Mond (2.1)",
+    "topic": "Просьба",
+    "build": {
+      "prompt": "Передай соль!",
+      "answers": ["Geef het zout door!"],
+      "hint": "Начни с повелительной формы doorgeven."
+    },
+    "write": {
+      "prompt": "Можно мне воды?",
+      "answers": ["Mag ik wat water?", "Mag ik een beetje water?"],
+      "hint": "Поставь форму mogen перед ik."
+    }
+  }
+]

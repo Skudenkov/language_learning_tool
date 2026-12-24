@@ -27,6 +27,7 @@ serviceAccountKey.json
 /NL-разметка/
 Проверка.json
 Словарь с разметкой NL.json
+/Sentence_tasks_nl.json
 
 # Playwright: результаты, отчёты и трассировки внутри них
 /QA/test-results/
