@@ -151,29 +151,47 @@ test('verb dictionary: language and pronoun changes select the corresponding con
   }
 });
 
-for (const [result, past] of [['wrong', 'komde'], ['correct', 'kwamen']]) {
-  test(`${result} NL past form: show four lines and accept the auxiliary prefix`, async ({ page, mockBackend }) => {
+for (const [result, past] of [['wrong', 'kwam'], ['correct', 'kwamen']]) {
+  test(`${result} NL past form: show results under inputs and accept the auxiliary prefix`, async ({ page, mockBackend }) => {
     await start(page, 'irregular', 'nl');
     await page.locator('#btn-open-drawer').click();
     await page.locator('#btn-open-settings').click();
+    await page.locator('#nlGrammarHighlight').check();
     await page.locator('#nl-pronoun-filter').selectOption('wij');
     await page.locator('#btn-settings-back').click();
+    const check = page.locator('#btn-check-irregular');
+    const next = page.locator('#btn-next');
+    await expect(next).toBeHidden();
+    await expect(page.locator('#status-banner + #btn-check-irregular')).toBeVisible();
     await page.locator('#irr-input-ott').fill('komen');
     await page.locator('#irr-input-ovt').fill(past);
     await page.locator('#irr-input-participle').fill('zijn gekomen');
     const pending = page.waitForRequest(r => r.method() === 'PATCH' && r.url().includes('Irregular_verbs_nl'));
-    await page.locator('#btn-check-irregular').click();
+    await check.click();
     const correct = result === 'correct';
     await expect(page.locator('#status-banner')).toHaveText(correct ? 'Все формы верны!' : 'Есть ошибки в формах.');
-    const feedback = await page.locator('#prompt-feedback-detail').innerText();
-    expect(feedback.split('\n').slice(-4)).toEqual([
-      'Het present: komen',
-      'Het imperfectum (singilar): kwam',
-      'Het imperfectum: kwamen',
-      'Perfectum: zijn gekomen'
+    await expect(page.locator('#prompt-feedback-detail')).toBeHidden();
+    await expect(page.locator('#irregular-inputs-grid input + [role=status] > *')).toHaveText([
+      'komen', '✓ Верно',
+      'zijn gekomen', '✓ Верно',
+      'kwamen', correct ? '✓ Верно' : '✗ Неверно'
     ]);
+    const present = page.locator('#irr-result-ott');
+    const green = await present.locator('small').evaluate(el => getComputedStyle(el).color);
+    await expect(present.locator('strong .nl-IrregularVerb')).toHaveCSS('color', green);
+    await expect(present.locator('strong .nl-IrregularVerb')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    if (!correct) {
+      await expect(page.locator('#irr-result-ovt .nl-IrregularVerb')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
+    await expect(check).toBeHidden();
+    if (correct) await expect(next).toBeHidden();
+    else await next.click();
+    await expect(check).toBeVisible();
+    await expect(next).toBeHidden();
+    await expect(page.locator('#irr-input-ovt')).toHaveValue('');
+    await expect(page.locator('#irr-result-ovt')).toBeEmpty();
     const forms = (await pending).postDataJSON()['verbs/0/fsrs'].forms;
-    expect(forms['ovt:sg'].spelling).toMatchObject(correct ? { reps: 0 } : { reps: 1, lapses: 1 });
+    expect(forms['ovt:sg'].spelling).toMatchObject({ reps: 0 });
     expect(forms['ovt:pl'].spelling).toMatchObject({ reps: 1, lapses: correct ? 0 : 1 });
     expect(forms['perfectum:perfectum'].spelling).toMatchObject({ reps: 1, lapses: 0 });
   });

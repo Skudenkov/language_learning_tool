@@ -113,6 +113,20 @@ body {
   transform: translateY(-1px);
 }
 
+#irregular-inputs-grid {
+  display: grid;
+  gap: .625rem;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  #irregular-inputs-grid { grid-auto-flow: column; }
+}
+
+#irregular-inputs-grid .is-correct {
+  color: var(--ok-text);
+}
+
 .option-card.is-correct {
   background-color: var(--ok-bg);
   border-color: var(--ok-border);

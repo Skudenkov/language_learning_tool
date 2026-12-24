@@ -98,6 +98,8 @@ const {
     ['nlPronounFilter', 'nlTenseFilter', 'maskTargetMode', 'verbDictPronounTab'].forEach((key) => {
       if (typeof saved[key] === 'string') state[key] = saved[key];
     });
+    if (state.nlPronounFilter === 'u') state.nlPronounFilter = 'jij';
+    if (['jullie', 'zij_pl'].includes(state.nlPronounFilter)) state.nlPronounFilter = 'wij';
     if (['all', 'ik', 'jij', 'u', 'hij', 'wij'].includes(saved.nlContextPerson)) {
       state.nlContextPerson = saved.nlContextPerson;
     }

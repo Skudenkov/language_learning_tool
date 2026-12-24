@@ -191,6 +191,7 @@ const {
       emptyView.classList.remove('flex');
     }
 
+    updateIrregularActions();
     if (choicesEl) {
       choicesEl.innerHTML = '';
       choicesEl.classList.add('hidden');

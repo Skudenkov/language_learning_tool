@@ -166,9 +166,15 @@ const {
     const scheduler = getScheduler();
     const now = Date.now();
 
-    verbs.forEach((verb) => {
-      if (!verb || typeof verb !== 'object') return;
-      const rowForms = getVerbFormsForTab(verb, activeTab, state.lang);
+    const rows = verbs
+      .filter(verb => verb && typeof verb === 'object')
+      .map(verb => ({ verb, rowForms: getVerbFormsForTab(verb, activeTab, state.lang) }));
+    if (state.lang === 'nl') {
+      const alphabet = new Intl.Collator('nl', { sensitivity: 'base' });
+      rows.sort((a, b) => alphabet.compare(a.rowForms.col1, b.rowForms.col1));
+    }
+
+    rows.forEach(({ verb, rowForms }) => {
       const form = state.lang === 'nl' ? NlMarkup.verbFormatter(verb.lemma) : escapeHtml;
       const col1Metrics = formatVerbFormMetricsCompact(verb, rowForms.col1FormKey, scheduler, now, state.lang);
       const col2Metrics = state.lang === 'nl' && verb.hasPerfectum === false

@@ -122,7 +122,28 @@ test('FR and NL forms keep language-specific labels, plural and optional perfect
   api.state.lang = 'nl';
   api.state.nlPronounFilter = 'zij_pl';
   const nl = api.buildIrregularFormsTask({ hasPerfectum: false, auxiliary: 'zijn', forms: { presZijPl: 'komen', pastPl: 'kwamen' } });
-  expect(nl.fields.map(f => f.expected)).toEqual(['komen', ['kwamen']]);
+  expect(nl.fields.map(f => f.expected)).toEqual(['komen', 'kwamen']);
+  expect(nl.speechText).toBe('Wij komen. Wij kwamen');
+});
+
+test('NL forms agree with the subject and avoid a duplicate auxiliary', () => {
+  api.state.lang = 'nl';
+  const verb = { lemma: 'zeggen', auxiliary: ['hebben'], forms: {
+    presIk: 'zeg', presU: 'zegt', presHij: 'zegt', presWij: 'zeggen',
+    pastSg: 'zei', pastPl: 'zeiden', participle: 'heeft gezegd'
+  } };
+  for (const [group, subject, present, past, perfect] of [
+    ['ik', 'Ik', 'zeg', 'zei', 'heb gezegd'], ['jij', 'U', 'zegt', 'zei', 'heeft gezegd'],
+    ['hij', 'Hij', 'zegt', 'zei', 'heeft gezegd'], ['wij', 'Wij', 'zeggen', 'zeiden', 'hebben gezegd']
+  ]) {
+    api.state.nlPronounFilter = group;
+    const task = api.buildIrregularFormsTask(verb);
+    expect(task.fields.map(f => f.expected)).toEqual([present, perfect, past]);
+    expect(task.speechText).toBe(`${subject} ${present}. ${subject} ${perfect}. ${subject} ${past}`);
+  }
+  api.state.nlPronounFilter = 'jij';
+  const jij = api.buildIrregularFormsTask({ ...verb, forms: { ...verb.forms, presJij: 'zegt', presU: undefined } });
+  expect(jij.speechText).toBe('Jij zegt. Jij hebt gezegd. Jij zei');
 });
 
 test('blocked storage, invalid JSON and missing keys preserve the fallback', () => {
@@ -240,7 +261,7 @@ test('NL verb without perfectum and no pronoun data still has a safe spoken labe
   const task = api.buildIrregularFormsTask({ forms: { v1: 'zijn' }, hasPerfectum: false });
   expect(task.fields).toHaveLength(2);
   expect(task.pronounLabel).toBe('jij / je');
-  expect(task.speechText).toMatch(/^zijn\./);
+  expect(task.speechText).toBe('zijn');
 });
 
 test('sentence grammar: nullable Firebase arrays, invalid types, explicit instructions and hints', () => {

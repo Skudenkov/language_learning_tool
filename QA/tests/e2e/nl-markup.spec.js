@@ -137,7 +137,7 @@ test('NL irregular: toggling grammar and changing theme preserve the exercise, i
   await expect(page.locator('#prompt-sub .nl-Subject')).toHaveText('Ik');
   await expect(page.locator('#prompt-sub .nl-HebbenZijn')).toHaveText('heb');
   await expect(page.locator('#prompt-sub .nl-RegularVerb')).toHaveText('gewerkt');
-  expect(await speak(page)).toMatch(/^werken\. (werkt|werken)\. werkte\. hebben gewerkt$/);
+  expect(await speak(page)).toMatch(/^(Jij werkt\. Jij hebt gewerkt\. Jij werkte|U werkt\. U heeft gewerkt\. U werkte|Wij werken\. Wij hebben gewerkt\. Wij werkten)$/);
 });
 
 async function expectPromptRole(page, role, text) {

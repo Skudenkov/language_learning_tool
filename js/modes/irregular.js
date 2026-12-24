@@ -1,6 +1,48 @@
+const nlFormPronouns = {
+  ik: 'ik',
+  jij: 'jij / je / u',
+  hij: 'hij / zij / het',
+  wij: 'wij / jullie / zij'
+};
+
+function nlPresentForms(f) {
+  return {
+    ik: f.presIk,
+    jij: f.presJij || f.presU,
+    hij: f.presHij || f.presHijZijHet || f.presZij,
+    wij: f.presWij || f.presJullie || f.presZijPl
+  };
+}
+
+function nlPerfectumForms(verb, person) {
+  const prefixes = {
+    hebben: { ik: 'heb', jij: 'hebt', u: 'heeft', hij: 'heeft', wij: 'hebben' },
+    zijn: { ik: 'ben', jij: 'bent', u: 'bent', hij: 'is', wij: 'zijn' }
+  };
+  // Some dictionaries store the complete form (e.g. "heeft gezegd").
+  const raw = String(verb.forms?.participle || '').trim();
+  const match = raw.match(/^(hebben|heb|hebt|heeft|zijn|ben|bent|is)\s+(.+)$/i);
+  const participle = match ? match[2] : raw;
+  const aux = [verb.auxiliary].flat().filter(Boolean);
+  if (!aux.length && match) aux.push(/^h/i.test(match[1]) ? 'hebben' : 'zijn');
+  const answers = [];
+  for (const key of aux) {
+    const prefix = prefixes[key]?.[person];
+    if (!prefix || !participle) continue;
+    answers.push(prefix + ' ' + participle);
+    if (person === 'u') answers.push((key === 'zijn' ? 'is' : 'hebt') + ' ' + participle);
+  }
+  return { expected: answers[0] || participle, answers, participle };
+}
+
 function buildIrregularVerbQueue(track) {
   const now = Date.now();
-  const verbs = getActiveIrregularVerbs().filter(v => state.lang !== 'nl' || plainTerm(v.lemma || v.forms?.v1));
+  const verbs = getActiveIrregularVerbs().filter(v => {
+    if (state.lang !== 'nl') return true;
+    if (!plainTerm(v.lemma || v.forms?.v1)) return false;
+    if (track !== 'spelling' || !Object.hasOwn(nlFormPronouns, state.nlPronounFilter)) return true;
+    return Boolean(nlPresentForms(v.forms || {})[state.nlPronounFilter]);
+  });
 
   const dueOrLearning = verbs
     .filter((v) => {
@@ -33,70 +75,52 @@ function buildIrregularFormsTask(verb) {
   const f = verb.forms || {};
 
   if (state.lang === 'nl') {
-    const groups = ['jij', 'u', 'wij', 'zij_pl'];
-    const chosenGroup =
-      state.nlPronounFilter && state.nlPronounFilter !== 'all'
-        ? state.nlPronounFilter
-        : groups[Math.floor(Math.random() * groups.length)];
+    const presByGroup = nlPresentForms(f);
+    const groups = Object.keys(presByGroup).filter(key => presByGroup[key]);
+    const chosenGroup = groups.includes(state.nlPronounFilter)
+      ? state.nlPronounFilter
+      : groups[Math.floor(Math.random() * groups.length)] || 'jij';
 
-    const pronounLabelMap = {
-      jij: 'jij / je',
-      u: 'u',
-      wij: 'wij / we',
-      zij_pl: 'zij / ze'
-    };
-
-    const presByGroup = {
-      jij: f.presJij,
-      u: f.presU,
-      wij: f.presWij,
-      zij_pl: f.presZijPl
-    };
-
-    const ottFormKeyByGroup = {
-      jij: 'ott:jij_u',
-      u: 'ott:jij_u',
-      wij: 'ott:wij_jullie_zij',
-      zij_pl: 'ott:wij_jullie_zij'
-    };
-
-    const auxList = Array.isArray(verb.auxiliary)
-      ? verb.auxiliary.filter(Boolean)
-      : (typeof verb.auxiliary === 'string' && verb.auxiliary ? [verb.auxiliary] : []);
-    const auxLabel = auxList.join(' / ');
-    const participle = f.participle;
+    const useU = chosenGroup === 'jij' && f.presU && (!f.presJij || Math.random() < 0.5);
+    const person = useU ? 'u' : chosenGroup;
+    const subject = person[0].toUpperCase() + person.slice(1);
+    const present = useU ? f.presU : presByGroup[chosenGroup];
+    const past = chosenGroup === 'wij' ? f.pastPl : f.pastSg;
+    const fields = [
+      {
+        key: 'ott',
+        formKeys: [getVerbFormKeyFromTenseSlot('ott', chosenGroup, 'nl')],
+        label: 'Het present',
+        placeholder: 'Het present',
+        expected: present
+      },
+      {
+        key: 'participle',
+        formKeys: ['perfectum:perfectum'],
+        label: 'Het perfectum',
+        placeholder: 'Het perfectum',
+        ...nlPerfectumForms(verb, person)
+      },
+      {
+        key: 'ovt',
+        formKeys: [getVerbFormKeyFromTenseSlot('ovt', chosenGroup, 'nl')],
+        label: 'Het imperfectum',
+        placeholder: 'Het imperfectum',
+        expected: past
+      }
+    ].filter(field => field.key !== 'participle' || verb.hasPerfectum !== false);
 
     return {
       kind: 'irregular',
       lang: 'nl',
       verb,
-      pronounGroup: chosenGroup,
-      pronounLabel: pronounLabelMap[chosenGroup] || 'jij / je',
-      fields: [
-        {
-          key: 'ott',
-          formKeys: [ottFormKeyByGroup[chosenGroup] || 'ott:jij_u'],
-          label: 'Het present',
-          placeholder: 'Het present',
-          expected: presByGroup[chosenGroup]
-        },
-        {
-          key: 'ovt',
-          formKeys: ['ovt:sg', 'ovt:pl'],
-          label: 'Het imperfectum',
-          placeholder: 'Het imperfectum',
-          expected: [f.pastSg, f.pastPl].filter(Boolean)
-        },
-        {
-          key: 'participle',
-          formKeys: ['perfectum:perfectum'],
-          label: 'Perfectum',
-          placeholder: 'Perfectum',
-          expected: participle,
-          acceptedPrefixes: auxList
-        }
-      ].filter(field => field.key !== 'participle' || verb.hasPerfectum !== false),
-      speechText: `${verb.lemma || f.v1 || ''}. ${presByGroup[chosenGroup] || ''}. ${f.pastSg || ''}. ${auxList[0] || ''} ${participle || ''}`
+      pronounGroup: person,
+      pronounLabel: useU ? 'u' : chosenGroup === 'jij' ? 'jij / je' : nlFormPronouns[chosenGroup],
+      fields,
+      speechText: fields
+        .filter(field => field.expected)
+        .map(field => `${subject} ${field.expected}`)
+        .join('. ') || verb.lemma || f.v1 || ''
     };
   }
 
@@ -127,56 +151,66 @@ function buildIrregularFormsTask(verb) {
   };
 }
 
+function updateIrregularActions() {
+  const nlForms = state.mode === 'irregular' && state.lang === 'nl';
+  const actions = document.getElementById('irregular-actions');
+  const check = document.getElementById('btn-check-irregular');
+  const next = document.getElementById('btn-next');
+  if (nlForms) next.before(check);
+  else if (!actions.contains(check)) actions.appendChild(check);
+  actions.classList.toggle('hidden', nlForms);
+  check.hidden = nlForms && state.answered;
+  next.hidden = nlForms && (!state.answered || state.lastAnswerCorrect);
+}
+
+function showIrregularResult(input, field, correct) {
+  input.disabled = true;
+  const reveal = state.currentTask.revealed;
+  if (!reveal) input.style.borderColor = correct ? 'var(--ok-border)' : 'var(--err-border)';
+  if (state.lang !== 'nl') return;
+
+  const result = document.getElementById(input.getAttribute('aria-describedby'));
+  result.classList.toggle('is-correct', correct);
+  const form = NlMarkup.verbFormatter(state.currentTask.verb.lemma);
+  result.innerHTML = `<strong class="block text-base">${form(field.solution || field.expected || '—')}</strong>`;
+  if (reveal) return;
+
+  input.setAttribute('aria-invalid', String(!correct));
+  const status = document.createElement('small');
+  status.style.display = 'block';
+  status.style.color = correct ? 'var(--ok-text)' : 'var(--err-text)';
+  status.textContent = correct ? '✓ Верно' : '✗ Неверно';
+  result.appendChild(status);
+}
+
 function handleIrregularCheck(forceWrong = false) {
   if (state.answered || !state.currentTask || !state.currentItem) return;
   const task = state.currentTask;
   const verbs = getActiveIrregularVerbs();
   const targetVerb = verbs.find((v) => v.id === task.verb.id) || task.verb;
   const allVerbIds = verbs.map((v) => v.id);
+  task.revealed = task.lang === 'nl' && forceWrong;
   let allOk = !forceWrong;
 
   task.fields.forEach((field) => {
     const inp = document.getElementById(`irr-input-${field.key}`);
     const val = normalizeAnswer(inp ? inp.value : '');
-    let fieldOk = false;
-
-    if (!forceWrong) {
-      if (field.key === 'ovt' && Array.isArray(field.expected)) {
-        const validForms = field.expected.map((x) => normalizeAnswer(x)).filter(Boolean);
-        fieldOk = Boolean(val) && validForms.includes(val);
-      } else if (field.key === 'participle' && state.lang === 'nl') {
-        const normVal = val.replace(/^(hebben|zijn|heb|hebt|heeft|ben|bent|is)\s+/i, '').trim();
-        const expPart = normalizeAnswer(field.expected);
-        fieldOk = Boolean(val) && (val === expPart || normVal === expPart);
-      } else {
-        fieldOk = Boolean(val) && val === normalizeAnswer(field.expected);
-      }
-    }
+    const match = field.answers?.find(answer => normalizeAnswer(answer) === val);
+    const fieldOk = !forceWrong && Boolean(val) && Boolean(match || val === normalizeAnswer(field.participle || field.expected));
 
     if (inp) {
-      inp.disabled = true;
-      inp.style.borderColor = fieldOk ? 'var(--ok-border)' : 'var(--err-border)';
+      if (task.lang === 'nl') {
+        field.answer = inp.value;
+        field.solution = fieldOk && match ? match : field.expected;
+        field.correct = fieldOk;
+      }
+      showIrregularResult(inp, field, fieldOk);
     }
     if (!fieldOk) allOk = false;
 
-    const fKeys = Array.isArray(field.formKeys) ? field.formKeys : [];
-    if (field.key === 'ovt' && state.lang === 'nl' && Array.isArray(field.expected)) {
-      const sgNorm = normalizeAnswer(targetVerb.forms?.pastSg || '');
-      const plNorm = normalizeAnswer(targetVerb.forms?.pastPl || '');
-      if (fieldOk && val === plNorm && val !== sgNorm) {
-        applyFsrsReviewToVerbForm(targetVerb, 'ovt:pl', true, 'spelling', null, null, state.lang, false);
-      } else if (fieldOk && val === sgNorm && val !== plNorm) {
-        applyFsrsReviewToVerbForm(targetVerb, 'ovt:sg', true, 'spelling', null, null, state.lang, false);
-      } else {
-        fKeys.forEach((fk) => {
-          applyFsrsReviewToVerbForm(targetVerb, fk, fieldOk, 'spelling', null, null, state.lang, false);
-        });
-      }
-    } else {
-      fKeys.forEach((fk) => {
-        applyFsrsReviewToVerbForm(targetVerb, fk, fieldOk, 'spelling', null, null, state.lang, false);
-      });
-    }
+    field.formKeys.forEach((fk) => {
+      applyFsrsReviewToVerbForm(targetVerb, fk, fieldOk, 'spelling', null, null, state.lang, false);
+    });
   });
 
   recordCycleAttempt(targetVerb.id, allVerbIds, allOk);
@@ -185,26 +219,13 @@ function handleIrregularCheck(forceWrong = false) {
   state.lastAnswerCorrect = allOk;
   syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'verb', item: targetVerb }]);
 
+  updateIrregularActions();
   const detailEl = document.getElementById('prompt-feedback-detail');
-  if (detailEl) {
-    const f = task.verb.forms || {};
-    if (state.lang === 'nl') {
-      const aux = formatAuxiliaryLabel(task.verb.auxiliary);
-      const form = NlMarkup.verbFormatter(task.verb.lemma);
-      const target = value => `<span class="verb-action target-highlight">${form(value || '')}</span>`;
-      const perfectum = task.verb.hasPerfectum === false
-        ? 'Нет формы Perfectum'
-        : `Perfectum: <span class="verb-action aux-highlight">${form(aux)}</span> ${target(f.participle)}`;
-      detailEl.innerHTML = `
-        <div><strong>${form(plainTerm(task.verb.lemma))}</strong> — ${escapeHtml(task.verb.ru)} ${task.verb.hasPerfectum === false ? '' : `<span class="meta-badge meta-badge-aux">aux: ${escapeHtml(aux)}</span>`}</div>
-        <div class="mt-1">
-          <div>Het present: ${target(task.fields[0]?.expected)}</div>
-          <div>Het imperfectum (singilar): ${target(f.pastSg)}</div>
-          <div>Het imperfectum: ${target(f.pastPl)}</div>
-          <div>${perfectum}</div>
-        </div>
-      `;
+  if (detailEl && (task.lang !== 'nl' || task.verb.hasPerfectum === false)) {
+    if (task.lang === 'nl') {
+      detailEl.textContent = 'Нет формы Perfectum';
     } else {
+      const f = task.verb.forms || {};
       detailEl.innerHTML = `
         <div><strong>${escapeHtml(plainTerm(task.verb.lemma))}</strong> — ${escapeHtml(task.verb.ru)}</div>
         <div class="mt-1">Формы: <strong>${escapeHtml(f.v1 || '')}</strong> · <strong>${escapeHtml(f.v2 || '')}</strong> · <strong>${escapeHtml(f.v3 || '')}</strong></div>
@@ -223,7 +244,7 @@ function handleIrregularCheck(forceWrong = false) {
     scheduleAdvanceAfterSpeech(task.speechText || task.verb.lemma, state.lang);
   } else {
     if (statusEl) {
-      statusEl.textContent = 'Есть ошибки в формах.';
+      statusEl.textContent = task.revealed ? '' : 'Есть ошибки в формах.';
       statusEl.style.color = 'var(--err-text)';
     }
     if (state.autoplay && task.speechText) {
@@ -244,14 +265,13 @@ function renderIrregularPrompt({ badgesWrap, metaEl, mainEl, subEl, scheduler, n
       </span>
     `;
     if (state.lang === 'nl') {
-      renderCardGrammarBadges(verb, { slot: task.pronounGroup });
+      renderCardGrammarBadges(verb);
     }
   }
   if (metaEl) {
     const primaryFormKey = task.fields[0]?.formKeys?.[0] || (state.lang === 'nl' ? 'ott:jij_u' : 'v1');
     const contourStr = formatActiveVerbFormContourHeader(verb, primaryFormKey, 'spelling', scheduler, now, state.lang);
-    const extra = state.lang === 'nl' ? ` · ${task.pronounLabel}` : '';
-    metaEl.textContent = `${contourStr}${extra}`;
+    metaEl.textContent = contourStr;
   }
   if (mainEl) {
     if (state.lang === 'nl') {
@@ -295,7 +315,8 @@ function renderIrregularPrompt({ badgesWrap, metaEl, mainEl, subEl, scheduler, n
       const fKey = Array.isArray(field.formKeys) && field.formKeys[0] ? field.formKeys[0] : 'v1';
       const fContour = getVerbFormFsrsContour(verb, fKey, 'spelling', state.lang, now);
       const fRatingStr = fContour.reps > 0 ? `S:${(fContour.stability || 0).toFixed(1)} D:${(fContour.difficulty || 5).toFixed(1)}` : 'нов.';
-      lbl.innerHTML = `<span>${escapeHtml(field.label)}</span><span class="text-[10px]">${escapeHtml(fRatingStr)}</span>`;
+      const label = task.lang === 'nl' ? `${task.pronounLabel} · ${field.label}` : field.label;
+      lbl.innerHTML = `<span>${escapeHtml(label)}</span><span class="text-[10px]">${escapeHtml(fRatingStr)}</span>`;
 
       const inp = document.createElement('input');
       inp.id = `irr-input-${field.key}`;
@@ -317,7 +338,19 @@ function renderIrregularPrompt({ badgesWrap, metaEl, mainEl, subEl, scheduler, n
 
       box.appendChild(lbl);
       box.appendChild(inp);
+      if (task.lang === 'nl') {
+        const result = document.createElement('div');
+        result.id = `irr-result-${field.key}`;
+        result.className = 'text-sm font-medium break-words empty:hidden';
+        result.setAttribute('role', 'status');
+        inp.setAttribute('aria-describedby', result.id);
+        box.appendChild(result);
+      }
       grid.appendChild(box);
+      if (task.lang === 'nl' && state.answered) {
+        inp.value = field.answer;
+        showIrregularResult(inp, field, field.correct);
+      }
     });
   }
 

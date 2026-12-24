@@ -145,6 +145,11 @@ const {
     const wrap = document.getElementById('nl-pronoun-filter-wrap');
     const select = document.getElementById('nl-pronoun-filter');
     if (!wrap || !select) return;
+    if (select.options.length === 1) {
+      for (const [key, label] of Object.entries(nlFormPronouns)) {
+        select.add(new Option(label, key));
+      }
+    }
     const show = state.lang === 'nl' && state.mode === 'irregular';
     wrap.classList.toggle('hidden', !show);
     wrap.classList.toggle('flex', show);

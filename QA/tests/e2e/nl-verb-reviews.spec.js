@@ -17,19 +17,72 @@ async function chooseSettings(page, ...selectors) {
   await page.locator('#btn-settings-back').click();
 }
 
+test('NL dictionary sorts visible infinitives A–Z regardless of markup and pronoun tab', async ({ page, mockBackend }) => {
+  const verbs = ['zeggen', '{IrregularVerb:beginnen}', 'Komen', '{IrregularVerb:aankomen}']
+    .map((lemma, id) => ({ ...nlVerbs.verbs[0], id: String(id), lemma, hasPerfectum: false }));
+  await openNlVerbs(page, verbs, 'irregular');
+  await page.locator('#btn-open-drawer').click();
+  if (!await page.locator('#verb-dict-body').isVisible()) await page.locator('#btn-toggle-verb-dict').click();
+  const names = page.locator('#verb-pronoun-table-body td:first-child > div:first-child');
+  const expected = ['aankomen', 'beginnen', 'Komen', 'zeggen'];
+  await expect(names).toHaveText(expected);
+  await page.locator('[data-pronoun-tab="wij_jullie_zij"]').click();
+  await expect(names).toHaveText(expected);
+});
+
+test('NL menu checks singular and plural present forms for the selected pronoun', async ({ page, mockBackend }) => {
+  const verb = nlVerbs.verbs[0];
+  await openNlVerbs(page, [{ ...verb, forms: { ...verb.forms, presHij: 'komt' } }], 'irregular');
+  await page.locator('#btn-open-drawer').click();
+  const drawer = page.locator('#nav-drawer');
+  const filter = drawer.locator('#nl-pronoun-filter');
+  await expect(filter.locator('option')).toHaveText([
+    'Все местоимения', 'ik', 'jij / je / u', 'hij / zij / het', 'wij / jullie / zij'
+  ]);
+  for (const [key, label, answer] of [
+    ['ik', 'ik', 'kom'],
+    ['hij', 'hij / zij / het', 'komt'],
+    ['wij', 'wij / jullie / zij', 'komen']
+  ]) {
+    await filter.selectOption(key);
+    await expect(page.locator('#irregular-inputs-grid label span:first-child')).toHaveText(
+      ['Het present', 'Het perfectum', 'Het imperfectum'].map(tense => label + ' · ' + tense)
+    );
+    await page.locator('#btn-close-drawer').click();
+    await page.locator('#irr-input-ott').fill(answer);
+    await page.locator('#btn-check-irregular').click();
+    await expect(page.locator('#irr-result-ott > *')).toHaveText([answer, '✓ Верно']);
+    await page.locator('#btn-open-drawer').click();
+  }
+});
+
+test('NL reveal shows just the correct forms and keeps the auxiliary hint', async ({ page, mockBackend }) => {
+  await openNlVerbs(page, nlVerbs.verbs, 'irregular');
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('#nl-pronoun-filter').selectOption('ik');
+  await page.locator('#btn-close-drawer').click();
+  await expect(page.locator('#card-grammar-badges')).toHaveText('aux: zijn');
+  await page.locator('#btn-dont-know').click();
+  await expect(page.locator('#irregular-inputs-grid [role=status]')).toHaveText(['kom', 'ben gekomen', 'kwam']);
+  await expect(page.locator('#status-banner')).toBeEmpty();
+  await expect(page.locator('#btn-next')).toBeVisible();
+});
+
 test('NL menu switches verb forms without duplicating the form label on the card', async ({ page, mockBackend }) => {
   await openNlVerbs(page, nlVerbs.verbs, 'irregular');
   await page.locator('#btn-open-drawer').click();
   const drawer = page.locator('#nav-drawer');
   const filter = drawer.locator('#nl-pronoun-filter');
   await filter.selectOption('jij');
-  await expect(page.locator('#prompt-meta')).toHaveText('Новое (написание) · jij / je');
+  await expect(page.locator('#prompt-meta')).toHaveText('Новое (написание)');
+  await expect(page.locator('label[for=irr-input-ott]')).toHaveText(/^(jij \/ je|u) · Het present/);
   await drawer.locator('#btn-open-settings').click();
   const settingsFilter = page.locator('#settings-screen #nl-pronoun-filter');
   await expect(settingsFilter).toHaveValue('jij');
   await settingsFilter.selectOption('wij');
   await page.locator('#btn-settings-back').click();
-  await expect(page.locator('#prompt-meta')).toHaveText('Новое (написание) · wij / we');
+  await expect(page.locator('#prompt-meta')).toHaveText('Новое (написание)');
+  await expect(page.locator('label[for=irr-input-ott]')).toContainText('wij / jullie / zij · Het present');
 
   await page.locator('#btn-open-drawer').click();
   await expect(filter).toHaveValue('wij');
@@ -57,6 +110,13 @@ test('NL spelling asks only for OTT and OVT when a verb has no perfectum', async
   await page.locator('#btn-settings-back').click();
 
   await expect(page.locator('#irregular-inputs-grid input')).toHaveCount(2);
+  const grid = page.locator('#irregular-inputs-grid');
+  const columns = () => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' '));
+  const desktop = await columns();
+  expect(desktop).toHaveLength(2);
+  expect(Math.abs(parseFloat(desktop[0]) - parseFloat(desktop[1]))).toBeLessThan(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await columns()).toHaveLength(1);
   await page.locator('#irr-input-ott').fill('zullen');
   await page.locator('#irr-input-ovt').fill('zouden');
   await page.locator('#btn-check-irregular').click();
