@@ -59,6 +59,13 @@ const {
       settingsScreen.hidden = !state.settingsOpen;
     }
 
+    // Share the same form selectors and event handlers between the menu and settings.
+    const anchor = document.getElementById(state.settingsOpen ? 'nlGrammarSetting' : 'mode-switcher');
+    const pronouns = document.getElementById('nl-pronoun-filter-wrap');
+    if (pronouns.previousElementSibling !== anchor) {
+      anchor.after(pronouns, document.getElementById('nl-context-person-wrap'));
+    }
+
     const autoplayEl = document.getElementById('toggle-autoplay');
     if (autoplayEl) autoplayEl.checked = Boolean(state.autoplay);
 

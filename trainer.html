@@ -129,7 +129,7 @@
 
         <div id="nl-pronoun-filter-wrap" class="hidden flex-col gap-1.5">
           <label for="nl-pronoun-filter" class="text-xs font-medium" style="color: var(--text-muted);">
-            Группа местоимений (NL глаголы)
+            Форма глагола (по местоимению)
           </label>
           <select id="nl-pronoun-filter"
                   class="rounded-xl px-3 py-2 text-xs sm:text-sm outline-none"
@@ -142,7 +142,7 @@
           </select>
         </div>
 
-        <div class="hidden flex-col gap-1.5" data-nl-context-setting>
+        <div id="nl-context-person-wrap" class="hidden flex-col gap-1.5" data-nl-context-setting>
           <div class="text-xs font-medium" style="color: var(--text-muted);">Выбрать форму</div>
           <div class="flex flex-wrap gap-1.5" role="group" aria-label="Выбрать форму">
             <button type="button" data-context-person="all" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Все</button>
@@ -315,8 +315,8 @@
       </section>
 
       <!-- Режим тренировки -->
-      <section id="drawer-sec-mode">
-        <div class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">
+      <section id="drawer-sec-mode" class="flex flex-col gap-2">
+        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
           Режим тренировки
         </div>
         <div id="mode-switcher" class="grid grid-cols-2 gap-2">

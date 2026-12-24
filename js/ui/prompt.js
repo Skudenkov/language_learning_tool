@@ -17,13 +17,13 @@ const {
 
   function formatActiveVerbFormContourHeader(verb, formKey, track, scheduler, nowMs, lang = state.lang) {
     const c = getVerbFormFsrsContour(verb, formKey, track, lang, nowMs);
-    const formLabel = getVerbFormLabel(formKey, lang);
+    const formPrefix = lang === 'nl' ? '' : `${getVerbFormLabel(formKey, lang)} · `;
     if (c.status === 'new' || (c.reps || 0) === 0) {
-      return `${formLabel} · ${getTrackLabel(track, true)}`;
+      return `${formPrefix}${getTrackLabel(track, true)}`;
     }
     const elapsedDays = c.lastReview ? Math.max(0, (nowMs - c.lastReview) / 86400000) : 0;
     const rPct = Math.round(scheduler.retrievability(elapsedDays, c.stability) * 100);
-    return `${formLabel} · S: ${(c.stability || 0).toFixed(1)}д · D: ${(c.difficulty || 5).toFixed(1)} · R: ${rPct}%`;
+    return `${formPrefix}S: ${(c.stability || 0).toFixed(1)}д · D: ${(c.difficulty || 5).toFixed(1)} · R: ${rPct}%`;
   }
 
   function mapNlTenseDisplay(rawTense) {

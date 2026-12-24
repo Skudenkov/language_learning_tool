@@ -17,6 +17,32 @@ async function chooseSettings(page, ...selectors) {
   await page.locator('#btn-settings-back').click();
 }
 
+test('NL menu switches verb forms without duplicating the form label on the card', async ({ page, mockBackend }) => {
+  await openNlVerbs(page, nlVerbs.verbs, 'irregular');
+  await page.locator('#btn-open-drawer').click();
+  const drawer = page.locator('#nav-drawer');
+  const filter = drawer.locator('#nl-pronoun-filter');
+  await filter.selectOption('jij');
+  await expect(page.locator('#prompt-meta')).toHaveText('Новое (написание) · jij / je');
+  await drawer.locator('#btn-open-settings').click();
+  const settingsFilter = page.locator('#settings-screen #nl-pronoun-filter');
+  await expect(settingsFilter).toHaveValue('jij');
+  await settingsFilter.selectOption('wij');
+  await page.locator('#btn-settings-back').click();
+  await expect(page.locator('#prompt-meta')).toHaveText('Новое (написание) · wij / we');
+
+  await page.locator('#btn-open-drawer').click();
+  await expect(filter).toHaveValue('wij');
+  await drawer.locator('[data-mode="irregular-context"]').click();
+  await expect(filter).toBeHidden();
+  const ik = drawer.locator('[data-context-person="ik"]');
+  await ik.click();
+  await expect(ik).toHaveAttribute('aria-pressed', 'true');
+  await drawer.locator('[data-mode="en-ru"]').click();
+  await expect(ik).toBeHidden();
+  await expect(filter).toBeHidden();
+});
+
 test('NL spelling asks only for OTT and OVT when a verb has no perfectum', async ({ page, mockBackend }) => {
   const zullen = {
     id: 'zullen', lemma: '{IrregularVerb:zullen}', ru: 'вспомогательный глагол будущего времени',
