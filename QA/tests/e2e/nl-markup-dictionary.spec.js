@@ -160,7 +160,7 @@ test('NL: точные метрики не блокируют редактор, 
   await page.locator('#f-lemma').fill('{IrregularVerb:zijn}');
   await page.locator('#edit-form button[type=submit]').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
-  const expected = [{ ...verb, flagged: false, lemma: '{IrregularVerb:zijn}' }];
+  const expected = [{ ...verb, flagged: false, lesson: '', lemma: '{IrregularVerb:zijn}' }];
   expect(await cached(page, 'irr-nl')).toEqual(expected);
   const csv = await exportFile(page, 'csv');
   // Replace the tab first: the existing metrics must not mask a lossy CSV.
