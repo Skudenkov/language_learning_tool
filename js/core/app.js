@@ -1,8 +1,10 @@
 (() => {
   let startupTimer = null;
+  let authRequestId = 0;
 
   function bindEvents() {
     bindDrawerEvents();
+    bindAuthEvents();
     bindNavigationEvents();
     bindKeyboardEvents();
     bindSettingsEvents();
@@ -31,6 +33,9 @@
 
   async function initApp() {
     loadTrainerPreferences();
+    const lastSession = readLastSession();
+    state.lang = lastSession.lang;
+    state.mode = lastSession.mode;
     document.getElementById('nlGrammarLegend').innerHTML = NlMarkup.legendHtml();
     bindEvents();
 
@@ -41,29 +46,41 @@
     }
 
     state.startupStage = 'loading';
+    state.backendError = '';
     renderAll();
 
-    const finishLoadingToPicker = () => {
-      if (startupTimer !== null) {
-        clearTimeout(startupTimer);
-        startupTimer = null;
-      }
-      if (state.startupStage === 'loading') {
-        state.startupStage = 'picker';
-        renderStartupScreens();
-      }
-    };
-
-    if (startupTimer !== null) clearTimeout(startupTimer);
-    startupTimer = setTimeout(finishLoadingToPicker, 8000);
-
-    if (state.backendUrl && state.firebaseApiKey && state.firebaseEmail && state.firebasePassword) {
-      await pullFromBackend(true);
-    } else {
-      state.backendError = 'Отсутствуют параметры подключения к Firebase.';
+    const hasCreds = Boolean(state.backendUrl && state.firebaseApiKey && state.firebaseEmail && state.firebasePassword);
+    if (!hasCreds) {
+      state.startupStage = 'auth';
+      renderStartupScreens();
+      return;
     }
 
-    finishLoadingToPicker();
+    const reqId = ++authRequestId;
+    if (startupTimer !== null) clearTimeout(startupTimer);
+    startupTimer = setTimeout(() => {
+      startupTimer = null;
+      if (reqId === authRequestId && state.startupStage === 'loading') {
+        state.backendError = 'ошибка связи с БД: превышено время ожидания.';
+        state.startupStage = 'auth';
+        renderStartupScreens();
+      }
+    }, 8000);
+
+    const res = await pullFromBackend(true);
+    if (startupTimer !== null) {
+      clearTimeout(startupTimer);
+      startupTimer = null;
+    }
+    if (reqId !== authRequestId || state.startupStage !== 'loading') return;
+
+    if (res && res.ok && !state.backendError) {
+      writeLastSession(state.lang, state.mode);
+      launchTrainingWithMode(state.mode);
+    } else {
+      state.startupStage = 'auth';
+      renderStartupScreens();
+    }
   }
 
   document.addEventListener('DOMContentLoaded', initApp);

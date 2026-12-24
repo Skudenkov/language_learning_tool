@@ -4,14 +4,17 @@ async function openNlVerbs(page, verbs, mode = 'irregular-context') {
   await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: { verbs } }));
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display: none !important; }' });
-  await page.locator('[data-picker-lang="nl"]').click();
-  await page.locator(`[data-picker-mode="${mode}"]`).click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-lang="nl"]').click();
+  await page.locator(`[data-mode="${mode}"]`).click();
+  await page.locator('#btn-close-drawer').click();
 }
 
 async function chooseSettings(page, ...selectors) {
   await page.locator('#btn-open-drawer').click();
+  await page.locator('#btn-open-settings').click();
   for (const selector of selectors) await page.locator(selector).click();
-  await page.locator('#btn-close-drawer').click();
+  await page.locator('#btn-settings-back').click();
 }
 
 test('NL spelling asks only for OTT and OVT when a verb has no perfectum', async ({ page, mockBackend }) => {
@@ -23,8 +26,9 @@ test('NL spelling asks only for OTT and OVT when a verb has no perfectum', async
   };
   await openNlVerbs(page, [zullen], 'irregular');
   await page.locator('#btn-open-drawer').click();
+  await page.locator('#btn-open-settings').click();
   await page.locator('#nl-pronoun-filter').selectOption('wij');
-  await page.locator('#btn-close-drawer').click();
+  await page.locator('#btn-settings-back').click();
 
   await expect(page.locator('#irregular-inputs-grid input')).toHaveCount(2);
   await page.locator('#irr-input-ott').fill('zullen');

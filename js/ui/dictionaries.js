@@ -1,6 +1,5 @@
 const {
-  renderVerbDictionary,
-  renderDictionary
+  renderVerbDictionary
 } = (() => {
   function getVerbFormsForTab(verb, tabKey, lang = state.lang) {
     const f = verb.forms || {};
@@ -202,68 +201,7 @@ const {
     });
   }
 
-  function renderDictionary() {
-    const meta = getCurrentLangMeta();
-    const vocab = getActiveVocab();
-    const titleEl = document.getElementById('dict-title');
-    const countBadge = document.getElementById('dict-count-badge');
-    const chevron = document.getElementById('dict-chevron');
-    const listEl = document.getElementById('dictionary-list');
-
-    if (titleEl) titleEl.textContent = `Словарь · ${meta.targetCode}`;
-    if (countBadge) countBadge.textContent = String(vocab.length);
-    if (chevron) chevron.textContent = state.dictExpanded ? '▾' : '▸';
-
-    if (!listEl) return;
-    listEl.classList.toggle('hidden', !state.dictExpanded);
-    listEl.classList.toggle('flex', state.dictExpanded);
-    if (!state.dictExpanded) return;
-
-    const scheduler = getScheduler();
-    const now = Date.now();
-    listEl.innerHTML = '';
-
-    vocab.forEach((card) => {
-      if (!card || typeof card !== 'object') return;
-      const rec = getEntityFsrsContour(card, 'recognition', now);
-      const spell = getEntityFsrsContour(card, 'spelling', now);
-
-      const formatContourSummary = (c) => {
-        if (c.status === 'new' || (c.reps || 0) === 0) return 'новая';
-        const elapsedDays = c.lastReview ? Math.max(0, (now - c.lastReview) / 86400000) : 0;
-        const rPct = Math.round(scheduler.retrievability(elapsedDays, c.stability) * 100);
-        return `S:${(c.stability || 0).toFixed(1)}д D:${(c.difficulty || 5).toFixed(1)} R:${rPct}%`;
-      };
-
-      const row = document.createElement('div');
-      row.className = 'rounded-xl p-2.5 flex items-start justify-between gap-2 text-xs';
-      row.style.backgroundColor = 'var(--bg-card)';
-      row.style.border = '1px solid var(--border-subtle)';
-
-      row.innerHTML = `
-        <div class="min-w-0 flex-1">
-          <div class="font-semibold truncate">${escapeHtml(card.emoji || '📘')} ${state.lang === 'nl' ? NlMarkup.html(readNlCard(card).parts) : escapeHtml(card.word)}</div>
-          <div class="truncate" style="color: var(--text-muted);">${escapeHtml(card.ru || '')}</div>
-          <div class="text-[11px] mt-0.5 flex flex-wrap gap-x-2" style="color: var(--text-muted);">
-            <span>👁 Узнавание: ${escapeHtml(formatContourSummary(rec))}</span>
-            <span>✍️ Написание: ${escapeHtml(formatContourSummary(spell))}</span>
-          </div>
-        </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <button type="button" data-action="speak" class="chip-btn rounded-lg px-2 py-1 cursor-pointer" title="Озвучить">🔊</button>
-        </div>
-      `;
-
-      row.querySelector('[data-action="speak"]').addEventListener('click', () => {
-        speakText(card.word, state.lang);
-      });
-
-      listEl.appendChild(row);
-    });
-  }
-
   return {
-    renderVerbDictionary,
-    renderDictionary
+    renderVerbDictionary
   };
 })();

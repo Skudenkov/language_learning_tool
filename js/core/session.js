@@ -33,7 +33,7 @@ function rebuildQueueAndNext() {
 
   renderAll();
 
-  if (state.startupStage === 'ready' && state.currentItem && state.autoplay) {
+  if (state.startupStage === 'ready' && !state.settingsOpen && state.currentItem && state.autoplay) {
     if (state.mode === 'dictation' && state.currentItem.word) {
       speakText(state.currentItem.word, state.lang);
     } else if (state.mode === 'listen-write' && state.currentItem.word) {
@@ -89,7 +89,7 @@ function goToNextCard() {
 
   renderAll();
 
-  if (state.startupStage === 'ready' && state.currentItem && state.autoplay) {
+  if (state.startupStage === 'ready' && !state.settingsOpen && state.currentItem && state.autoplay) {
     if ((state.mode === 'dictation' || state.mode === 'listen-write' || state.mode === 'en-ru') && state.currentItem.word) {
       speakText(state.currentItem.word, state.lang);
     }

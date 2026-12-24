@@ -51,7 +51,9 @@ test('connection settings invalidate auth, show errors and recover after correct
   await page.goto('/trainer.html');
   const status = page.locator('#fb-sync-status');
   await expect(status).toContainText('Загружено');
-  await page.locator('#btn-picker-open-menu').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('#btn-open-settings').click();
+  await page.locator('#btn-toggle-fsrs-panel').click();
   async function change(id, value) {
     await page.locator('#fb-' + id).fill(value);
     await page.locator('#fb-' + id).blur();
@@ -104,7 +106,6 @@ test('invalid collections and denied reads: no speculative writes or duplicate s
 test('offline user and root endpoints lead to an empty queue, not stale data', async ({ page, mockBackend }) => {
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
-  await page.locator('[data-picker-mode=en-ru]').click();
   await expect(page.locator('#choices-container button')).toHaveCount(4);
   await page.route(/firebaseio\.com|firebasedatabase\.app/, route => route.abort());
   await page.evaluate(() => pullFromBackend());

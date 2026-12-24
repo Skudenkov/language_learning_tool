@@ -36,7 +36,7 @@ test('NL editor: verbs, time and subjects share all five badge colors with the t
   const trainer = await page.context().newPage();
   await trainer.route('**/*', route => route.request().url().startsWith('http://127.0.0.1:4173/') ? route.continue() : route.abort());
   await trainer.goto('/trainer.html');
-  await trainer.locator('[data-picker-lang="nl"]').click();
+  await trainer.locator('[data-auth-lang="nl"]').click();
   await trainer.locator('#nlGrammarHighlight').evaluate(toggle => toggle.click());
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });

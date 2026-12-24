@@ -3,8 +3,13 @@ import { test, expect, verbs, vocab } from './fixtures.js';
 async function start(page, mode, lang = 'en') {
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
-  await page.locator('[data-picker-lang="' + lang + '"]').click();
-  await page.locator('[data-picker-mode="' + mode + '"]').click();
+  await expect(page.locator('#btn-open-drawer')).toBeVisible();
+  if (lang !== 'en' || mode !== 'en-ru') {
+    await page.locator('#btn-open-drawer').click();
+    if (lang !== 'en') await page.locator('#lang-switcher [data-lang="' + lang + '"]').click();
+    await page.locator('#mode-switcher [data-mode="' + mode + '"]').click();
+    await page.locator('#btn-close-drawer').click();
+  }
 }
 
 test('Enter: ignore blanks, mark wrong and missing letters, clear feedback on next card', async ({ page, mockBackend }) => {
@@ -59,10 +64,11 @@ test('future cards: earliest review first, practice ahead and return to all word
   await page.locator('#btn-practice-ahead').click();
   await expect(page.locator('#prompt-main')).toHaveText('book');
   await page.locator('#btn-open-drawer').click();
+  await page.locator('#btn-open-settings').click();
   await page.locator('#category-list button').filter({ hasText: 'Сложные' }).click();
   await page.locator('#category-list button').filter({ hasText: 'Люди и качества' }).click();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#nav-drawer')).toHaveClass(/-translate-x-full/);
+  await expect(page.locator('#settings-screen')).toBeHidden();
   await expect(page.locator('#empty-next-review-text')).toContainText('Нет карточек');
   await page.locator('#btn-show-all-words').click();
   await expect(page.locator('#empty-next-review-text')).toContainText('book');
@@ -78,7 +84,7 @@ test('EN: unmarked past tense becomes a gap, invalid examples skipped, answer re
   await expect(page.locator('#prompt-main')).toHaveText('I went home.');
 });
 
-test('voice preference, dictionary expansion and pronoun tab survive reload', async ({ page, mockBackend }) => {
+test('voice preference, pronoun filter and pronoun tab survive reload', async ({ page, mockBackend }) => {
   await page.addInitScript(() => {
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     speechSynthesis.getVoices = () => [{ lang: 'nl-NL', name: 'A' }, { lang: 'nl-BE', name: 'B' }, { lang: 'en-US', name: 'C' }];
@@ -86,22 +92,25 @@ test('voice preference, dictionary expansion and pronoun tab survive reload', as
   });
   await start(page, 'en-ru', 'nl');
   await page.locator('#btn-open-drawer').click();
+  await page.locator('#btn-open-settings').click();
   const select = page.locator('#voice-select');
   await expect(select).toHaveValue('B');
   await select.selectOption('A');
-  await page.locator('#btn-toggle-dict').click();
-  await page.locator('[data-action=speak]').first().click();
-  expect(await page.evaluate(() => window.spoken)).toEqual(['apple', 'A']);
+  await page.locator('#btn-settings-back').click();
+  await page.locator('#btn-open-drawer').click();
   await page.locator('[data-mode=irregular]').click();
   await page.locator('[data-pronoun-tab=jij]').click();
-  await page.locator('#nl-pronoun-filter').selectOption('wij');
   await page.locator('#btn-toggle-verb-dict').click();
+  await page.locator('#btn-open-settings').click();
+  await page.locator('#nl-pronoun-filter').selectOption('wij');
+  await page.locator('#btn-settings-back').click();
   await start(page, 'irregular', 'nl');
   await page.locator('#btn-open-drawer').click();
-  await expect(select).toHaveValue('A');
-  await expect(page.locator('#nl-pronoun-filter')).toHaveValue('wij');
   await page.locator('#btn-toggle-verb-dict').click();
   await expect(page.locator('[data-pronoun-tab=jij]')).toHaveClass(/is-active/);
+  await page.locator('#btn-open-settings').click();
+  await expect(select).toHaveValue('A');
+  await expect(page.locator('#nl-pronoun-filter')).toHaveValue('wij');
 });
 
 test('EN: hint, speech and Enter validate all three forms and reveal the mistake', async ({ page, mockBackend }) => {
@@ -145,8 +154,9 @@ test('verb dictionary: language and pronoun changes select the corresponding con
 test('wrong NL past form records both forms; correct auxiliary prefix is accepted', async ({ page, mockBackend }) => {
   await start(page, 'irregular', 'nl');
   await page.locator('#btn-open-drawer').click();
+  await page.locator('#btn-open-settings').click();
   await page.locator('#nl-pronoun-filter').selectOption('wij');
-  await page.locator('#btn-close-drawer').click();
+  await page.locator('#btn-settings-back').click();
   await page.locator('#irr-input-ott').fill('komen');
   await page.locator('#irr-input-ovt').fill('komde');
   await page.locator('#irr-input-participle').fill('zijn gekomen');
@@ -206,8 +216,9 @@ test('easy NL choices follow person, inversion, tense and auxiliary across filte
   ];
   await start(page, 'irregular-context', 'nl');
   await page.locator('#btn-open-drawer').click();
+  await page.locator('#btn-open-settings').click();
   await page.locator('[data-verb-difficulty=easy]').click();
-  await page.locator('#btn-close-drawer').click();
+  await page.locator('#btn-settings-back').click();
   for (const [person, tense, nl, expected] of cases) {
     await page.evaluate(({ person, tense, nl }) => {
       const current = state.irregularByLang.nl[0];
@@ -243,10 +254,10 @@ test('reviewed verb queue: oldest due form first, skip rotates, hints do not rev
   await expect(page.locator('#prompt-feedback-detail')).toContainText('swam');
 });
 
-test('picker drawer: start directly, switch directions, change language and restore vocabulary', async ({ page, mockBackend }) => {
+test('menu drawer: switch directions, change language and restore vocabulary', async ({ page, mockBackend }) => {
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
-  await page.locator('#btn-picker-open-menu').click();
+  await page.locator('#btn-open-drawer').click();
   await page.locator('#lang-switcher [data-lang=nl]').click();
   await page.locator('[data-mode=ru-en]').click();
   await page.locator('#drawer-backdrop').dispatchEvent('click');
@@ -291,8 +302,9 @@ test('NL verb review: singular imperfectum and no perfectum update only the subm
   await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: { verbs: [item] } }));
   await start(page, 'irregular', 'nl');
   await page.locator('#btn-open-drawer').click();
+  await page.locator('#btn-open-settings').click();
   await page.locator('#nl-pronoun-filter').selectOption('jij');
-  await page.locator('#btn-close-drawer').click();
+  await page.locator('#btn-settings-back').click();
   await expect(page.locator('#irr-input-participle')).toHaveCount(0);
   await page.locator('#irr-input-ott').fill('kunt');
   await page.locator('#irr-input-ovt').fill('kon');
@@ -312,12 +324,6 @@ test('legacy FSRS cards display safe metrics even without last review, difficult
   await page.route('**/En_vocab_trainer.json*', route => route.fulfill({ json: { words } }));
   await start(page, 'en-ru');
   await expect(page.locator('#prompt-meta')).toContainText('S: 0.0д · D: 5.0 · R: 100%');
-  await page.locator('#btn-open-drawer').click();
-  await page.locator('#btn-toggle-dict').click();
-  const list = page.locator('#dictionary-list');
-  await expect(list).toContainText('Узнавание: S:0.0д D:5.0 R:100%');
-  await expect(list).toContainText('Написание: S:4.0д D:6.0');
-  await page.locator('#btn-close-drawer').click();
   await page.locator('#btn-dont-know').click();
   await expect(page.locator('#status-banner')).toContainText('старше');
 });

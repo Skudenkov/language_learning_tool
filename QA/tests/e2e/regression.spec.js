@@ -5,10 +5,12 @@ test.describe('negative and regression scenarios', () => {
     await page.route('**/*_vocab_trainer.json*', async (route) => route.fulfill({ json: { words: [] } }));
     await page.goto('/trainer.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
-    await page.evaluate(() => localStorage.setItem('language_learning_trainer_preferences_v1', JSON.stringify({ category: 'К повтору сейчас' })));
+    await page.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('language_learning_trainer_preferences_v1') || '{}');
+      localStorage.setItem('language_learning_trainer_preferences_v1', JSON.stringify({ ...saved, category: 'К повтору сейчас' }));
+    });
     await page.reload();
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
-    await page.locator('[data-picker-mode="en-ru"]').click();
     await expect(page.locator('#empty-state-view')).toBeVisible();
     await expect(page.locator('#empty-next-review-text')).toContainText('Нет карточек');
   });

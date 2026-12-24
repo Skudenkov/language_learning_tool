@@ -28,7 +28,9 @@ test.describe('интеграционный цикл словарь → трен
     });
     await page.goto('/trainer.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
-    await page.locator('[data-picker-mode=ru-en]').click();
+    await page.locator('#btn-open-drawer').click();
+    await page.locator('[data-mode=ru-en]').click();
+    await page.locator('#btn-close-drawer').click();
     await expect(page.locator('#prompt-main')).toHaveText(record.ru);
     const saved = page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().includes('En_vocab_trainer'));
     await page.locator('#choices-container').getByText('integration-word').click();
@@ -37,7 +39,6 @@ test.describe('интеграционный цикл словарь → трен
     expect(record.fsrs.spelling.reps).toBe(0);
     await page.reload();
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
-    await page.locator('[data-picker-mode=ru-en]').click();
     await expect(page.locator('#empty-next-review-text')).toContainText('integration-word');
   });
 
@@ -45,11 +46,15 @@ test.describe('интеграционный цикл словарь → трен
     await page.goto('/trainer.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await page.locator('#btn-open-drawer').click();
+    await page.locator('#btn-open-settings').click();
+    await page.locator('#btn-toggle-fsrs-panel').click();
     await page.locator('#retention-slider').fill('95');
     await page.locator('#toggle-autoplay').uncheck();
     await page.reload();
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await page.locator('#btn-open-drawer').click();
+    await page.locator('#btn-open-settings').click();
+    await page.locator('#btn-toggle-fsrs-panel').click();
     await expect(page.locator('#retention-slider')).toHaveValue('95');
     await expect(page.locator('#toggle-autoplay')).not.toBeChecked();
   });

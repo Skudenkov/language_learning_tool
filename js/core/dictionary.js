@@ -64,17 +64,27 @@ const {
       state.backendError = 'Не указан Database URL.';
       if (!silent && statusEl) statusEl.textContent = 'Укажите Database URL.';
       renderStartupScreens();
-      return;
+      return { ok: false, errorType: 'config', error: state.backendError };
     }
 
-    if (state.backendSyncing) return;
+    if (state.backendSyncing) return { ok: false, errorType: 'busy', error: '' };
     state.backendSyncing = true;
     if (!silent && statusEl) statusEl.textContent = 'Загрузка из Firebase...';
 
     try {
-      const auth = await ensureFirebaseAuth();
+      let auth;
+      try {
+        auth = await ensureFirebaseAuth();
+      } catch (authErr) {
+        const msg = authErr && authErr.message ? authErr.message : String(authErr || 'Ошибка авторизации');
+        const isNetwork = authErr instanceof TypeError || /failed to fetch|networkerror/i.test(msg);
+        authErr._isAuthError = !isNetwork;
+        throw authErr;
+      }
       if (!auth || !auth.localId) {
-        throw new Error('Требуется авторизация Firebase для доступа к users/${auth.localId}');
+        const noAuthErr = new Error('Требуется авторизация Firebase для доступа к users/${auth.localId}');
+        noAuthErr._isAuthError = true;
+        throw noAuthErr;
       }
 
       const authQuery = auth.idToken ? `?auth=${encodeURIComponent(auth.idToken)}` : '';
@@ -118,20 +128,28 @@ const {
       }
 
       state.backendError = '';
-      renderAll();
-      if (state.startupStage === 'ready') {
-        rebuildQueueAndNext();
+      if (state.startupStage === 'auth') {
+        launchTrainingWithMode(state.mode);
+      } else {
+        renderAll();
+        if (state.startupStage === 'ready') {
+          rebuildQueueAndNext();
+        }
       }
       if (statusEl) {
         statusEl.textContent = `Загружено с бэкенда (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })})`;
       }
+      return { ok: true };
     } catch (err) {
       console.warn('Ошибка загрузки из Firebase:', err);
-      state.backendError = err && err.message ? err.message : String(err || 'Неизвестная ошибка сети или БД');
+      const rawMsg = err && err.message ? err.message : String(err || 'Неизвестная ошибка сети или БД');
+      const isAuthError = Boolean(err && err._isAuthError);
+      state.backendError = isAuthError ? rawMsg : `ошибка связи с БД: ${rawMsg}`;
       renderStartupScreens();
       if (statusEl) {
         statusEl.textContent = `Ошибка загрузки: ${state.backendError}`;
       }
+      return { ok: false, errorType: isAuthError ? 'auth' : 'db', error: state.backendError };
     } finally {
       state.backendSyncing = false;
     }

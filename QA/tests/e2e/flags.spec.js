@@ -11,8 +11,12 @@ for (const [mode, collection, after] of [['en-ru', 'words', false], ['irregular'
     });
     await page.goto('/trainer.html');
     await page.addStyleTag({ content: '.hidden { display:none !important }' });
-    await page.locator('[data-picker-lang=en]').click();
-    await page.locator('[data-picker-mode="' + mode + '"]').click();
+    await expect(page.locator('#btn-open-drawer')).toBeVisible();
+    if (mode !== 'en-ru') {
+      await page.locator('#btn-open-drawer').click();
+      await page.locator(`[data-mode="${mode}"]`).click();
+      await page.locator('#btn-close-drawer').click();
+    }
     const flag = page.locator('#btn-flag');
     await expect(flag).toHaveText('🏳️');
     if (after) {
@@ -42,7 +46,8 @@ test('Сборка и письмо: отправка только вручную
     return route.fulfill({ json: [null, lesson] });
   });
   await page.goto('/trainer.html');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   await page.locator('#sentence-skip').click();
   await page.locator('#sentence-flag').click();
   await page.locator('#sentence-action').click();
@@ -90,8 +95,10 @@ test('NL: Дальше без ответа меняет слово и не пе�
   await page.route('**/Nl_vocab_trainer.json*', route => route.fulfill({ json: { words } }));
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
-  await page.locator('[data-picker-lang=nl]').click();
-  await page.locator('[data-picker-mode=spelling]').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-lang=nl]').click();
+  await page.locator('[data-mode=spelling]').click();
+  await page.locator('#btn-close-drawer').click();
   const flag = page.locator('#btn-flag');
   const prompt = page.locator('#prompt-main');
   const next = page.locator('#btn-next');

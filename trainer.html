@@ -31,97 +31,249 @@
     </div>
   </div>
 
-  <!-- Окно выбора режима тренировки после загрузки -->
-  <div id="mode-picker-screen"
-       class="hidden fixed inset-0 z-40 items-center justify-center p-4 fade-in"
+  <!-- Экран входа -->
+  <div id="auth-screen"
+       hidden
+       class="fixed inset-0 z-40 flex items-center justify-center p-4 fade-in"
        style="background-color: var(--bg-page);"
-       role="dialog" aria-modal="true" aria-labelledby="mode-picker-title">
-    <div class="trainer-card rounded-3xl p-5 sm:p-7 max-w-xl w-full flex flex-col gap-5">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <h2 id="mode-picker-title" class="text-lg sm:text-xl font-bold m-0">
-            Выберите режим тренировки
-          </h2>
-        </div>
-        <button id="btn-picker-open-menu" type="button"
-                class="chip-btn rounded-2xl px-3 py-2 text-xs font-semibold cursor-pointer shrink-0">
-          ☰ Меню
+       role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="trainer-card rounded-3xl p-5 sm:p-7 max-w-md w-full flex flex-col gap-5">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="auth-title" class="text-lg sm:text-xl font-bold m-0">
+          Тренажёр языков
+        </h2>
+        <button id="btn-auth-open-settings" type="button"
+                class="chip-btn rounded-2xl px-3 py-2 text-sm font-semibold cursor-pointer shrink-0"
+                aria-label="Настройки" title="Настройки">
+          ⚙️
         </button>
       </div>
 
       <div class="flex flex-col gap-2">
         <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
-          Язык:
+          Язык
         </div>
-        <div id="picker-lang-switcher" class="soft-surface rounded-2xl p-1 grid grid-cols-3 gap-1" role="group" aria-label="Язык для тренировки">
-          <button type="button" data-picker-lang="en" class="mode-btn rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold cursor-pointer">
-            En
+        <div id="auth-lang-switcher" class="soft-surface rounded-2xl p-1 grid grid-cols-3 gap-1" role="group" aria-label="Язык для тренировки">
+          <button type="button" data-auth-lang="en" aria-pressed="false" class="mode-btn rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold cursor-pointer">
+            🇺🇸 En
           </button>
-          <button type="button" data-picker-lang="nl" class="mode-btn rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold cursor-pointer">
-            NL
+          <button type="button" data-auth-lang="nl" aria-pressed="false" class="mode-btn rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold cursor-pointer">
+            🇳🇱 NL
           </button>
-          <button type="button" data-picker-lang="fr" class="mode-btn rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold cursor-pointer">
-            Fr
-          </button>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
-          Режим тренировки:
-        </div>
-        <div id="picker-modes-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button type="button" data-picker-mode="en-ru"
-                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
-            <span id="picker-label-en-ru">EN → RU</span>
-            <span style="color: var(--text-muted);">→</span>
-          </button>
-          <button type="button" data-picker-mode="ru-en"
-                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
-            <span id="picker-label-ru-en">RU → EN</span>
-            <span style="color: var(--text-muted);">→</span>
-          </button>
-          <button type="button" data-picker-mode="context"
-                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
-            <span>Контекст</span>
-            <span style="color: var(--text-muted);">→</span>
-          </button>
-          <button type="button" data-picker-mode="listen-write"
-                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
-            <span>👀 Слушать и писать</span>
-            <span style="color: var(--text-muted);">→</span>
-          </button>
-          <button type="button" data-picker-mode="dictation"
-                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
-            <span>🎧 Написание на слух</span>
-            <span style="color: var(--text-muted);">→</span>
-          </button>
-          <button type="button" data-picker-mode="spelling"
-                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
-            <span>✍️ Написание по переводу</span>
-            <span style="color: var(--text-muted);">→</span>
-          </button>
-          <button type="button" data-picker-mode="irregular"
-                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
-            <span>⚡ Неправильные глаголы</span>
-            <span style="color: var(--text-muted);">→</span>
-          </button>
-          <button id="open-sentences" type="button" data-picker-mode="sentences" class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
-            <span>NL · Собери предложение</span>
-            <span style="color: var(--text-muted);">→</span>
-          </button>
-          <button type="button" data-picker-mode="irregular-context"
-                  class="option-card rounded-2xl p-3.5 text-left text-xs sm:text-sm font-semibold cursor-pointer flex items-center justify-between gap-2">
-            <span>📖 Заучивание глаголов</span>
-            <span style="color: var(--text-muted);">→</span>
+          <button type="button" data-auth-lang="fr" aria-pressed="false" class="mode-btn rounded-xl py-2 px-3 text-xs sm:text-sm font-semibold cursor-pointer">
+            🇫🇷 Fr
           </button>
         </div>
       </div>
 
-      <div id="picker-db-error"
-           class="hidden rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-medium break-words"
+      <form id="auth-form" class="flex flex-col gap-3">
+        <div class="flex flex-col gap-1">
+          <label for="auth-email" class="text-xs font-medium" style="color: var(--text-muted);">Email</label>
+          <input id="auth-email" type="email" autocomplete="username" placeholder="Email"
+                 class="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                 style="background-color: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="auth-password" class="text-xs font-medium" style="color: var(--text-muted);">Пароль</label>
+          <input id="auth-password" type="password" autocomplete="current-password" placeholder="Пароль"
+                 class="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                 style="background-color: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+        </div>
+        <button id="btn-auth-submit" type="submit"
+                class="mode-btn is-active rounded-2xl py-2.5 px-4 text-sm font-semibold cursor-pointer mt-1">
+          Войти
+        </button>
+      </form>
+
+      <div id="auth-error"
+           hidden
+           role="alert"
+           class="rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-medium break-words"
            style="background-color: var(--err-bg); border: 1px solid var(--err-border); color: var(--err-text);">
       </div>
+    </div>
+  </div>
+
+  <!-- Экран настроек -->
+  <div id="settings-screen"
+       hidden
+       class="fixed inset-0 z-50 overflow-y-auto p-3 sm:p-6 fade-in"
+       style="background-color: var(--bg-page);"
+       role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="max-w-2xl mx-auto trainer-card rounded-3xl p-4 sm:p-6 flex flex-col gap-5">
+      <div class="flex items-center gap-3 pb-3 border-b" style="border-color: var(--border-subtle);">
+        <button id="btn-settings-back" type="button"
+                class="chip-btn rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold cursor-pointer shrink-0">
+          ← Назад
+        </button>
+        <h2 id="settings-title" class="text-lg sm:text-xl font-bold m-0">
+          Настройки
+        </h2>
+      </div>
+
+      <!-- Настройки режима -->
+      <section id="settings-sec-mode" class="soft-surface rounded-2xl p-4 flex flex-col gap-3.5">
+        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+          Настройки режима
+        </div>
+
+        <label class="flex items-center justify-between gap-3 text-xs sm:text-sm cursor-pointer">
+          <span>Автоозвучка карточек</span>
+          <input id="toggle-autoplay" type="checkbox" class="w-4 h-4 accent-blue-600 cursor-pointer" />
+        </label>
+
+        <label id="nlGrammarSetting" class="flex items-center justify-between gap-3 text-xs sm:text-sm cursor-pointer">
+          <span>Грамматическая подсветка NL <span class="text-xs" style="color: var(--text-muted);">(только для NL)</span></span>
+          <input id="nlGrammarHighlight" type="checkbox" class="w-4 h-4 accent-blue-600 cursor-pointer" />
+        </label>
+
+        <div id="nl-pronoun-filter-wrap" class="hidden flex-col gap-1.5">
+          <label for="nl-pronoun-filter" class="text-xs font-medium" style="color: var(--text-muted);">
+            Группа местоимений (NL глаголы)
+          </label>
+          <select id="nl-pronoun-filter"
+                  class="rounded-xl px-3 py-2 text-xs sm:text-sm outline-none"
+                  style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);">
+            <option value="all">Все местоимения</option>
+            <option value="jij">jij / je</option>
+            <option value="u">u</option>
+            <option value="wij">wij / we</option>
+            <option value="zij_pl">zij / ze</option>
+          </select>
+        </div>
+
+        <div class="hidden flex-col gap-1.5" data-nl-context-setting>
+          <div class="text-xs font-medium" style="color: var(--text-muted);">Выбрать форму</div>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Выбрать форму">
+            <button type="button" data-context-person="all" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Все</button>
+            <button type="button" data-context-person="ik" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">ik</button>
+            <button type="button" data-context-person="jij" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">jij</button>
+            <button type="button" data-context-person="u" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">u</button>
+            <button type="button" data-context-person="hij" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">hij / zij / het</button>
+            <button type="button" data-context-person="wij" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">wij / jullie / zij</button>
+          </div>
+        </div>
+
+        <div class="hidden flex-col gap-1.5" data-nl-context-setting>
+          <div class="text-xs font-medium" style="color: var(--text-muted);">Сложность</div>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Сложность">
+            <button type="button" data-verb-difficulty="easy" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Просто</button>
+            <button type="button" data-verb-difficulty="hard" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Сложно</button>
+          </div>
+        </div>
+
+        <!-- Фильтр времени для NL глаголов -->
+        <div id="nl-tense-filter-wrap" class="flex flex-col gap-1.5">
+          <div class="text-xs font-medium" style="color: var(--text-muted);">
+            Время глагола (NL)
+          </div>
+          <div id="nl-tense-filter-group" class="grid grid-cols-4 gap-1.5" role="group" aria-label="Фильтр времени нидерландских глаголов">
+            <button type="button" data-tense-filter="all" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              all
+            </button>
+            <button type="button" data-tense-filter="ott" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              ott
+            </button>
+            <button type="button" data-tense-filter="ovt" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              ovt
+            </button>
+            <button type="button" data-tense-filter="perfectum" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              perfectum
+            </button>
+          </div>
+        </div>
+
+        <!-- Переключатель цели маскирования -->
+        <div id="mask-target-wrap" class="flex flex-col gap-1.5">
+          <div class="text-xs font-medium" style="color: var(--text-muted);">
+            Цель маскирования
+          </div>
+          <div id="mask-target-group" class="grid grid-cols-3 gap-1.5" role="group" aria-label="Цель маскирования разметки">
+            <button type="button" data-mask-target="auto" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              auto
+            </button>
+            <button type="button" data-mask-target="verb" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              verb
+            </button>
+            <button type="button" data-mask-target="aux" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
+              aux
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-medium mb-2" style="color: var(--text-muted);">
+            Разделы и фильтры
+          </div>
+          <div id="category-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </section>
+
+      <!-- Выбор озвучки -->
+      <section id="settings-sec-voice" class="soft-surface rounded-2xl p-4 flex flex-col gap-2.5">
+        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+          Выбор озвучки
+        </div>
+        <select id="voice-select"
+                class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm outline-none"
+                style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);">
+        </select>
+        <div id="voice-hint" class="text-xs" style="color: var(--text-muted);"></div>
+      </section>
+
+      <!-- Настройки FSRS-6 и Firebase (свёрнуты по умолчанию) -->
+      <section id="settings-sec-fsrs" class="soft-surface rounded-2xl p-4 flex flex-col gap-3">
+        <button id="btn-toggle-fsrs-panel" type="button"
+                aria-expanded="false" aria-controls="fsrs-panel-body"
+                class="flex items-center gap-2 text-left font-semibold text-sm cursor-pointer bg-transparent border-0 p-0"
+                style="color: var(--text-main);">
+          <span id="fsrs-panel-chevron">▸</span>
+          <span>Настройки FSRS-6 и Firebase</span>
+        </button>
+
+        <div id="fsrs-panel-body" hidden class="flex flex-col gap-3 pt-1">
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span>Целевая запоминаемость (Request Retention)</span>
+              <strong id="retention-value-label">90%</strong>
+            </div>
+            <input id="retention-slider" type="range" min="80" max="97" step="1" value="90"
+                   class="w-full accent-blue-600 cursor-pointer" />
+          </div>
+
+          <div class="pt-2 border-t flex flex-col gap-2" style="border-color: var(--border-subtle);">
+            <div class="text-xs font-semibold">Firebase Realtime Database</div>
+            <label for="fb-url" class="text-[11px]" style="color: var(--text-muted);">Database URL</label>
+            <input id="fb-url" type="text" placeholder="Database URL"
+                   class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
+                   style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+            <label for="fb-api-key" class="text-[11px]" style="color: var(--text-muted);">Web API Key</label>
+            <input id="fb-api-key" type="text" placeholder="Web API Key"
+                   class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
+                   style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+            <label for="fb-email" class="text-[11px]" style="color: var(--text-muted);">Email</label>
+            <input id="fb-email" type="email" placeholder="Email"
+                   class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
+                   style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+            <label for="fb-password" class="text-[11px]" style="color: var(--text-muted);">Пароль</label>
+            <input id="fb-password" type="password" placeholder="Пароль"
+                   class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
+                   style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="btn-fb-pull" type="button"
+                      class="chip-btn rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
+                ⬇ Загрузить с бэка
+              </button>
+              <button id="btn-fb-push" type="button"
+                      class="mode-btn is-active rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
+                ⬆ Отправить FSRS-6
+              </button>
+            </div>
+            <div id="fb-sync-status" class="text-xs" style="color: var(--text-muted);"></div>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -133,7 +285,10 @@
          class="drawer-panel fixed top-0 left-0 z-50 h-full w-full max-w-md overflow-y-auto p-5 -translate-x-full"
          aria-label="Меню настроек и словаря">
     <div class="flex items-center justify-between pb-4 border-b" style="border-color: var(--border-subtle);">
-      <div class="font-bold text-base">Меню тренажёра</div>
+      <button id="btn-open-settings" type="button"
+              class="chip-btn rounded-xl px-3 py-1.5 text-sm font-semibold cursor-pointer">
+        ⚙️ Настройки
+      </button>
       <button id="btn-close-drawer" type="button"
               class="chip-btn rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
         ✕ Закрыть
@@ -227,176 +382,6 @@
               <tbody id="verb-pronoun-table-body"></tbody>
             </table>
           </div>
-        </div>
-      </section>
-
-      <!-- Настройки режима -->
-      <section id="drawer-sec-settings" class="soft-surface rounded-2xl p-4 flex flex-col gap-3.5">
-        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
-          Настройки режима
-        </div>
-
-        <label class="flex items-center justify-between gap-3 text-xs sm:text-sm cursor-pointer">
-          <span>Автоозвучка карточек</span>
-          <input id="toggle-autoplay" type="checkbox" class="w-4 h-4 accent-blue-600 cursor-pointer" />
-        </label>
-
-        <label id="nlGrammarSetting" hidden class="flex items-center justify-between gap-3 text-xs sm:text-sm cursor-pointer">
-          <span>Грамматическая подсветка NL</span>
-          <input id="nlGrammarHighlight" type="checkbox" class="w-4 h-4 accent-blue-600 cursor-pointer" />
-        </label>
-
-        <div id="nl-pronoun-filter-wrap" class="hidden flex-col gap-1.5">
-          <label for="nl-pronoun-filter" class="text-xs font-medium" style="color: var(--text-muted);">
-            Группа местоимений (NL глаголы)
-          </label>
-          <select id="nl-pronoun-filter"
-                  class="rounded-xl px-3 py-2 text-xs sm:text-sm outline-none"
-                  style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);">
-            <option value="all">Все местоимения</option>
-            <option value="jij">jij / je</option>
-            <option value="u">u</option>
-            <option value="wij">wij / we</option>
-            <option value="zij_pl">zij / ze</option>
-          </select>
-        </div>
-
-        <div class="hidden flex-col gap-1.5" data-nl-context-setting>
-          <div class="text-xs font-medium" style="color: var(--text-muted);">Выбрать форму</div>
-          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Выбрать форму">
-            <button type="button" data-context-person="all" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Все</button>
-            <button type="button" data-context-person="ik" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">ik</button>
-            <button type="button" data-context-person="jij" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">jij</button>
-            <button type="button" data-context-person="u" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">u</button>
-            <button type="button" data-context-person="hij" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">hij / zij / het</button>
-            <button type="button" data-context-person="wij" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">wij / jullie / zij</button>
-          </div>
-        </div>
-
-        <div class="hidden flex-col gap-1.5" data-nl-context-setting>
-          <div class="text-xs font-medium" style="color: var(--text-muted);">Сложность</div>
-          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Сложность">
-            <button type="button" data-verb-difficulty="easy" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Просто</button>
-            <button type="button" data-verb-difficulty="hard" class="chip-btn rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer">Сложно</button>
-          </div>
-        </div>
-
-        <!-- Фильтр времени для NL глаголов -->
-        <div id="nl-tense-filter-wrap" class="flex flex-col gap-1.5">
-          <div class="text-xs font-medium" style="color: var(--text-muted);">
-            Время глагола (NL)
-          </div>
-          <div id="nl-tense-filter-group" class="grid grid-cols-4 gap-1.5" role="group" aria-label="Фильтр времени нидерландских глаголов">
-            <button type="button" data-tense-filter="all" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
-              all
-            </button>
-            <button type="button" data-tense-filter="ott" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
-              ott
-            </button>
-            <button type="button" data-tense-filter="ovt" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
-              ovt
-            </button>
-            <button type="button" data-tense-filter="perfectum" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
-              perfectum
-            </button>
-          </div>
-        </div>
-
-        <!-- Переключатель цели маскирования -->
-        <div id="mask-target-wrap" class="flex flex-col gap-1.5">
-          <div class="text-xs font-medium" style="color: var(--text-muted);">
-            Цель маскирования
-          </div>
-          <div id="mask-target-group" class="grid grid-cols-3 gap-1.5" role="group" aria-label="Цель маскирования разметки">
-            <button type="button" data-mask-target="auto" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
-              auto
-            </button>
-            <button type="button" data-mask-target="verb" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
-              verb
-            </button>
-            <button type="button" data-mask-target="aux" class="chip-btn rounded-xl py-1.5 px-2 text-xs font-semibold cursor-pointer">
-              aux
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <div class="text-xs font-medium mb-2" style="color: var(--text-muted);">
-            Разделы и фильтры
-          </div>
-          <div id="category-list" class="flex flex-wrap gap-1.5"></div>
-        </div>
-      </section>
-
-      <!-- Выбор озвучки -->
-      <section id="drawer-sec-voice" class="soft-surface rounded-2xl p-4 flex flex-col gap-2.5">
-        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
-          Выбор озвучки
-        </div>
-        <select id="voice-select"
-                class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm outline-none"
-                style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);">
-        </select>
-        <div id="voice-hint" class="text-xs" style="color: var(--text-muted);"></div>
-      </section>
-
-      <!-- Сворачиваемый блок словаря -->
-      <section id="drawer-sec-dict" class="soft-surface rounded-2xl p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2">
-          <button id="btn-toggle-dict" type="button"
-                  class="flex items-center gap-2 text-left font-semibold text-sm cursor-pointer bg-transparent border-0 p-0"
-                  style="color: var(--text-main);">
-            <span id="dict-chevron">▸</span>
-            <span id="dict-title">Словарь</span>
-            <span id="dict-count-badge" class="text-xs px-2 py-0.5 rounded-full"
-                  style="background-color: var(--accent-soft); color: var(--accent);">0</span>
-          </button>
-        </div>
-
-        <div id="dictionary-list" class="hidden flex-col gap-2 max-h-80 overflow-y-auto pt-1"></div>
-      </section>
-
-      <!-- Настройки FSRS-6 и Firebase -->
-      <section id="drawer-sec-fsrs" class="soft-surface rounded-2xl p-4 flex flex-col gap-3">
-        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
-          Настройки FSRS-6 и Firebase
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between text-xs mb-1">
-            <span>Целевая запоминаемость (Request Retention)</span>
-            <strong id="retention-value-label">90%</strong>
-          </div>
-          <input id="retention-slider" type="range" min="80" max="97" step="1" value="90"
-                 class="w-full accent-blue-600 cursor-pointer" />
-        </div>
-
-        <div class="pt-2 border-t flex flex-col gap-2" style="border-color: var(--border-subtle);">
-          <div class="text-xs font-semibold">Firebase Realtime Database</div>
-          <input id="fb-url" type="text" placeholder="Database URL"
-                 class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
-                 style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
-          <input id="fb-api-key" type="text" placeholder="Web API Key"
-                 class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
-                 style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
-          <input id="fb-email" type="email" placeholder="Email"
-                 class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
-                 style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
-          <input id="fb-password" type="password" placeholder="Пароль"
-                 class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
-                 style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
-
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button id="btn-fb-pull" type="button"
-                    class="chip-btn rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
-              ⬇ Загрузить с бэка
-            </button>
-            <button id="btn-fb-push" type="button"
-                    class="mode-btn is-active rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
-              ⬆ Отправить FSRS-6
-            </button>
-          </div>
-          <div id="fb-sync-status" class="text-xs" style="color: var(--text-muted);"></div>
         </div>
       </section>
 

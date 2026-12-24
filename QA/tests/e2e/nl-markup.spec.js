@@ -30,14 +30,17 @@ async function openNl(page, mode, { sentence = example, verbs = [verb] } = {}) {
 
 async function pickNl(page, mode) {
   await page.addStyleTag({ content: '.hidden { display: none !important; }' });
-  await page.locator('[data-picker-lang="nl"]').click();
-  await page.locator(`[data-picker-mode="${mode}"]`).click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-lang="nl"]').click();
+  await page.locator(`[data-mode="${mode}"]`).click();
+  await page.locator('#btn-close-drawer').click();
 }
 
 async function settings(page, ...selectors) {
   await page.locator('#btn-open-drawer').click();
+  await page.locator('#btn-open-settings').click();
   for (const selector of selectors) await page.locator(selector).click();
-  await page.locator('#btn-close-drawer').click();
+  await page.locator('#btn-settings-back').click();
 }
 
 const color = locator => locator.evaluate(el => getComputedStyle(el).color);

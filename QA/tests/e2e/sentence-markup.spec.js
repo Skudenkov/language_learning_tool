@@ -6,7 +6,8 @@ async function openLessons(page, builds, stage = 'build') {
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: lessons }));
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   await expect(page.locator('#sentences')).toHaveAttribute('data-stage', stage);
 }
 

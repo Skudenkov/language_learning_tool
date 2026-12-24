@@ -1,9 +1,64 @@
 const {
   saveTrainerPreferences,
   loadTrainerPreferences,
+  readLastSession,
+  writeLastSession,
   bindSettingsEvents
 } = (() => {
   const TRAINER_STORAGE_KEY = 'language_learning_trainer_preferences_v1';
+  const LAST_SESSION_COOKIE = 'trainer_last_session';
+  const COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+  const VALID_MODES = [
+    'en-ru', 'ru-en', 'context', 'listen-write',
+    'dictation', 'spelling', 'irregular', 'irregular-context', 'sentences'
+  ];
+
+  function isCookieAvailable() {
+    if (typeof location !== 'undefined' && location.protocol === 'file:') return false;
+    return typeof document !== 'undefined' && typeof document.cookie === 'string';
+  }
+
+  function getCookiePath() {
+    if (typeof location === 'undefined') return '/';
+    return location.pathname.replace(/[^/]*$/, '') || '/';
+  }
+
+  function normalizeSessionPair(rawLang, rawMode) {
+    let lang = LANG_META[rawLang] ? rawLang : 'en';
+    const mode = VALID_MODES.includes(rawMode) ? rawMode : 'en-ru';
+    if (mode === 'sentences' && lang !== 'nl') lang = 'nl';
+    return { lang, mode };
+  }
+
+  function writeLastSession(lang = state.lang, mode = state.mode) {
+    const normalized = normalizeSessionPair(lang, mode);
+    if (isCookieAvailable()) {
+      const payload = encodeURIComponent(JSON.stringify(normalized));
+      const secure = typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${LAST_SESSION_COOKIE}=${payload}; Max-Age=${COOKIE_MAX_AGE_SECONDS}; SameSite=Lax; Path=${getCookiePath()}${secure}`;
+      return;
+    }
+    state.lang = normalized.lang;
+    state.mode = normalized.mode;
+    saveTrainerPreferences();
+  }
+
+  function readLastSession() {
+    if (isCookieAvailable()) {
+      const parts = document.cookie ? document.cookie.split('; ') : [];
+      const prefix = `${LAST_SESSION_COOKIE}=`;
+      const match = parts.find((part) => part.startsWith(prefix));
+      if (!match) return { lang: 'en', mode: 'en-ru' };
+      try {
+        const parsed = JSON.parse(decodeURIComponent(match.slice(prefix.length)));
+        if (!parsed || typeof parsed !== 'object') return { lang: 'en', mode: 'en-ru' };
+        return normalizeSessionPair(parsed.lang, parsed.mode);
+      } catch (_) {
+        return { lang: 'en', mode: 'en-ru' };
+      }
+    }
+    return normalizeSessionPair(state.lang, state.mode);
+  }
 
   function saveTrainerPreferences() {
     LanguageLearningShared.writeStorage(TRAINER_STORAGE_KEY, {
@@ -20,7 +75,6 @@ const {
       maskTargetMode: state.maskTargetMode,
       verbDictPronounTab: state.verbDictPronounTab,
       verbDictExpanded: state.verbDictExpanded,
-      dictExpanded: state.dictExpanded,
       selectedVoices: state.selectedVoices,
       backendUrl: state.backendUrl,
       firebaseApiKey: state.firebaseApiKey,
@@ -38,7 +92,7 @@ const {
     if (Number.isFinite(saved.requestRetention)) {
       state.requestRetention = Math.min(0.97, Math.max(0.80, saved.requestRetention));
     }
-    ['autoplay', 'nlGrammarHighlight', 'verbDictExpanded', 'dictExpanded'].forEach((key) => {
+    ['autoplay', 'nlGrammarHighlight', 'verbDictExpanded'].forEach((key) => {
       if (typeof saved[key] === 'boolean') state[key] = saved[key];
     });
     ['nlPronounFilter', 'nlTenseFilter', 'maskTargetMode', 'verbDictPronounTab'].forEach((key) => {
@@ -141,10 +195,24 @@ const {
       }
     });
 
-    document.getElementById('btn-toggle-dict')?.addEventListener('click', () => {
-      state.dictExpanded = !state.dictExpanded;
-      saveTrainerPreferences();
-      renderDictionary();
+    document.getElementById('btn-open-settings')?.addEventListener('click', () => {
+      clearAutoAdvance();
+      const focusEl = consumeTaskFocusBeforeMenu();
+      setDrawerOpen(false, { restoreFocus: false });
+      openSettingsScreen(focusEl);
+    });
+
+    document.getElementById('btn-auth-open-settings')?.addEventListener('click', () => {
+      openSettingsScreen();
+    });
+
+    document.getElementById('btn-settings-back')?.addEventListener('click', () => {
+      closeSettingsScreen();
+    });
+
+    document.getElementById('btn-toggle-fsrs-panel')?.addEventListener('click', () => {
+      state.fsrsPanelOpen = !state.fsrsPanelOpen;
+      renderStartupScreens();
     });
 
     document.getElementById('retention-slider')?.addEventListener('input', (e) => {
@@ -165,26 +233,52 @@ const {
       state.firebaseIdToken = '';
       state.firebaseUid = '';
     });
-    document.getElementById('fb-email')?.addEventListener('change', (e) => {
+    const syncFbEmail = (e) => {
       state.firebaseEmail = e.target.value.trim();
       saveTrainerPreferences();
       state.firebaseIdToken = '';
       state.firebaseUid = '';
-    });
-    document.getElementById('fb-password')?.addEventListener('change', (e) => {
+      const authEmailEl = document.getElementById('auth-email');
+      if (authEmailEl && document.activeElement !== authEmailEl) {
+        authEmailEl.value = state.firebaseEmail;
+      }
+    };
+    document.getElementById('fb-email')?.addEventListener('input', syncFbEmail);
+    document.getElementById('fb-email')?.addEventListener('change', syncFbEmail);
+
+    const syncFbPassword = (e) => {
       state.firebasePassword = e.target.value;
       saveTrainerPreferences();
       state.firebaseIdToken = '';
       state.firebaseUid = '';
-    });
+      const authPassEl = document.getElementById('auth-password');
+      if (authPassEl && document.activeElement !== authPassEl) {
+        authPassEl.value = state.firebasePassword;
+      }
+    };
+    document.getElementById('fb-password')?.addEventListener('input', syncFbPassword);
+    document.getElementById('fb-password')?.addEventListener('change', syncFbPassword);
 
     document.getElementById('btn-fb-pull')?.addEventListener('click', () => pullFromBackend(false));
-    document.getElementById('btn-fb-push')?.addEventListener('click', () => pushAllFsrsMetricsToBackend(['en', 'nl', 'fr']));
+    document.getElementById('btn-fb-push')?.addEventListener('click', () => {
+      const hasData = ['en', 'nl', 'fr'].some((lng) =>
+        (state.vocabByLang[lng] && state.vocabByLang[lng].length > 0) ||
+        (state.irregularByLang[lng] && state.irregularByLang[lng].length > 0)
+      );
+      if (!state.firebaseUid || !state.firebaseIdToken || !hasData) {
+        const statusEl = document.getElementById('fb-sync-status');
+        if (statusEl) statusEl.textContent = 'Сначала выполните вход и загрузите данные.';
+        return;
+      }
+      pushAllFsrsMetricsToBackend(['en', 'nl', 'fr']);
+    });
   }
 
   return {
     saveTrainerPreferences,
     loadTrainerPreferences,
+    readLastSession,
+    writeLastSession,
     bindSettingsEvents
   };
 })();

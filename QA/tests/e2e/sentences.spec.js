@@ -11,7 +11,8 @@ for (const width of [375, 1280]) {
     lesson.build.explanation = lesson.write.explanation = longRule;
     await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
     await page.goto('/trainer.html');
-    await page.locator('#open-sentences').click();
+    await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
 
     const result = page.locator('#sentence-result');
     const help = result.locator('#sentence-help');
@@ -60,7 +61,8 @@ test('Правило не завершает задание и не стирае
   const lesson = catalog.find(item => item.topic === 'Инверсия');
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
   await page.goto('/trainer.html');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   const rule = page.locator('#sentence-rule');
   const explanation = page.locator('#sentence-explanation');
   await rule.click();
@@ -102,7 +104,8 @@ test('Изменения из редактора предложений чита
   await expect.poll(() => lessons[0].build.explanation).toBe('После Vandaag глагол стоит перед ik.');
   expect(lessons[0].build.extra).toBe('сохранить');
   await page.goto('/trainer.html');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   await expect(page.locator('#sentence-hint')).toHaveText('Начни с обстоятельства времени.');
   await page.locator('#sentence-rule').click();
   await expect(page.locator('#sentence-explanation')).toHaveText(lessons[0].build.explanation);
@@ -112,7 +115,8 @@ test('Подсказка разбирает текущее задание и з�
   const lesson = catalog[0];
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
   await page.goto('/trainer.html');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   const toggle = page.locator('#sentence-help-toggle');
   const panel = page.locator('#sentence-help');
   await expect(panel).toBeHidden();
@@ -141,7 +145,8 @@ for (const connector of ['Dan', 'Daarna']) {
     expect(lesson, 'В каталоге должно быть задание про средний шаг рассказа').toBeDefined();
     await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
     await page.goto('/trainer.html');
-    await page.locator('#open-sentences').click();
+    await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
     await page.locator('#sentence-mode').selectOption('rule');
     await expect(page.locator('#sentence-prompt')).toContainText('___ namen we de trein.');
     const input = page.locator('#sentence-input');
@@ -157,10 +162,9 @@ test('Предложения открываются как основной ре
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: catalog }));
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
-  await expect(page.locator('#mode-picker-title')).toHaveText('Выберите режим тренировки');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   await expect(page.locator('main #sentences')).toBeVisible();
-  await expect(page.locator('#mode-picker-screen')).toBeHidden();
   await expect(page.locator('#study-card')).toBeHidden();
   await expect(page.locator('dialog:modal')).toHaveCount(0);
   await page.locator('#btn-open-drawer').click();
@@ -176,7 +180,8 @@ test('Письмо без карточек и повтор правила пос
   const lesson = catalog.find(item => item.topic === 'Отделяемая приставка');
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
   await page.goto('/trainer.html');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   await page.locator('#sentence-mode').selectOption('write');
   const input = page.locator('#sentence-input');
   const status = page.locator('#sentence-status');
@@ -207,7 +212,8 @@ test('Уроки идут по учебнику, пустые недоступн
     .map((source, i) => ({ ...catalog[i], source }));
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: tasks }));
   await page.goto('/trainer.html');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   const course = page.locator('#sentence-course');
   const textbook = ['Mond', 'Schrif'].flatMap(type =>
     Array.from({ length: 12 }, (_, i) => `${i + 1} ${type} (2.1)`));
@@ -225,7 +231,8 @@ test('Уроки идут по учебнику, пустые недоступн
 
 test('Без доступных заданий тренировка не запускается', async ({ page, mockBackend }) => {
   await page.goto('/trainer.html');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   await expect(page.locator('#sentence-status')).toContainText('пока нет заданий');
   await expect(page.locator('#sentence-course')).toBeDisabled();
   await expect(page.locator('#sentence-mode')).toBeDisabled();
@@ -238,7 +245,8 @@ for (const title of ['3 Schrif (2.1)', '4 Schrif (2.1)', '4 Mond (2.1)', '6 Mond
     await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: catalog }));
     await page.goto('/trainer.html');
     await page.addStyleTag({ content: '.hidden { display:none !important }' });
-    await page.locator('#open-sentences').click();
+    await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
     await page.locator('#sentence-course').selectOption(title);
     const tasks = catalog.filter(item => item.source === title);
     expect(tasks).toHaveLength(2);
@@ -266,7 +274,8 @@ test('NL: собрать фразу и применить конструкцию
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
   await page.goto('/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   await expect(page.locator('header #sentence-course')).toBeVisible();
   await expect(page.locator('#sentence-phrase')).toHaveText('Я рисовал цветы.');
   await expect(page.locator('#sentence-hint')).toHaveText('Начни с Ik.');
@@ -308,7 +317,8 @@ test('Старое название, пропуск и три попытки п�
   const lesson = { source: 'H6 • Artiesten in', build: task, write: task };
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [lesson] }));
   await page.goto('/trainer.html');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   await expect(page.locator('#sentence-course option:checked')).toHaveText('6 Mond (2.1)');
   const skip = page.getByRole('button', { name: '🤷 Не знаю', exact: true });
   const action = page.locator('#sentence-action');
@@ -333,7 +343,8 @@ test('Старое название, пропуск и три попытки п�
 test('стрелки переставляют слова, сохраняют фокус и не выходят за границы ответа', async ({ page, mockBackend }) => {
   await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: [catalog[0]] }));
   await page.goto('/trainer.html');
-  await page.locator('#open-sentences').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-mode="sentences"]').click();
   const bank = page.locator('#sentence-bank button');
   const answer = page.locator('#sentence-answer button:not(#sentence-speak)');
   await bank.first().click();

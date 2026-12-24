@@ -7,7 +7,12 @@
   border-color: transparent;
 }
 main.sentence-page:not(:has(#sentences[data-stage="build"])) #nlGrammarLegend { display: none; }
-#nlGrammarSetting[hidden] { display: none; }
+#nlGrammarSetting[hidden],
+#startup-loading-screen[hidden],
+#auth-screen[hidden],
+#settings-screen[hidden],
+#auth-error[hidden],
+#fsrs-panel-body[hidden] { display: none; }
 
 #sentences:not([hidden]) { display: grid; gap: 1rem; }
 #sentence-result {

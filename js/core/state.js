@@ -153,8 +153,9 @@ const {
     verbDictPronounTab: 'v1_i_you',
     verbDictExpanded: true,
     practiceAhead: false,
-    dictExpanded: false,
     drawerOpen: false,
+    settingsOpen: false,
+    fsrsPanelOpen: false,
     enHintVisible: false,
 
     vocabByLang: {

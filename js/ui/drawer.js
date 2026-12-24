@@ -1,5 +1,6 @@
 const {
   setDrawerOpen,
+  consumeTaskFocusBeforeMenu,
   renderDrawerSectionOrder,
   renderNlGrammarSetting,
   renderLanguageButtons,
@@ -10,7 +11,13 @@ const {
   bindDrawerEvents
 } = (() => {
   let taskFocusBeforeMenu = null;
-  function setDrawerOpen(open) {
+  function consumeTaskFocusBeforeMenu() {
+    const el = taskFocusBeforeMenu;
+    taskFocusBeforeMenu = null;
+    return el;
+  }
+
+  function setDrawerOpen(open, { restoreFocus = true } = {}) {
     state.drawerOpen = Boolean(open);
     const backdrop = document.getElementById('drawer-backdrop');
     const drawer = document.getElementById('nav-drawer');
@@ -27,8 +34,10 @@ const {
     } else {
       backdrop.classList.add('opacity-0');
       drawer.classList.add('-translate-x-full');
-      taskFocusBeforeMenu?.focus({ preventScroll: true });
-      taskFocusBeforeMenu = null;
+      if (restoreFocus) {
+        taskFocusBeforeMenu?.focus({ preventScroll: true });
+        taskFocusBeforeMenu = null;
+      }
       setTimeout(() => {
         if (!state.drawerOpen) backdrop.classList.add('hidden');
       }, 220);
@@ -39,37 +48,24 @@ const {
     const container = document.getElementById('drawer-sections-container');
     if (!container) return;
 
-    const order = state.mode === 'irregular-context'
-      ? [
-          'drawer-sec-lang',
-          'drawer-sec-mode',
-          'drawer-sec-verb-dict',
-          'drawer-sec-settings',
-          'drawer-sec-voice',
-          'drawer-sec-dict',
-          'drawer-sec-fsrs'
-        ]
-      : [
-          'drawer-sec-lang',
-          'drawer-sec-mode',
-          'drawer-sec-settings',
-          'drawer-sec-voice',
-          'drawer-sec-dict',
-          'drawer-sec-verb-dict',
-          'drawer-sec-fsrs'
-        ];
+    const order = [
+      'drawer-sec-lang',
+      'drawer-sec-mode',
+      'drawer-sec-verb-dict'
+    ];
 
     order.forEach((secId) => {
       const el = document.getElementById(secId);
       if (el) container.appendChild(el);
     });
+    const dictLink = container.querySelector('a[href="Dictionary app.html"]');
+    if (dictLink) container.appendChild(dictLink);
   }
 
   // Change presentation only: do not recreate inputs, shuffle choices or restart a review.
   function renderNlGrammarSetting() {
     const nl = state.lang === 'nl';
     const enabled = nl && state.nlGrammarHighlight;
-    document.getElementById('nlGrammarSetting').hidden = !nl;
     document.getElementById('nlGrammarHighlight').checked = state.nlGrammarHighlight;
     document.documentElement.classList.toggle('nl-grammar', enabled);
     document.getElementById('nlGrammarLegend').hidden = !enabled ||
@@ -143,24 +139,6 @@ const {
     document.querySelectorAll('#mode-switcher button[data-mode]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.getAttribute('data-mode') === state.mode);
     });
-
-    const autoplayEl = document.getElementById('toggle-autoplay');
-    if (autoplayEl) autoplayEl.checked = Boolean(state.autoplay);
-
-    const retentionSlider = document.getElementById('retention-slider');
-    const retentionLabel = document.getElementById('retention-value-label');
-    const pct = Math.round(state.requestRetention * 100);
-    if (retentionSlider) retentionSlider.value = String(pct);
-    if (retentionLabel) retentionLabel.textContent = `${pct}%`;
-
-    const fbUrl = document.getElementById('fb-url');
-    const fbKey = document.getElementById('fb-api-key');
-    const fbEmail = document.getElementById('fb-email');
-    const fbPass = document.getElementById('fb-password');
-    if (fbUrl && document.activeElement !== fbUrl) fbUrl.value = state.backendUrl || '';
-    if (fbKey && document.activeElement !== fbKey) fbKey.value = state.firebaseApiKey || '';
-    if (fbEmail && document.activeElement !== fbEmail) fbEmail.value = state.firebaseEmail || '';
-    if (fbPass && document.activeElement !== fbPass) fbPass.value = state.firebasePassword || '';
   }
 
   function renderNlPronounFilter() {
@@ -214,13 +192,13 @@ const {
       taskFocusBeforeMenu = active.closest('#study-card, #sentences') ? active : null;
     });
     document.getElementById('btn-open-drawer')?.addEventListener('click', () => setDrawerOpen(true));
-    document.getElementById('btn-picker-open-menu')?.addEventListener('click', () => setDrawerOpen(true));
     document.getElementById('btn-close-drawer')?.addEventListener('click', () => setDrawerOpen(false));
     document.getElementById('drawer-backdrop')?.addEventListener('click', () => setDrawerOpen(false));
   }
 
   return {
     setDrawerOpen,
+    consumeTaskFocusBeforeMenu,
     renderDrawerSectionOrder,
     renderNlGrammarSetting,
     renderLanguageButtons,
