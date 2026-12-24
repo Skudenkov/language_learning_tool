@@ -2,6 +2,9 @@
 .DS_Store
 ._*
 
+# Локальные планы и макеты
+/Refactoring/
+
 # npm и локальные кеши
 node_modules/
 npm-debug.log*
