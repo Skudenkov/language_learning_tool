@@ -165,13 +165,6 @@ const {
     answered: false,
     lastAnswerCorrect: false,
 
-    cycleNumber: 1,
-    cycleItemIds: [],
-    cycleReviewedIds: {},
-    cycleCorrectIds: {},
-    cycleAttempts: 0,
-    cycleCorrectAttempts: 0,
-
     selectedVoices: {
       en: '',
       nl: '',

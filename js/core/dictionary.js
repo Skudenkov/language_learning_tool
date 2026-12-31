@@ -28,6 +28,7 @@ async function pullFromBackend() {
       if(!state.exam) {
         hydrateTraining();
         if(!state.currentItem || state.answered) rebuildQueueAndNext();
+        else renderStats();
       }
     }
     state.backendError='';
@@ -137,6 +138,5 @@ async function gradeSingle(item,correct,key) {
     item.fsrs[track]=value;
     for(const row of getActiveVocab())if(row.targets[track]===target)row.fsrs[track]=value;
   }
-  recordCycleAttempt(state.currentTask.id || item.id,state.queue.map(v=>v.id),correct);
   return true;
 }

@@ -166,11 +166,18 @@
         const q=await transact(this.db,'queue');
         const head=await this.request(this.learning+'/head'),rev=head?.rev || 0;
         if(q.batch && await this.received(q.batch)) {await this.ack(q.batch);continue;}
-        if(q.rev===rev) { this.queue=q;synced=true;break; }
-        const data=await Promise.all(languages.map(lang=>this.request(this.learning+'/progress/'+lang,q.rev==null?{}:after(q.rev))));
+        if(q.rev===rev && q.stats) { this.queue=q;synced=true;break; }
+        // Confirmed counters share the progress revision. Older caches lack counters.
+        const from=q.stats?q.rev:0;
+        const [batches,...data]=await Promise.all([
+          rev>from ? this.request(this.learning+'/batches',after(from)) : null,
+          ...languages.map(lang=>q.rev===rev?null:this.request(this.learning+'/progress/'+lang,q.rev==null?{}:after(q.rev)))
+        ]);
         if(((await this.request(this.learning+'/head'))?.rev || 0)!==rev) continue;
         await this.update(current=>{
-          if(current.rev!==q.rev) return current;
+          if(current.rev!==q.rev || !!current.stats!==!!q.stats) return current;
+          current.stats ||= {};
+          for(const batch of Object.values(batches || {})) A.countAnswers(current.stats,Object.values(batch.answers));
           languages.forEach((lang,j)=>Object.assign(current.confirmed[lang] ||= {},data[j]));
           current.rev=rev;
           return current;
@@ -375,6 +382,7 @@
         delete q.batch;
         q.lastSync=Date.now();
         if(patch && patch.head.rev===q.rev+1) {
+          A.countAnswers(q.stats,Object.values(batch.answers));
           q.rev=patch.head.rev;
           for(const [path,v] of Object.entries(patch)) if(path.startsWith('progress/')) {
             const [,lang,k]=path.split('/');

@@ -9,6 +9,17 @@ for(const name of ['shared','nl-markup','fsrs','catalog','learning']) {
   vm.runInContext(readFileSync(new URL('../../js/shared/'+name+'.js',import.meta.url),'utf8'),scope);
 }
 const {CourseCatalog:C,Learning:A}=scope;
+test('Статистика разделяет языки и режимы и считает все формы одного ответа за одну попытку',()=>{
+  const right={correct:true},wrong={correct:false};
+  const answer={lang:'en',mode:'irregular',effects:{past:right,participle:right}};
+  const stats=A.countAnswers({},[answer,{...answer,lang:'nl'},{...answer,mode:'spelling'}]);
+  const queue={stats,events:[{...answer,effects:{past:right,participle:wrong}}]};
+  expect(A.score(queue,'en','irregular')).toEqual({correct:1,total:2});
+  expect(A.score(queue,'en','spelling')).toEqual({correct:1,total:1});
+  expect(A.score(queue,'nl','irregular')).toEqual({correct:1,total:1});
+  expect(A.score(queue,'fr','irregular')).toEqual({correct:0,total:0});
+  expect(stats['en/irregular']).toEqual({correct:1,total:1});
+});
 const bank=()=>({lessons:C.lessons(),lexemes:{L_bank:{grammar:{pos:'noun'},lemmaFormId:'F_bank',forms:{F_bank:{text:'de bank'}},
   senses:{S_seat:{ru:['скамья','скамейка'],lessonId:'M21_03',cue:'парк'},S_money:{ru:['банк'],lessonId:'S21_05',cue:'деньги'}}}}});
 test('MU-04: independent levels, shared spelling, independent recognition',()=>{

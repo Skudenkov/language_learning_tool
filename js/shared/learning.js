@@ -35,6 +35,24 @@
     }
     return changes;
   }
+  // One graded presentation counts once, even when it updates several verb forms.
+  function countAnswers(stats,events) {
+    for (const event of events) {
+      const score = stats[event.lang+'/'+event.mode] ||= {total:0,correct:0};
+      score.total++;
+      if (Object.values(event.effects).every(effect=>effect.correct)) score.correct++;
+    }
+    return stats;
+  }
+  function score(queue,lang,mode) {
+    const key = lang+'/'+mode;
+    const pending = countAnswers({},queue.events)[key];
+    const saved = queue.stats?.[key];
+    return {
+      total:(saved?.total || 0)+(pending?.total || 0),
+      correct:(saved?.correct || 0)+(pending?.correct || 0)
+    };
+  }
   function reserve(queue) {
     if (queue.batch || queue.events.length < 20) return queue.batch;
     const answers = Object.fromEntries(queue.events.slice(0,20).map((e,i)=>['a'+String(i).padStart(2,'0'),e]));
@@ -56,5 +74,5 @@
       body['progress/'+lang+'/'+key] = {...value,rev};
     return body;
   }
-  g.Learning = {resolve,seed,project,reserve,patch,compare};
+  g.Learning = {resolve,seed,project,reserve,patch,compare,countAnswers,score};
 })(window);

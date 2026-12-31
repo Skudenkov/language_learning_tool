@@ -198,11 +198,6 @@ const {
         writeLastSession(state.lang, state.mode);
         ensureValidVerbDictTabForLang(nextLang);
         state.practiceAhead = false;
-        state.cycleItemIds = [];
-        state.cycleReviewedIds = {};
-        state.cycleCorrectIds = {};
-        state.cycleAttempts = 0;
-        state.cycleCorrectAttempts = 0;
         if (state.startupStage === 'ready') {
           rebuildQueueAndNext();
         } else {
@@ -226,11 +221,6 @@ const {
         saveTrainerPreferences();
         writeLastSession(state.lang, state.mode);
         state.practiceAhead = false;
-        state.cycleItemIds = [];
-        state.cycleReviewedIds = {};
-        state.cycleCorrectIds = {};
-        state.cycleAttempts = 0;
-        state.cycleCorrectAttempts = 0;
         if (state.startupStage !== 'ready') {
           launchTrainingWithMode(nextMode);
         } else {

@@ -8,7 +8,6 @@ const {
   getScheduler,
   isCardDue,
   isCardDifficult,
-  recordCycleAttempt,
   computeRatingFromElapsed,
   applyFsrsReviewToCard,
   applyFsrsReviewToVerbForm
@@ -115,35 +114,6 @@ const {
     return (c.lapses || 0) > 0 || (c.difficulty || 5) >= 6.8;
   }
 
-  function recordCycleAttempt(itemId, allIdsInPool, isCorrect) {
-    if (Array.isArray(allIdsInPool) && allIdsInPool.length > 0) {
-      if (!Array.isArray(state.cycleItemIds) || state.cycleItemIds.length === 0) {
-        state.cycleItemIds = [...allIdsInPool];
-      } else {
-        allIdsInPool.forEach((id) => {
-          if (!state.cycleItemIds.includes(id)) state.cycleItemIds.push(id);
-        });
-      }
-    }
-
-    state.cycleAttempts = (state.cycleAttempts || 0) + 1;
-    if (isCorrect) {
-      state.cycleCorrectAttempts = (state.cycleCorrectAttempts || 0) + 1;
-      state.cycleCorrectIds[itemId] = true;
-    }
-    state.cycleReviewedIds[itemId] = true;
-
-    const targetIds = state.cycleItemIds.length > 0 ? state.cycleItemIds : [itemId];
-    const completedAll = targetIds.every((id) => Boolean(state.cycleReviewedIds[id]));
-    if (completedAll && targetIds.length > 0) {
-      state.cycleNumber += 1;
-      state.cycleReviewedIds = {};
-      state.cycleCorrectIds = {};
-      state.cycleAttempts = 0;
-      state.cycleCorrectAttempts = 0;
-    }
-  }
-
   function computeRatingFromElapsed(isCorrect, elapsedMs, isVerb = false) {
     if (!isCorrect) return 1;
     const sec = Math.max(0, elapsedMs) / 1000;
@@ -167,12 +137,10 @@ const {
     const updated = scheduler.review(currentContour, rating, now);
     card.fsrs[track] = updated;
 
-    const poolIds = getFilteredCards(now, track).map((c) => c.id);
-    recordCycleAttempt(card.id, poolIds, isCorrect);
     return rating;
   }
 
-  function applyFsrsReviewToVerbForm(verb, formKey, isCorrect, track, cycleItemId = null, cycleAllIds = null, lang = state.lang, shouldSync = true) {
+  function applyFsrsReviewToVerbForm(verb, formKey, isCorrect, track, lang = state.lang) {
     const now = Date.now();
     const elapsedMs = now - (state.promptShownAt || now);
     const rating = computeRatingFromElapsed(isCorrect, elapsedMs, true);
@@ -181,12 +149,6 @@ const {
     const updated = scheduler.review(currentContour, rating, now);
     verb.fsrs.forms[formKey][track] = updated;
 
-    if (cycleItemId) {
-      const idsPool = Array.isArray(cycleAllIds) && cycleAllIds.length > 0
-        ? cycleAllIds
-        : [cycleItemId];
-      recordCycleAttempt(cycleItemId, idsPool, isCorrect);
-    }
     return rating;
   }
 
@@ -200,7 +162,6 @@ const {
     getScheduler,
     isCardDue,
     isCardDifficult,
-    recordCycleAttempt,
     computeRatingFromElapsed,
     applyFsrsReviewToCard,
     applyFsrsReviewToVerbForm

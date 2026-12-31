@@ -189,7 +189,6 @@ async function handleIrregularCheck(forceWrong = false) {
   const task = state.currentTask;
   const verbs = getActiveIrregularVerbs();
   const targetVerb = task.verb;
-  const allVerbIds = verbs.map((v) => v.id);
   task.revealed = task.lang === 'nl' && forceWrong;
   let allOk = !forceWrong;
 
@@ -222,7 +221,6 @@ async function handleIrregularCheck(forceWrong = false) {
   for(const args of results)showIrregularResult(...args);
   for(const verb of new Set([targetVerb,...verbs]))for(const [fk,pair] of Object.entries(verb.targets))
     if(effects[pair.spelling])verb.fsrs.forms[fk].spelling=Account.repo.queue.local[state.lang][pair.spelling];
-  recordCycleAttempt(targetVerb.id, allVerbIds, allOk);
 
   state.answered = true;
   state.lastAnswerCorrect = allOk;

@@ -136,11 +136,6 @@ const {
         if (state[key] === value) return;
         state[key] = value;
         state.practiceAhead = false;
-        state.cycleItemIds = [];
-        state.cycleReviewedIds = {};
-        state.cycleCorrectIds = {};
-        state.cycleAttempts = 0;
-        state.cycleCorrectAttempts = 0;
         saveTrainerPreferences();
         if (state.startupStage === 'ready') rebuildQueueAndNext();
         else renderAll();

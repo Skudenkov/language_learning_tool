@@ -162,7 +162,7 @@ test.each([[0, 4, 4], [2000, 3, 4], [3000, 3, 3], [5000, 2, 3], [6000, 2, 2]])(
     const item = { id: 'v', fsrs: {} };
     api.state.promptShownAt = Date.now() - ms;
     expect(api.applyFsrsReviewToCard(card, true)).toBe(word);
-    expect(api.applyFsrsReviewToVerbForm(item, 'v1', true, 'spelling', 'v')).toBe(verb);
+    expect(api.applyFsrsReviewToVerbForm(item, 'v1', true, 'spelling')).toBe(verb);
     expect(card.fsrs.recognition.reps).toBe(1);
     expect(card.fsrs.spelling.reps).toBe(0);
     expect(item.fsrs.forms.v1.spelling.reps).toBe(1);

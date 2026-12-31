@@ -125,11 +125,6 @@ const {
       btn.addEventListener('click', () => {
         state.category = cat;
         state.practiceAhead = false;
-        state.cycleItemIds = [];
-        state.cycleReviewedIds = {};
-        state.cycleCorrectIds = {};
-        state.cycleAttempts = 0;
-        state.cycleCorrectAttempts = 0;
         rebuildQueueAndNext();
       });
       container.appendChild(btn);

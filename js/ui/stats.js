@@ -43,14 +43,12 @@ function renderStats() {
   if (elDue) elDue.textContent = String(dueCount);
   if (elNew) elNew.textContent = String(newCount);
 
-  const attempts = state.cycleAttempts || 0;
-  const correctAttempts = state.cycleCorrectAttempts || 0;
-  const accuracy = attempts > 0 ? Math.round((correctAttempts / attempts) * 100) : 0;
+  const queue = Account.repo?.queue;
+  const {total, correct} = queue ? Learning.score(queue, state.lang, state.mode) : {total:0, correct:0};
+  const accuracy = total ? Math.round(100 * correct / total) : 0;
 
   const elCorrect = document.getElementById('stat-correct');
   const elAccuracy = document.getElementById('stat-accuracy');
-  const elCycle = document.getElementById('stat-cycle');
-  if (elCorrect) elCorrect.textContent = String(correctAttempts);
+  if (elCorrect) elCorrect.textContent = String(correct);
   if (elAccuracy) elAccuracy.textContent = `${accuracy}%`;
-  if (elCycle) elCycle.textContent = `Цикл #${state.cycleNumber}`;
 }

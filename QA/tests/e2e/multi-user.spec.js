@@ -111,6 +111,26 @@ async function events(tab,start,count) {
     await r.flush();
   },{start,count});
 }
+test('Статистика: 19 локальных ответов, пакет из 20 и восстановление без кэша',async({page,mockBackend})=>{
+  await openApp(page,'/trainer.html');
+  await expect(page.locator('#stat-cycle')).toHaveCount(0);
+  await events(page,0,19);
+  await openApp(page);
+  await expect(page.locator('#stat-correct')).toHaveText('12');
+  await expect(page.locator('#stat-accuracy')).toHaveText('63%');
+  const history=mockBackend.dataset.users.learner.learning;
+  expect(history.batches).toBeUndefined();
+  await events(page,19,1);
+  expect(Object.keys(history.batches)).toHaveLength(1);
+  await page.evaluate(()=>renderStats());
+  await expect(page.locator('#stat-correct')).toHaveText('13');
+  await expect(page.locator('#stat-accuracy')).toHaveText('65%');
+  await page.evaluate(()=>Account.repo.clearCache());
+  await openApp(page);
+  await expect(page.locator('#stat-correct')).toHaveText('13');
+  await expect(page.locator('#stat-accuracy')).toHaveText('65%');
+});
+
 test('MU-13: parallel tabs, independent device, stale revision, late replay',async({page,context,mockBackend})=>{
   const tab=await context.newPage(),device=await context.newPage();
   await mockBackend.attach(tab);await mockBackend.attach(device);
@@ -134,6 +154,9 @@ test('MU-13: parallel tabs, independent device, stale revision, late replay',asy
     return [card.fsrs.recognition,Learning.project({},events,{},r.catalog.en.head.rev)[key]];
   });
   expect(projected[0]).toEqual({...projected[1],rev:2});
+  await openApp(page);
+  await expect(page.locator('#stat-correct')).toHaveText('26');
+  await expect(page.locator('#stat-accuracy')).toHaveText('65%');
 });
 
 test('MU-10: offline edit survives reload; optimistic conflict requires comparison',async({page,mockBackend})=>{

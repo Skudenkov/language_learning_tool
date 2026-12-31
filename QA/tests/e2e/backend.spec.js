@@ -59,6 +59,8 @@ test('MU-13: lost HTTP confirmation; offline 45; no double review',async({page,m
   expect(Object.keys(h.eventIds)).toHaveLength(40);
   expect(Object.values(h.progress.en)[0].reps).toBe(40);
   expect(await page.evaluate(()=>Account.repo.view('en').vocab[0].fsrs.recognition.reps)).toBe(45);
+  await expect(page.locator('#stat-correct')).toHaveText('45');
+  await expect(page.locator('#stat-accuracy')).toHaveText('100%');
 });
 
 test('MU-17: failed IndexedDB probe prevents training',async({page,mockBackend})=>{
