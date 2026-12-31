@@ -2,6 +2,7 @@
 (function(g) {
   'use strict';
   const C=CourseCatalog,{check,id}=C;
+  const {add,card,title}=DictionaryReview;
   const repo=()=>Account.repo;
   const el=k=>document.getElementById(k);
   const own=(lang,key)=>Object.entries(repo().mine[lang]).filter(([,s])=>s.entityId===key)
@@ -9,9 +10,9 @@
   const moderator=()=>repo().member.role==='moderator';
   const describe=(key,v)=>[key,v.forms?.[v.lemmaFormId]?.text || v.topic, v.grammar?.pos,
     ...Object.values(v.senses || {}).map(s=>s.ru.join(' / ')+' '+(s.lessonId || ''))].filter(Boolean).join(' · ');
-  function candidates(catalog,text,except) {
+  function candidates(catalog,text,except,withId=false) {
     return Object.entries(catalog.lexemes || {}).filter(([k,v])=>k!==except && v.state!=='archived' &&
-      C.normalize(v.forms[v.lemmaFormId].text)===C.normalize(text)).map(([k,v])=>describe(k,v));
+      C.normalize(v.forms[v.lemmaFormId].text)===C.normalize(text)).map(([k,v])=>withId?describe(k,v):title(v));
   }
   function working(lang) {
     const r=repo();
@@ -102,15 +103,16 @@
       }
     }
   }
-  function matchTargets(from,to,transfer=true) {
+  const targetFields=[['senses','sense',['recognition']],['forms','form',['spelling','recognition']],['groups','group',['spelling','recognition']]];
+  function matchTargets(from,to) {
     const targets={};
-    for(const [field,type,skills] of [['senses','sense',['recognition']],['forms','form',['spelling','recognition']],['groups','group',['spelling','recognition']]]) {
+    for(const [field,type,skills] of targetFields) {
       for(const [k,v] of Object.entries(from[field] || {})) {
         const choices=Object.entries(to[field] || {});
         const label=x=>x.text || x.ru?.join(' / ') || x.code;
         const suggested=choices.find(([,x])=>label(x)===label(v))?.[0] || '';
-        const key=prompt(label(v)+(transfer?' → ID или «+» для переноса:\n':' → ID:\n')+choices.map(([i,x])=>i+' '+label(x)).join('\n'),suggested);
-        check(transfer && key==='+' || Object.hasOwn(to[field] || {},key),'Не выбрана цель');
+        const key=prompt(label(v)+' → ID или «+» для переноса:\n'+choices.map(([i,x])=>i+' '+label(x)).join('\n'),suggested);
+        check(key==='+' || Object.hasOwn(to[field] || {},key),'Не выбрана цель');
         if(key==='+')continue;
         for(const skill of skills)targets[C.target(type,k,skill)]=C.target(type,key,skill);
       }
@@ -119,7 +121,7 @@
   }
   async function merge(lang,key) {
     const catalog=repo().catalog[lang],from=catalog.lexemes[key];
-    const main=prompt('Основная запись: ID\n'+candidates(catalog,from.forms[from.lemmaFormId].text,key).join('\n'));
+    const main=prompt('Основная запись: ID\n'+candidates(catalog,from.forms[from.lemmaFormId].text,key,true).join('\n'));
     const to=structuredClone(catalog.lexemes[main]);
     check(main!==key && to?.state==='active','Выберите другую активную запись');
     const targets=matchTargets(from,to);
@@ -144,83 +146,176 @@
     }
     await publish(lang,'merge',proposed,base,null,{lexemes:{[key]:main},targets});
   }
+  function chooseDuplicate(catalog,s) {
+    const from=s.proposed[s.kind][s.entityId];
+    const records=Object.entries(catalog[s.kind] || {}).filter(([key,v])=>key!==s.entityId && v.state==='active');
+    check(records.length,'Нет других опубликованных записей для сравнения.');
+    const dialog=add(document.body,'dialog','','review-dialog card-surface');
+    const form=add(dialog,'form');
+    form.method='dialog';
+    add(form,'strong','Дубль: '+title(from));
+    const search=add(add(form,'label','Найти в словаре'),'input');
+    search.type='search';
+    const select=add(add(form,'label','Основная запись'),'select');
+    select.required=true;
+    const mapping=add(form,'div');
+    const submit=add(form,'button','Отметить дублем','tab-btn is-active');
+    const cancel=add(form,'button','Отмена','tab-btn');
+    cancel.type='button';
+    cancel.onclick=()=>dialog.close();
+    const names=records.map(([,v])=>title(v));
+    const matches=[];
+    select.onchange=()=>{
+      mapping.replaceChildren();
+      matches.length=0;
+      const to=records[select.value]?.[1];
+      if(!to || s.kind==='tasks')return;
+      add(mapping,'p','Проверьте соответствие значений и форм для переноса прогресса.','review-note');
+      for(const [field,type,skills] of targetFields) {
+        const label=x=>NlMarkup.clean(x.text) || x.ru?.join(' / ') || FORM_KEY_LABELS[x.code] || x.code;
+        const choices=Object.entries(to[field] || {});
+        for(const [key,value] of Object.entries(from[field] || {})) {
+          const picker=add(add(mapping,'label',label(value)+' →'),'select');
+          picker.required=true;
+          add(picker,'option','Выберите соответствие').value='';
+          for(const [id,v] of choices)add(picker,'option',label(v)).value=id;
+          const same=choices.filter(([,v])=>label(v)===label(value));
+          if(same.length===1)picker.value=same[0][0];
+          matches.push({type,skills,key,picker});
+        }
+      }
+    };
+    search.oninput=()=>{
+      select.replaceChildren();
+      add(select,'option','Выберите запись').value='';
+      names.forEach((name,i)=>{
+        if(name.toLowerCase().includes(search.value.trim().toLowerCase()))add(select,'option',name).value=i;
+      });
+      select.onchange();
+    };
+    search.oninput();
+    submit.value='confirm';
+    dialog.showModal();
+    return new Promise(resolve=>{
+      dialog.onclose=()=>{
+        dialog.remove();
+        if(dialog.returnValue!=='confirm')return resolve(null);
+        const targets={};
+        for(const {type,skills,key,picker} of matches)for(const skill of skills)
+          targets[C.target(type,key,skill)]=C.target(type,picker.value,skill);
+        resolve({main:records[select.value][0],targets});
+      };
+    });
+  }
   async function decide(lang,s,status) {
     const r=repo();
     if(status==='approved')return publish(lang,'publish',s.proposed,s.baseVersions,s);
     const decision={operationId:id('O'),decidedAt:Date.now(),moderatorUid:r.uid,status};
     if(status==='duplicate') {
-      const main=prompt('ID существующей записи');
+      const selection=await chooseDuplicate(r.catalog[lang],s);
+      if(!selection)return false;
+      const {main}=selection;
       const to=r.catalog[lang][s.kind]?.[main];
       check(to?.state==='active' && s.entityId!==main,'Нужна активная запись');
       if(s.kind==='tasks')check(Object.keys(s.proposed.tasks[s.entityId].stages).every(k=>to.stages[k]),'Нет соответствия этапов');
-      const targets=s.kind==='lexemes'?matchTargets(s.proposed.lexemes[s.entityId],to,false):
+      const targets=s.kind==='lexemes'?selection.targets:
         Object.fromEntries(Object.keys(to.stages).map(k=>[C.target('task',s.entityId,k),C.target('task',main,k)]));
       decision.mapping={toId:main,targets};
     } else {
       decision.comment=prompt('Комментарий автору');
+      if(decision.comment===null)return false;
       check(decision.comment?.trim(),'Нужен комментарий');
     }
     await r.request(r.lang(lang)+'/submissions/'+s.authorUid+'/'+s.submissionId,{method:'PATCH',body:{status,decision}});
   }
-  function button(node,text,run) {
-    const b=document.createElement('button');
-    b.type='button';b.textContent=text;b.className='tab-btn rounded-xl px-3 py-2 m-1';
+  function button(node,text,run,primary=false) {
+    const b=add(node,'button',text,'tab-btn'+(primary?' is-active':''));
+    b.type='button';
     b.onclick=async()=>{
-      b.disabled=true;
-      try {await run();await pullAllFromFirebase();}
+      const buttons=node.querySelectorAll('button');
+      buttons.forEach(btn=>btn.disabled=true);
+      try {if(await run()!==false)await pullAllFromFirebase();}
       catch(e) {setStatus(e.message,true);}
-      finally {b.disabled=false;}
+      finally {buttons.forEach(btn=>btn.disabled=false);}
     };
-    node.append(b);
+    return b;
   }
-  function detail(node,title,values) {
-    const box=document.createElement('details'),label=document.createElement('summary'),pre=document.createElement('pre');
-    label.textContent=title;
-    pre.style.cssText='max-height:22rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';
-    pre.textContent=JSON.stringify(values,null,2);box.append(label,pre);node.append(box);
-    return box;
+  function editButtons(box,lang,d,label) {
+    const item=d.proposed[d.kind][d.entityId];
+    const kind=item.stages?'sentences':item.grammar.irregular?'verbs':'vocab';
+    const senses=kind==='vocab'?Object.entries(item.senses):[[null,null]];
+    for(const [id,sense] of senses) {
+      const text=senses.length>1?label+': '+sense.ru.join(' / '):label;
+      const edit=add(box,'button',text,'tab-btn');
+      edit.type='button';
+      edit.onclick=()=>editReviewEntry(lang,kind,d.entityId,id);
+    }
   }
-  function differences(before,after,path='') {
-    if(before===after)return [];
-    if(!before || !after || typeof before!=='object' || typeof after!=='object')
-      return [{path,было:before ?? null,стало:after ?? null}];
-    return [...new Set([...Object.keys(before),...Object.keys(after)])].flatMap(k=>differences(before[k],after[k],path+'/'+k));
+  let inboxRevision=0;
+  // Profiles are private. Keep aliases consistent while the moderator works.
+  const authors=new Map();
+  async function refreshInbox() {
+    const r=repo(),revision=++inboxRevision;
+    const pending=[];
+    const inbox=el('inbox-items');
+    inbox.replaceChildren();
+    add(inbox,'p','Загружаем заявки…','review-note');
+    try {
+      for(const lang of C.languages) {
+        const all=await r.request(r.lang(lang)+'/submissions');
+        if(revision!==inboxRevision || repo()!==r)return;
+        for(const [uid,entries] of Object.entries(all || {})) for(const [submissionId,s] of Object.entries(entries)) {
+          if(s.status!=='pending')continue;
+          if(uid!==r.uid && !authors.has(uid))authors.set(uid,'Участник №'+(authors.size+1));
+          pending.push({lang,author:uid===r.uid?'Вы':authors.get(uid),entry:{...s,submissionId,authorUid:uid}});
+        }
+      }
+    } catch(error) {
+      if(revision===inboxRevision)inbox.textContent='Не удалось загрузить заявки. Закройте и снова откройте раздел.';
+      throw error;
+    }
+    inbox.replaceChildren();
+    for(const {lang,author,entry} of pending.sort((a,b)=>a.entry.createdAt-b.entry.createdAt)) {
+      const box=card(inbox,lang,entry,r.catalog[lang],author);
+      for(const [status,label] of Object.entries({approved:'Одобрить',changes:'На исправление',rejected:'Отклонить',duplicate:'Дубль'}))
+        button(box,label,()=>decide(lang,entry,status),status==='approved');
+    }
+    el('inbox-count').textContent=pending.length;
+    if(!pending.length)add(inbox,'p','Нет заявок на проверку.','review-note');
   }
   async function panel() {
-    const r=repo(),mine=el('my-items'),inbox=el('inbox-items');
-    mine.replaceChildren();inbox.replaceChildren();
+    const r=repo(),mine=el('my-items');
+    mine.replaceChildren();
     el('inbox').hidden=!moderator();
-    let count=0;
+    const history=[],archiveItems=[];
     for(const lang of C.languages) {
+      const catalog=r.catalog[lang];
       for(const d of Object.values(r.drafts[lang] || {})) {
         const prev=own(lang,d.entityId)?.[1];
         if(prev && prev.draftVersion>=d.version)continue;
-        const box=detail(mine,lang+' · Черновик · '+describe(d.entityId,d.proposed[d.kind][d.entityId]),d.proposed);
-        if(needsLesson(d))box.querySelector('summary').append(' · Без урока — укажите урок в словаре перед отправкой');
-        else button(box,'Отправить на проверку',()=>send(lang,d));
+        const box=card(mine,lang,d,catalog);
+        if(needsLesson(d))add(box,'p','Укажите урок, чтобы отправить черновик на проверку.','review-comment');
+        else button(box,'Отправить на проверку',()=>send(lang,d),true);
+        editButtons(box,lang,d,'Изменить');
       }
-      for(const s of Object.values(r.mine[lang]))detail(mine,[lang,s.status,s.entityId,s.decision?.comment].filter(Boolean).join(' · '),s.proposed);
+      for(const entry of Object.values(r.mine[lang]))history.push({lang,entry});
       if(!moderator())continue;
-      const all=await r.request(r.lang(lang)+'/submissions');
-      for(const [uid,entries] of Object.entries(all || {})) for(const [submissionId,s] of Object.entries(entries)) {
-        if(s.status!=='pending')continue;
-        count++;
-        const old=r.catalog[lang][s.kind]?.[s.entityId];
-        const box=detail(inbox,[lang,uid,s.origin,describe(s.entityId,s.proposed[s.kind][s.entityId])].join(' · '),
-          {'Отличия':Object.entries(s.proposed).flatMap(([kind,items])=>Object.entries(items).flatMap(([k,item])=>{
-            const {version,state,authorUid,updatedAt,...before}=r.catalog[lang][kind]?.[k] || {};
-            return differences(before,item,kind+'/'+k);
-          })),'Опубликовано':old || null,'Предложено':s.proposed});
-        for(const [status,label] of Object.entries({approved:'Одобрить',changes:'На исправление',rejected:'Отклонить',duplicate:'Дубль'}))
-          button(box,label,()=>decide(lang,{...s,submissionId},status));
-      }
-      for(const kind of ['lexemes','tasks']) for(const [key,v] of Object.entries(r.catalog[lang][kind] || {})) {
-        if(v.state!=='archived' || r.catalog[lang].aliases?.[kind]?.[key])continue;
-        const box=detail(mine,lang+' · Архив · '+describe(key,v),v);
-        button(box,'Восстановить',()=>archive(lang,kind,key,true));
+      for(const kind of ['lexemes','tasks']) for(const [key,v] of Object.entries(catalog[kind] || {})) {
+        if(v.state!=='archived' || catalog.aliases?.[kind]?.[key])continue;
+        archiveItems.push({lang,kind,key,v});
       }
     }
-    el('inbox-count').textContent=count;
+    for(const {lang,entry} of history.sort((a,b)=>b.entry.createdAt-a.entry.createdAt)) {
+      const box=card(mine,lang,entry,r.catalog[lang]);
+      if(entry.status==='changes' && own(lang,entry.entityId)?.[1]===entry &&
+        !(r.drafts[lang]?.[entry.entityId]?.version>entry.draftVersion))editButtons(box,lang,entry,'Исправить');
+    }
+    if(!mine.childElementCount)add(mine,'p','Заявок и черновиков пока нет. Добавьте или измените запись в словаре.','review-note');
+    for(const {lang,kind,key,v} of archiveItems) {
+      const box=card(mine,lang,{kind,entityId:key,status:'archive',proposed:{[kind]:{[key]:v}}},r.catalog[lang]);
+      button(box,'Восстановить',()=>archive(lang,kind,key,true));
+    }
+    if(moderator())await refreshInbox();
   }
   async function archive(lang,kind,key,restore=false) {
     const v=repo().catalog[lang][kind]?.[key];
@@ -282,5 +377,5 @@
     }
     await r.setting('legacyImports',[...done,input.importId]);
   }
-  g.CourseEditor={restoreBrowser,draft,panel,archive,merge,moderator,candidates,working};
+  g.CourseEditor={restoreBrowser,draft,panel,refreshInbox,archive,merge,moderator,candidates,working};
 })(window);

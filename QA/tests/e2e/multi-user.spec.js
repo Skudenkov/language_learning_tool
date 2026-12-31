@@ -81,10 +81,10 @@ test('MU-06/09: author draft → moderation → published EN without personal fi
   await page.locator('#f-word').fill('garden');
   await page.locator('#f-ru').fill('сад');
   await page.locator('#edit-form [type=submit]').click();
-  await page.getByText('Мои заявки и черновики').click();
+  await page.getByText('Мои заявки и черновики',{exact:true}).click();
   await page.locator('#my-items summary').first().click();
   await page.getByText('Отправить на проверку').click();
-  await expect(page.locator('#my-items')).toContainText('pending');
+  await expect(page.locator('#my-items summary')).toContainText('На проверке');
   await openApp(page,'/Dictionary%20app.html','teacher');
   await page.locator('#inbox > summary').click();
   await page.locator('#inbox-items summary').click();
@@ -223,6 +223,9 @@ test('MU-07: control ignores difficult-only filter, includes future and overdue 
 
 test('MU-17: owner-confirmed browser transfer, no credentials, no repeated import',async({page,mockBackend})=>{
   await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#legacy-transfer')).toBeHidden();
+  await openApp(page,'/Dictionary%20app.html?migration=1');
+  await expect(page.locator('#legacy-owner-file')).toBeVisible();
   const projectId=await page.evaluate(()=>FirebaseClient.project.projectId);
   const c=mockBackend.dataset.languages.en.catalog;
   const target='sense:'+Object.keys(c.lexemes.w1.senses)[0]+':recognition';
@@ -248,4 +251,71 @@ test('MU-17: owner-confirmed browser transfer, no credentials, no repeated impor
   await openApp(page,'/trainer.html');
   await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
   expect(await page.evaluate(()=>Account.repo.queue.events[0].eventId)).toBe('E_local');
+});
+
+test('Сравнение публикации, комментарий и исправление из личной заявки',async({page,mockBackend})=>{
+  const url='/Dictionary%20app.html';
+  await openApp(page,url);
+  await expect(page.locator('#inbox')).toBeHidden();
+  await page.locator('[data-tab=en-ru]').click();
+  await page.locator('#table-body tr').filter({hasText:'apple'}).locator('[data-action=edit]').click();
+  await page.locator('#f-ru').fill('яблочко');
+  const save=page.locator('#edit-form [type=submit]');
+  await save.click();
+  const mine=page.locator('#my-items');
+  await page.getByText('Мои заявки и черновики',{exact:true}).click();
+  await mine.locator('summary').click();
+  await mine.getByText('Отправить на проверку').click();
+  await expect(mine.locator('summary')).toContainText('На проверке');
+  await openApp(page,url,'teacher');
+  await page.locator('#inbox > summary').click();
+  const inbox=page.locator('#inbox-items');
+  await inbox.locator('summary').click();
+  await expect(inbox.locator('summary')).toContainText('Изменение');
+  await expect(inbox.locator('.review-change').filter({hasText:'яблочко'}).locator('td')).toHaveText(['яблоко','яблочко']);
+  await expect(inbox).toContainText('I eat an apple.');
+  await expect(inbox).not.toContainText(/learner|lemmaFormId|w1|\[object Object\]/);
+  page.once('dialog',dialog=>dialog.accept('Добавьте основной перевод'));
+  await inbox.getByText('На исправление',{exact:true}).click();
+  await expect(inbox).toContainText('Нет заявок');
+  await openApp(page,url);
+  await page.locator('[data-tab=fr-ru]').click();
+  await page.getByText('Мои заявки и черновики',{exact:true}).click();
+  await mine.locator('summary').click();
+  await expect(mine).toContainText('Добавьте основной перевод');
+  await mine.getByText('Исправить',{exact:true}).click();
+  await expect(page.locator('#f-ru')).toHaveValue('яблочко');
+  await page.locator('#f-ru').fill('яблоко, яблочко');
+  await save.click();
+  await mine.locator('summary').filter({hasText:'Черновик'}).click();
+  await mine.getByText('Отправить на проверку').click();
+  await expect(mine.locator('summary').first()).toContainText('На проверке');
+  expect(Object.values(mockBackend.dataset.languages.en.submissions.learner).map(s=>s.status)).toEqual(['changes','pending']);
+});
+
+test('Модератор выбирает дубль по слову и переводу без ввода ID',async({page,mockBackend})=>{
+  const url='/Dictionary%20app.html';
+  await openApp(page,url);
+  await page.locator('[data-tab=en-ru]').click();
+  await page.locator('#btn-add-row').click();
+  await page.locator('#f-word').fill('apples');
+  await page.locator('#f-ru').fill('яблоко');
+  await page.locator('#edit-form [type=submit]').click();
+  await page.getByText('Мои заявки и черновики',{exact:true}).click();
+  await page.locator('#my-items summary').click();
+  await page.getByText('Отправить на проверку').click();
+  await expect(page.locator('#my-items summary')).toContainText('На проверке');
+  await openApp(page,url,'teacher');
+  await page.locator('#inbox > summary').click();
+  await page.locator('#inbox-items summary').click();
+  await page.getByText('Дубль',{exact:true}).click();
+  const dialog=page.locator('.review-dialog');
+  await dialog.getByRole('searchbox').fill('яблоко');
+  await dialog.locator('select').first().selectOption({label:'apple — яблоко'});
+  await dialog.locator('select').last().selectOption({label:'apple'});
+  await dialog.getByText('Отметить дублем').click();
+  await expect(page.locator('#inbox-count')).toHaveText('0');
+  const [entry]=Object.values(mockBackend.dataset.languages.en.submissions.learner);
+  expect(entry.decision.mapping.toId).toBe('w1');
+  expect(Object.keys(entry.decision.mapping.targets)).toHaveLength(3);
 });

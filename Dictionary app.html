@@ -17,6 +17,8 @@
   <script src="js/shared/learning.js"></script>
   <script src="js/shared/repository.js"></script>
   <script src="js/shared/account.js"></script>
+  <link rel="stylesheet" href="css/dictionary-review.css" />
+  <script src="js/shared/review.js"></script>
   <script src="js/shared/editor.js"></script>
   <script src="js/shared/sentence-grammar-nl.js"></script>
   <style>
@@ -166,9 +168,17 @@
         </div>
       </div>
       <div id="conn-status" role="status"></div>
-      <details class="soft-surface rounded-2xl p-3"><summary>Мои заявки и черновики</summary><div id="my-items"></div></details>
-      <details class="soft-surface rounded-2xl p-3" id="inbox" hidden><summary>На проверке · <span id="inbox-count">0</span></summary><div id="inbox-items"></div></details>
-      <details class="soft-surface rounded-2xl p-3">
+      <details class="review-panel soft-surface rounded-2xl p-3">
+        <summary>Мои заявки и черновики</summary>
+        <p class="review-note">Откройте запись, чтобы изменить черновик, отправить его на проверку или узнать решение модератора.</p>
+        <div id="my-items"></div>
+      </details>
+      <details class="review-panel soft-surface rounded-2xl p-3" id="inbox" hidden>
+        <summary>На проверке · <span id="inbox-count">0</span></summary>
+        <p class="review-note">Сравните запись с публикацией. После одобрения изменения увидят все участники.</p>
+        <div id="inbox-items"></div>
+      </details>
+      <details class="soft-surface rounded-2xl p-3" id="legacy-transfer" hidden>
         <summary>Перенос с прежнего устройства</summary>
         <label>Проверенный файл владельца (.json) <input type="file" id="legacy-owner-file" accept=".json"></label>
         <p>Проверьте владельца до переноса. Правки станут личными черновиками, не публикациями.</p>
@@ -1007,8 +1017,6 @@
             <td class="py-2.5 px-3">${escapeHtml(item.write?.prompt)}<br><span style="color:var(--text-muted)">${escapeHtml(item.write?.answers?.[0])}</span></td>
             <td class="py-2.5 px-3 whitespace-nowrap">
               <button type="button" data-action="edit" data-idx="${idx}" aria-label="Редактировать" class="tab-btn rounded-xl px-2.5 py-1">✎</button>
-              ${CourseEditor.moderator() ? '<button class="tab-btn" data-action="archive" data-idx="'+idx+'">В архив</button>' +
-                (meta.kind!=='sentences'?'<button class="tab-btn" data-action="merge" data-idx="'+idx+'">Объединить</button>':'') : ''}
             </td>
           </tr>`).join('') || '<tr><td colspan="5" class="p-5 text-center">Заданий не найдено.</td></tr>';
       } else if (meta.kind === 'vocab') {
@@ -1058,9 +1066,7 @@
             </td>
             <td class="py-2.5 px-3 text-right whitespace-nowrap">
               <button type="button" data-action="edit" data-idx="${idx}" title="Редактировать"
-                      class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer mr-1">✎</button>
-              ${CourseEditor.moderator() ? '<button class="tab-btn" data-action="archive" data-idx="'+idx+'">В архив</button>' +
-                (meta.kind!=='sentences'?'<button class="tab-btn" data-action="merge" data-idx="'+idx+'">Объединить</button>':'') : ''}
+                      class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer">✎</button>
             </td>
           </tr>
         `).join('');
@@ -1141,9 +1147,7 @@
               <td class="py-2.5 px-3 align-top min-w-[175px]">${renderVerbPerFormFsrsHtml(item, meta.lang)}</td>
               <td class="py-2.5 px-3 text-right align-top whitespace-nowrap">
                 <button type="button" data-action="edit" data-idx="${idx}" title="Редактировать"
-                        class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer mr-1">✎</button>
-                ${CourseEditor.moderator() ? '<button class="tab-btn" data-action="archive" data-idx="'+idx+'">В архив</button>' +
-                (meta.kind!=='sentences'?'<button class="tab-btn" data-action="merge" data-idx="'+idx+'">Объединить</button>':'') : ''}
+                        class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer">✎</button>
               </td>
             </tr>
           `;
@@ -1366,6 +1370,18 @@
         lesson[key] = task;
       }
       return lesson;
+    }
+
+    function editReviewEntry(lang,kind,entityId,senseId) {
+      const tab=Object.keys(TAB_META).find(key=>TAB_META[key].lang===lang && TAB_META[key].kind===kind);
+      const index=state.data[tab].findIndex(row=>row.entityId===entityId && (!senseId || row.senseId===senseId));
+      if(index<0)return setStatus('Запись недоступна. Обновите словарь.',true);
+      if(state.activeTab!==tab) {
+        state.activeTab=tab;
+        state.filter='all';
+        renderAll();
+      }
+      openEditModal(index);
     }
 
     function openEditModal(index = null) {
@@ -2061,6 +2077,11 @@
 
     function bindEvents() {
       document.getElementById('btn-pull-all').onclick=()=>pullAllFromFirebase();
+      if(new URLSearchParams(location.search).get('migration')==='1') {
+        const transfer=document.getElementById('legacy-transfer');
+        transfer.hidden=false;
+        transfer.open=true;
+      }
       document.getElementById('legacy-owner-file').onchange=async e=>{
         const file=e.target.files[0];
         if(!file)return;
@@ -2075,7 +2096,7 @@
         finally {e.target.value='';e.target.disabled=false;}
       };
       document.getElementById('inbox').ontoggle=event=>{
-        if(event.target.open)CourseEditor.panel().catch(e=>setStatus(e.message,true));
+        if(event.target.open)CourseEditor.refreshInbox().catch(e=>setStatus(e.message,true));
       };
 
       document.querySelectorAll('#tabs-bar button[data-tab]').forEach((btn) => {
@@ -2130,13 +2151,6 @@
 
         if (action === 'edit') {
           openEditModal(idx);
-        } else if(action==='archive' || action==='merge') {
-          const meta=TAB_META[state.activeTab],key=state.data[state.activeTab][idx].entityId;
-          try {
-            if(action==='merge')await CourseEditor.merge(meta.lang,key);
-            else await CourseEditor.archive(meta.lang,meta.kind==='sentences'?'tasks':'lexemes',key);
-            await pullAllFromFirebase();
-          } catch(e) {setStatus(e.message,true);}
         } else if (action === 'speak-ex') {
           const exIdx = Number(btn.getAttribute('data-ex-idx'));
           const item = state.data[state.activeTab][idx];

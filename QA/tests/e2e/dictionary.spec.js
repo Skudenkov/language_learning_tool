@@ -59,12 +59,15 @@ test.describe('dictionary UI/E2E', () => {
       const row=page.locator('#table-body tr').filter({hasText:word});
       await expect(row).toContainText('Без урока');
       const draft=page.locator('#my-items details').filter({hasText:word});
-      await expect(draft.locator('button')).toHaveCount(0);
-      await row.locator('[data-action=edit]').click();
+      await expect(draft.locator('button').filter({hasText:'Отправить на проверку'})).toHaveCount(0);
+      await page.getByText('Мои заявки и черновики',{exact:true}).click();
+      await draft.locator('summary').click();
+      await expect(draft).toContainText('Укажите урок');
+      await draft.getByText('Изменить',{exact:true}).click();
       await page.locator('#f-lesson').selectOption('1 Mond (2.1)');
       await save.click();
       await expect(row).toHaveCount(0);
-      await expect(draft.locator('button')).toHaveCount(1);
+      await expect(draft.locator('button').filter({hasText:'Отправить на проверку'})).toHaveCount(1);
       await page.locator('#filter-select').selectOption('all');
       await expect(row).toContainText('1 Mond (2.1)');
     });

@@ -324,6 +324,28 @@ test('bulk topic rename updates matching lessons only; grammar fields survive ex
   expect(result.map(l => l.topic)).toEqual(['Дом', 'Дом', 'B']);
   expect(result[0].build).toMatchObject({ grammar: ['OTT', ['zijn', 'ben'], 'S + V'], instruction: 'Начни с Ik' });
   expect(result[1].build).toEqual(task);
+  await page.getByText('Мои заявки и черновики',{exact:true}).click();
+  await page.locator('#my-items summary').first().click();
+  const card=page.locator('#my-items details[open]');
+  await expect(card).toContainText('Сборка · Задание');
+  await expect(card).toContainText('Письмо · Ответы');
+  await expect(card).toContainText('Ik ben thuis.');
+  await expect(card.locator('.review-change').filter({hasText:'Тема'}).locator('td')).toHaveText(['A','Дом']);
+});
+
+test('Карточка глагола NL: формы, выделение пропуска и перевод примера',async({page,mockBackend})=>{
+  await openApp(page,'/Dictionary%20app.html');
+  await page.locator('[data-tab=irr-nl]').click();
+  await page.locator('#table-body [data-action=edit]').first().click();
+  await page.locator('[data-slot-nl]').first().fill('{Subject:Ik} [verb:{IrregularVerb:kom}] morgen.');
+  await page.locator('#edit-form button[type=submit]').click();
+  await page.getByText('Мои заявки и черновики',{exact:true}).click();
+  await page.locator('#my-items summary').click();
+  const card=page.locator('#my-items details[open]');
+  await expect(card).toContainText('kwamen');
+  await expect(card).toContainText('Я прихожу сегодня.');
+  await expect(card.locator('.review-change td:last-child mark .nl-IrregularVerb')).toHaveText('kom');
+  await expect(card).not.toContainText(/IrregularVerb:|sentenceId|lemmaFormId|\[object Object\]/);
 });
 
 test('legacy FSRS: normalize partial and unknown forms without losing custom review history', async ({ page, mockBackend }) => {
