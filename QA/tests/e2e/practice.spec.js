@@ -1,7 +1,8 @@
+import {seed,openApp} from './fixtures.js';
 import { test, expect, verbs, vocab } from './fixtures.js';
 
 async function start(page, mode, lang = 'en') {
-  await page.goto('/trainer.html');
+  await openApp(page,'/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
   await expect(page.locator('#btn-open-drawer')).toBeVisible();
   if (lang !== 'en' || mode !== 'en-ru') {
@@ -13,7 +14,7 @@ async function start(page, mode, lang = 'en') {
 }
 
 test('Enter: ignore blanks, mark wrong and missing letters, clear feedback on next card', async ({ page, mockBackend }) => {
-  await page.route('**/En_vocab_trainer.json*', route => route.fulfill({ json: { words: [{ ...vocab.words[0], fsrs: { spelling: { status: 'review', reps: 1, due: 1, stability: 3, difficulty: 5 } } }, vocab.words[1]] } }));
+  seed(page,'En_vocab_trainer',{ words: [{ ...vocab.words[0], fsrs: { spelling: { status: 'review', reps: 1, due: 1, stability: 3, difficulty: 5 } } }, vocab.words[1]] });
   await start(page, 'spelling');
   const input = page.locator('#answer-input');
   await input.fill('   ');
@@ -58,7 +59,7 @@ test('future cards: earliest review first, practice ahead and return to all word
   const words = vocab.words.slice(0, 2).map((w, i) => ({ ...w, fsrs: {
     recognition: { status: 'review', reps: 2, due: Date.now() + (2-i)*600000, stability: 5, difficulty: 8+i }
   } }));
-  await page.route('**/En_vocab_trainer.json*', route => route.fulfill({ json: { words } }));
+  seed(page,'En_vocab_trainer',{ words });
   await start(page, 'en-ru');
   await expect(page.locator('#empty-next-review-text')).toContainText('10 мин (book)');
   await page.locator('#btn-practice-ahead').click();
@@ -76,7 +77,7 @@ test('future cards: earliest review first, practice ahead and return to all word
 
 test('EN: unmarked past tense becomes a gap, invalid examples skipped, answer reveals original', async ({ page, mockBackend }) => {
   const verb = { ...verbs.verbs[0], examples: [{ text: 'I went home.', ru: 'Я пошёл домой.' }, { text: 'No match.' }] };
-  await page.route('**/Irregular_verbs_en.json*', route => route.fulfill({ json: { verbs: [verb] } }));
+  seed(page,'Irregular_verbs_en',{ verbs: [verb] });
   await start(page, 'irregular-context');
   await expect(page.locator('#prompt-main')).toHaveText('I ______ home.');
   await page.locator('#choices-container [data-option="went"]').click();
@@ -132,9 +133,9 @@ test('EN: hint, speech and Enter validate all three forms and reveal the mistake
 });
 
 test('verb dictionary: language and pronoun changes select the corresponding conjugation', async ({ page, mockBackend }) => {
-  await page.route('**/Irregular_verbs_fr.json*', route => route.fulfill({ json: { verbs: [{
+  seed(page,'Irregular_verbs_fr',{ verbs: [{
     id: 'fr', lemma: 'être', ru: 'быть', forms: { v1: 'être', v2: 'étais', v3: 'été', presJe: 'suis', presTu: 'es', presIl: 'est', presNous: 'sommes' }
-  }] } }));
+  }] });
   await start(page, 'irregular');
   await page.locator('#btn-open-drawer').click();
   const cells = page.locator('#verb-pronoun-table-body td');
@@ -153,6 +154,7 @@ test('verb dictionary: language and pronoun changes select the corresponding con
 
 for (const [result, past] of [['wrong', 'kwam'], ['correct', 'kwamen']]) {
   test(`${result} NL past form: show results under inputs and accept the auxiliary prefix`, async ({ page, mockBackend }) => {
+    await page.addInitScript(()=>{ speechSynthesis.speak=utterance=>queueMicrotask(()=>utterance.onend?.()); });
     await start(page, 'irregular', 'nl');
     await page.locator('#btn-open-drawer').click();
     await page.locator('#btn-open-settings').click();
@@ -166,7 +168,7 @@ for (const [result, past] of [['wrong', 'kwam'], ['correct', 'kwamen']]) {
     await page.locator('#irr-input-ott').fill('komen');
     await page.locator('#irr-input-ovt').fill(past);
     await page.locator('#irr-input-participle').fill('zijn gekomen');
-    const pending = page.waitForRequest(r => r.method() === 'PATCH' && r.url().includes('Irregular_verbs_nl'));
+
     await check.click();
     const correct = result === 'correct';
     await expect(page.locator('#status-banner')).toHaveText(correct ? 'Все формы верны!' : 'Есть ошибки в формах.');
@@ -190,8 +192,9 @@ for (const [result, past] of [['wrong', 'kwam'], ['correct', 'kwamen']]) {
     await expect(next).toBeHidden();
     await expect(page.locator('#irr-input-ovt')).toHaveValue('');
     await expect(page.locator('#irr-result-ovt')).toBeEmpty();
-    const forms = (await pending).postDataJSON()['verbs/0/fsrs'].forms;
-    expect(forms['ovt:sg'].spelling).toMatchObject({ reps: 0 });
+    await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+    const forms = await page.evaluate(()=>Account.repo.view('nl').verbs[0].fsrs.forms);
+    expect(forms['ovt:sg'].spelling).toBeUndefined();
     expect(forms['ovt:pl'].spelling).toMatchObject({ reps: 1, lapses: correct ? 0 : 1 });
     expect(forms['perfectum:perfectum'].spelling).toMatchObject({ reps: 1, lapses: 0 });
   });
@@ -217,7 +220,7 @@ test('EN marked examples: wrong choice shows submitted and expected forms, next 
   const verb = { ...verbs.verbs[0], examples: [
     { text: 'I [[go]] home.', tense: 'present' }, { text: 'He [[went]] away.', tense: 'past' }
   ] };
-  await page.route('**/Irregular_verbs_en.json*', route => route.fulfill({ json: { verbs: [verb] } }));
+  seed(page,'Irregular_verbs_en',{ verbs: [verb] });
   await start(page, 'irregular-context');
   const prompt = page.locator('#prompt-main');
   const before = await prompt.innerText();
@@ -270,7 +273,7 @@ test('reviewed verb queue: oldest due form first, skip rotates, hints do not rev
     const forms = Object.fromEntries(['v1', 'v2', 'v3'].map(key => [key, { spelling }]));
     return { id: lemma, lemma, ru: i ? 'идти' : 'плыть', forms: i ? verbs.verbs[0].forms : { v1: 'swim', v2: 'swam', v3: 'swum' }, fsrs: { forms } };
   });
-  await page.route('**/Irregular_verbs_en.json*', route => route.fulfill({ json: { verbs: items } }));
+  seed(page,'Irregular_verbs_en',{ verbs: items });
   await start(page, 'irregular');
   await expect(page.locator('#count-due')).toHaveText('2');
   await expect(page.locator('#prompt-main')).toContainText('go');
@@ -284,7 +287,7 @@ test('reviewed verb queue: oldest due form first, skip rotates, hints do not rev
 });
 
 test('menu drawer: switch directions, change language and restore vocabulary', async ({ page, mockBackend }) => {
-  await page.goto('/trainer.html');
+  await openApp(page,'/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
   await page.locator('#btn-open-drawer').click();
   await page.locator('#lang-switcher [data-lang=nl]').click();
@@ -306,9 +309,9 @@ test('menu drawer: switch directions, change language and restore vocabulary', a
 });
 
 test('sparse legacy verb records render missing fields safely across all languages', async ({ page, mockBackend }) => {
-  await page.route('**/Irregular_verbs_*.json*', route => route.fulfill({ json: { verbs: [{
+  for(const lang of ['nl','en','fr'])seed(page,'Irregular_verbs_'+lang,{verbs:[{
     id: 'legacy', lemma: 'test', ru: 'пример', examples: [null, { error: true }, { text: '' }]
-  }] } }));
+  }] });
   await start(page, 'irregular');
   await page.locator('#btn-open-drawer').click();
   for (const lang of ['en', 'fr', 'nl']) {
@@ -328,7 +331,7 @@ test('sparse legacy verb records render missing fields safely across all languag
 test('NL verb review: singular imperfectum and no perfectum update only the submitted tracks', async ({ page, mockBackend }) => {
   const item = { id: 'modal', lemma: 'kunnen', ru: 'мочь', hasPerfectum: false,
     forms: { presJij: 'kunt', pastSg: 'kon', pastPl: 'konden' } };
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: { verbs: [item] } }));
+  seed(page,'Irregular_verbs_nl',{ verbs: [item] });
   await start(page, 'irregular', 'nl');
   await page.locator('#btn-open-drawer').click();
   await page.locator('#btn-open-settings').click();
@@ -337,11 +340,12 @@ test('NL verb review: singular imperfectum and no perfectum update only the subm
   await expect(page.locator('#irr-input-participle')).toHaveCount(0);
   await page.locator('#irr-input-ott').fill('kunt');
   await page.locator('#irr-input-ovt').fill('kon');
-  const pending = page.waitForRequest(r => r.method() === 'PATCH');
+
   await page.locator('#irr-input-ovt').press('Enter');
-  const forms = (await pending).postDataJSON()['verbs/0/fsrs'].forms;
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+    const forms = await page.evaluate(()=>Account.repo.view('nl').verbs[0].fsrs.forms);
   expect(forms['ovt:sg'].spelling.reps).toBe(1);
-  expect(forms['ovt:pl'].spelling.reps).toBe(0);
+  expect(forms['ovt:pl'].spelling).toBeUndefined();
   expect(forms['perfectum:perfectum']).toBeUndefined();
   await expect(page.locator('#prompt-feedback-detail')).toContainText('Нет формы Perfectum');
 });
@@ -350,7 +354,7 @@ test('legacy FSRS cards display safe metrics even without last review, difficult
   const recognition = { status: 'review', reps: 2, due: 1 };
   const spelling = { ...recognition, lastReview: 1, stability: 4, difficulty: 6 };
   const words = [{ id: 'old', word: 'older', ru: 'старше', fsrs: { recognition, spelling } }];
-  await page.route('**/En_vocab_trainer.json*', route => route.fulfill({ json: { words } }));
+  seed(page,'En_vocab_trainer',{ words });
   await start(page, 'en-ru');
   await expect(page.locator('#prompt-meta')).toContainText('S: 0.0д · D: 5.0 · R: 100%');
   await page.locator('#btn-dont-know').click();

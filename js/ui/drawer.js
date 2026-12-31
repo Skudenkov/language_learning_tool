@@ -50,6 +50,7 @@ const {
 
     const order = [
       'drawer-sec-lang',
+      'course-selector',
       'drawer-sec-mode',
       'drawer-sec-verb-dict'
     ];
@@ -107,7 +108,7 @@ const {
     if (!container) return;
     const now = Date.now();
     const track = getFsrsTrackForMode(state.mode);
-    const vocab = getActiveVocab();
+    const vocab = getFilteredCards(now,track,'Все слова');
     container.innerHTML = '';
 
     CATEGORIES.forEach((cat) => {

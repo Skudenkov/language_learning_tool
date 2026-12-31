@@ -8,6 +8,11 @@
   <script src="js/shared/nl-markup.js"></script>
   <script src="js/shared/shared.js"></script>
   <script src="js/shared/firebase-client.js"></script>
+  <script src="js/shared/fsrs.js"></script>
+  <script src="js/shared/catalog.js"></script>
+  <script src="js/shared/learning.js"></script>
+  <script src="js/shared/repository.js"></script>
+  <script src="js/shared/account.js"></script>
   <style>
     :root { font-family: Inter, system-ui, sans-serif; color: #172033; background: #f4f6fb; }
     * { box-sizing: border-box; }
@@ -73,12 +78,7 @@
       </label>
       <div class="filter-title">Разделы и фильтры</div>
       <div id="filters" class="filters"></div>
-      <div class="settings-grid">
-        <label>Строка подключения (Database URL)<input id="database-url" type="url"></label>
-        <label>Логин<input id="database-email" type="email"></label>
-        <label>Пароль<input id="database-password" type="password"></label>
-      </div>
-      <div class="toolbar" style="margin: 12px 0 0"><button id="settings-save" class="active">Сохранить параметры</button><button id="reload">↻ Загрузить</button><span class="muted">Параметры сохраняются только в этом браузере.</span></div>
+      <button id="reload">↻ Обновить данные</button>
       <div class="muted" style="margin-top: 12px">Столбцы: перетаскивайте названия для изменения порядка, снимайте флажок для скрытия.</div>
       <div id="column-settings" class="column-settings"></div>
       <div id="status">Загрузка...</div>
@@ -92,14 +92,6 @@
   </section>
 </main>
 <script>
-  const DEFAULT_CONFIG = {
-    apiKey: 'AIzaSyB6dGxdy9XvPR6Vzs3qUB2sL_WP4GASK3k',
-    databaseURL: 'https://backend-for-dictionary-default-rtdb.europe-west1.firebasedatabase.app',
-    email: '', password: ''
-  };
-  let savedConfig = {};
-  try { savedConfig = JSON.parse(localStorage.getItem('irreguliere-verba-connection') || '{}'); } catch (_error) { savedConfig = {}; }
-  const CONFIG = { ...DEFAULT_CONFIG, ...savedConfig };
   const defaultColumns = [
     { id: 'lemma', label: 'Infinitief', visible: true },
     { id: 'ru', label: 'Перевод', visible: true },
@@ -107,35 +99,22 @@
     { id: 'perfectum', label: 'Het perfectum', visible: true },
     { id: 'imperfectum', label: 'Het inperfectum', visible: true }
   ];
-  let savedColumns = null;
-  try { savedColumns = JSON.parse(localStorage.getItem('irreguliere-verba-columns') || 'null'); } catch (_error) { savedColumns = null; }
   const state = {
     person: 'ik',
     lastSingular: 'ik',
     get number() { return this.person === 'wij' ? 'pluralis' : 'singularis'; },
-    verbs: [], filter: 'all', columns: Array.isArray(savedColumns) ? savedColumns : defaultColumns
+    verbs: [], filter: 'all', columns: defaultColumns
   };
   const esc = window.escapeHtml;
-  const trainerKey = 'language_learning_trainer_preferences_v1';
-  const paletteKey = 'irreguliere-verba-nl-grammar';
   const paletteToggle = document.getElementById('nlGrammarHighlight');
   function applyPalette(enabled) {
     paletteToggle.checked = enabled;
     document.documentElement.classList.toggle('nl-grammar', enabled);
   }
-  function syncPalette() {
-    const local = LanguageLearningShared.readStorage(paletteKey);
-    applyPalette(typeof local === 'boolean' ? local :
-      LanguageLearningShared.readStorage(trainerKey)?.nlGrammarHighlight === true);
-  }
-  syncPalette();
-  paletteToggle.addEventListener('change', () => {
+  paletteToggle.onchange=()=>{
     applyPalette(paletteToggle.checked);
-    LanguageLearningShared.writeStorage(paletteKey, paletteToggle.checked);
-  });
-  window.addEventListener('storage', event => {
-    if (event.key === paletteKey || event.key === trainerKey || event.key === null) syncPalette();
-  });
+    Account.repo.setting('palette',paletteToggle.checked).catch(e=>Account.status(e.message));
+  };
   const text = (value, fallback = '—') => String(value ?? '').trim() || fallback;
   const formsOf = v => (v && typeof v.forms === 'object' ? v.forms : v);
   const lemmaOf = v => NlMarkup.clean(v.lemma || formsOf(v)?.v1 || '');
@@ -221,34 +200,24 @@
       chip.ondrop = event => { event.preventDefault(); const target = Number(chip.dataset.columnIndex); if (dragged === target) return; const [item] = state.columns.splice(dragged, 1); state.columns.splice(target, 0, item); saveColumns(); renderColumnSettings(); render(); };
     });
   }
-  function saveColumns() { try { localStorage.setItem('irreguliere-verba-columns', JSON.stringify(state.columns)); } catch (_error) {} }
-  async function load() {
-    const status = document.getElementById('status'); status.textContent = 'Загрузка из Firebase...';
+  function saveColumns() { Account.repo.setting('columns',state.columns).catch(e=>Account.status(e.message)); }
+  async function load(refresh=true) {
+    const repo=Account.repo, status=document.getElementById('status');
     try {
-      const auth = await FirebaseClient.signInWithPassword(CONFIG);
-      const url = FirebaseClient.nodeUrl({ baseUrl: CONFIG.databaseURL, uid: auth.uid, idToken: auth.idToken, nodeName: 'Irregular_verbs_nl' });
-      const payload = await FirebaseClient.requestJson(url);
-      const list = Array.isArray(payload) ? payload : Array.isArray(payload?.verbs) ? payload.verbs : Object.values(payload || {});
-      state.verbs = list.filter(v => v && typeof v === 'object' && (v.lemma || v.forms)).sort((a, b) => lemmaOf(a).localeCompare(lemmaOf(b), 'nl'));
-      status.textContent = `Загружено: ${state.verbs.length}`; renderFilters(); render();
-    } catch (error) { status.textContent = `Ошибка загрузки: ${error.message || error}`; document.getElementById('rows').innerHTML = '<tr><td colspan="5" class="empty">Не удалось загрузить данные</td></tr>'; }
-  }
-  function fillSettings() {
-    document.getElementById('database-url').value = CONFIG.databaseURL;
-    document.getElementById('database-email').value = CONFIG.email;
-    document.getElementById('database-password').value = CONFIG.password;
+      if(refresh)await repo.refresh();
+      state.verbs=repo.view('nl').verbs.sort((a,b)=>lemmaOf(a).localeCompare(lemmaOf(b),'nl'));
+      const saved=JSON.parse(repo.settings.columns?.value || 'null');
+      state.columns=Array.isArray(saved) && saved.length===defaultColumns.length && new Set(saved.map(c=>c.id)).size===saved.length &&
+        saved.every(c=>defaultColumns.some(v=>v.id===c.id)) ? saved : structuredClone(defaultColumns);
+      applyPalette(JSON.parse(repo.settings.palette?.value || 'null') ?? JSON.parse(repo.settings.trainer?.value || '{}').nlGrammarHighlight===true);
+      status.textContent='Доступно глаголов: '+state.verbs.length;
+      renderFilters();renderColumnSettings();render();
+    } catch(e) {status.textContent=e.message;}
   }
   document.getElementById('settings-toggle').onclick = () => {
     const panel = document.getElementById('settings');
     const open = panel.classList.toggle('open');
     document.getElementById('settings-toggle').setAttribute('aria-expanded', String(open));
-  };
-  document.getElementById('settings-save').onclick = () => {
-    CONFIG.databaseURL = document.getElementById('database-url').value.trim();
-    CONFIG.email = document.getElementById('database-email').value.trim();
-    CONFIG.password = document.getElementById('database-password').value;
-    try { localStorage.setItem('irreguliere-verba-connection', JSON.stringify(CONFIG)); } catch (_error) { /* file:// may disable storage */ }
-    document.getElementById('status').textContent = 'Параметры подключения сохранены.';
   };
   const numberButtons = document.querySelectorAll('[data-number]');
   const personButtons = document.querySelectorAll('[data-person]');
@@ -265,7 +234,7 @@
   personButtons.forEach(b => {
     b.onclick = () => selectPerson(b.dataset.person);
   });
-  document.getElementById('reload').onclick = load; fillSettings(); renderFilters(); renderColumnSettings(); render(); load();
+  document.getElementById('reload').onclick = () => load(); Account.gate(()=>load(false));
 </script>
 </body>
 </html>

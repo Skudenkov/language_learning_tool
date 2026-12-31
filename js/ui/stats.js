@@ -28,7 +28,7 @@ function renderStats() {
       }
     });
   } else {
-    const vocab = getActiveVocab();
+    const vocab = getFilteredCards(now,track);
     totalCount = vocab.length;
     dueCount = vocab.filter((c) => isCardDue(c, now, track)).length;
     newCount = vocab.filter((c) => getEntityFsrsContour(c, track, now).status === 'new').length;

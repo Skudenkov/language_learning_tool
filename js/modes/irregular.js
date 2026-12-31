@@ -44,6 +44,7 @@ function buildIrregularVerbQueue(track) {
     return Boolean(nlPresentForms(v.forms || {})[state.nlPronounFilter]);
   });
 
+  if(state.exam)return shuffleArray(verbs);
   const dueOrLearning = verbs
     .filter((v) => {
       const agg = getVerbAggregateDue(v, track, state.lang, now);
@@ -183,15 +184,16 @@ function showIrregularResult(input, field, correct) {
   result.appendChild(status);
 }
 
-function handleIrregularCheck(forceWrong = false) {
-  if (state.answered || !state.currentTask || !state.currentItem) return;
+async function handleIrregularCheck(forceWrong = false) {
+  if (state.saving || state.answered || !state.currentTask || !state.currentItem) return;
   const task = state.currentTask;
   const verbs = getActiveIrregularVerbs();
-  const targetVerb = verbs.find((v) => v.id === task.verb.id) || task.verb;
+  const targetVerb = task.verb;
   const allVerbIds = verbs.map((v) => v.id);
   task.revealed = task.lang === 'nl' && forceWrong;
   let allOk = !forceWrong;
 
+  const effects = {}, results = [];
   task.fields.forEach((field) => {
     const inp = document.getElementById(`irr-input-${field.key}`);
     const val = normalizeAnswer(inp ? inp.value : '');
@@ -204,20 +206,27 @@ function handleIrregularCheck(forceWrong = false) {
         field.solution = fieldOk && match ? match : field.expected;
         field.correct = fieldOk;
       }
-      showIrregularResult(inp, field, fieldOk);
+      results.push([inp,field,fieldOk]);
     }
     if (!fieldOk) allOk = false;
 
+    if(!field.expected)return;
     field.formKeys.forEach((fk) => {
-      applyFsrsReviewToVerbForm(targetVerb, fk, fieldOk, 'spelling', null, null, state.lang, false);
+      const key=targetVerb.targets[fk].spelling;
+      const rating=computeRatingFromElapsed(fieldOk,Date.now()-state.promptShownAt,true);
+      if(!effects[key] || rating<effects[key].rating)effects[key]={rating,correct:fieldOk};
     });
   });
 
+  if(!Object.keys(effects).length || !await commitAnswer(targetVerb,effects))return;
+  for(const args of results)showIrregularResult(...args);
+  for(const verb of new Set([targetVerb,...verbs]))for(const [fk,pair] of Object.entries(verb.targets))
+    if(effects[pair.spelling])verb.fsrs.forms[fk].spelling=Account.repo.queue.local[state.lang][pair.spelling];
   recordCycleAttempt(targetVerb.id, allVerbIds, allOk);
 
   state.answered = true;
   state.lastAnswerCorrect = allOk;
-  syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'verb', item: targetVerb }]);
+
 
   updateIrregularActions();
   const detailEl = document.getElementById('prompt-feedback-detail');

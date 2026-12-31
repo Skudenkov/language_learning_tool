@@ -61,7 +61,9 @@ const {
   }
 
   function saveTrainerPreferences() {
-    LanguageLearningShared.writeStorage(TRAINER_STORAGE_KEY, {
+    const repo = window.Account?.repo;
+    if (!repo || state.exam) return;
+    repo.setting('trainer', {
       lang: state.lang,
       mode: state.mode,
       category: state.category,
@@ -76,15 +78,10 @@ const {
       verbDictPronounTab: state.verbDictPronounTab,
       verbDictExpanded: state.verbDictExpanded,
       selectedVoices: state.selectedVoices,
-      backendUrl: state.backendUrl,
-      firebaseApiKey: state.firebaseApiKey,
-      firebaseEmail: state.firebaseEmail,
-      firebasePassword: state.firebasePassword
-    });
+    }).catch(e => Account.status(e.message));
   }
 
-  function loadTrainerPreferences() {
-    const saved = LanguageLearningShared.readStorage(TRAINER_STORAGE_KEY, null);
+  function loadTrainerPreferences(saved = LanguageLearningShared.readStorage(TRAINER_STORAGE_KEY, null)) {
     if (!saved || typeof saved !== 'object') return;
     if (LANG_META[saved.lang]) state.lang = saved.lang;
     if (typeof saved.mode === 'string') state.mode = saved.mode;
@@ -109,9 +106,6 @@ const {
     if (saved.selectedVoices && typeof saved.selectedVoices === 'object') {
       state.selectedVoices = { ...state.selectedVoices, ...saved.selectedVoices };
     }
-    ['backendUrl', 'firebaseApiKey', 'firebaseEmail', 'firebasePassword'].forEach((key) => {
-      if (typeof saved[key] === 'string') state[key] = saved[key];
-    });
   }
 
   function bindSettingsEvents() {
@@ -225,55 +219,8 @@ const {
       if (label) label.textContent = `${pct}%`;
     });
 
-    document.getElementById('fb-url')?.addEventListener('change', (e) => {
-      state.backendUrl = e.target.value.trim();
-      saveTrainerPreferences();
-    });
-    document.getElementById('fb-api-key')?.addEventListener('change', (e) => {
-      state.firebaseApiKey = e.target.value.trim();
-      saveTrainerPreferences();
-      state.firebaseIdToken = '';
-      state.firebaseUid = '';
-    });
-    const syncFbEmail = (e) => {
-      state.firebaseEmail = e.target.value.trim();
-      saveTrainerPreferences();
-      state.firebaseIdToken = '';
-      state.firebaseUid = '';
-      const authEmailEl = document.getElementById('auth-email');
-      if (authEmailEl && document.activeElement !== authEmailEl) {
-        authEmailEl.value = state.firebaseEmail;
-      }
-    };
-    document.getElementById('fb-email')?.addEventListener('input', syncFbEmail);
-    document.getElementById('fb-email')?.addEventListener('change', syncFbEmail);
-
-    const syncFbPassword = (e) => {
-      state.firebasePassword = e.target.value;
-      saveTrainerPreferences();
-      state.firebaseIdToken = '';
-      state.firebaseUid = '';
-      const authPassEl = document.getElementById('auth-password');
-      if (authPassEl && document.activeElement !== authPassEl) {
-        authPassEl.value = state.firebasePassword;
-      }
-    };
-    document.getElementById('fb-password')?.addEventListener('input', syncFbPassword);
-    document.getElementById('fb-password')?.addEventListener('change', syncFbPassword);
-
-    document.getElementById('btn-fb-pull')?.addEventListener('click', () => pullFromBackend(false));
-    document.getElementById('btn-fb-push')?.addEventListener('click', () => {
-      const hasData = ['en', 'nl', 'fr'].some((lng) =>
-        (state.vocabByLang[lng] && state.vocabByLang[lng].length > 0) ||
-        (state.irregularByLang[lng] && state.irregularByLang[lng].length > 0)
-      );
-      if (!state.firebaseUid || !state.firebaseIdToken || !hasData) {
-        const statusEl = document.getElementById('fb-sync-status');
-        if (statusEl) statusEl.textContent = 'Сначала выполните вход и загрузите данные.';
-        return;
-      }
-      pushAllFsrsMetricsToBackend(['en', 'nl', 'fr']);
-    });
+    document.getElementById('btn-fb-pull').onclick = () => pullFromBackend();
+    document.getElementById('btn-fb-push').onclick = () => Account.repo?.flush();
   }
 
   return {

@@ -1,3 +1,4 @@
+import {seed,openApp} from './fixtures.js';
 import { expect, nlVerbs, test } from './fixtures.js';
 
 const example = 'Op het werk [target:{RegularVerb:werk}] {Subject:ik} en {IrregularVerb:heb} plezier.';
@@ -19,12 +20,12 @@ async function openNl(page, mode, { sentence = example, verbs = [verb] } = {}) {
     { id: '3', word: '{IrregularVerb:heb}', ru: 'имею' },
     { id: '4', word: 'nu', ru: 'сейчас' }
   ];
-  await page.route('**/Nl_vocab_trainer.json*', route => route.fulfill({ json: { words } }));
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: { verbs } }));
+  seed(page,'Nl_vocab_trainer',{ words });
+  seed(page,'Irregular_verbs_nl',{ verbs });
   await page.addInitScript(() => {
     window.speechSynthesis.speak = utterance => { window.lastSpeech = utterance.text; };
   });
-  await page.goto('/trainer.html');
+  await openApp(page,'/trainer.html');
   await pickNl(page, mode);
 }
 
@@ -82,7 +83,7 @@ test('NL → RU: explicit roles follow the shared palette and persist only for N
     palettes.push(palette);
   }
   expect(palettes[0]).not.toEqual(palettes[1]);
-  await page.reload();
+  await openApp(page);
   await pickNl(page, 'en-ru');
   await expect(legend).toBeVisible();
   await page.locator('#btn-open-drawer').click();
@@ -243,12 +244,10 @@ test('NL verb practice: equivalent legacy and marked reviews produce identical F
     await openNl(page, 'irregular-context', { verbs: [entry] });
     await expect(page.locator('#prompt-main')).toHaveText('Ik ______ gisteren gewerkt.');
     await expect(page.locator('#count-new')).toHaveText('1');
-    const syncing = page.waitForRequest(request =>
-      request.method() === 'PATCH' && request.url().includes('/Irregular_verbs_nl.json'));
     await page.locator('#choices-container [data-option="heb"]').click();
-    const patch = (await syncing).postDataJSON();
-    expect(Object.keys(patch)).toEqual(['verbs/0/fsrs']);
-    expect(patch['verbs/0/fsrs'].forms['perfectum:perfectum'].recognition.reps).toBe(1);
+    await expect(page.locator('#status-banner')).toContainText('Верно');
+    const {lastEventId,aliasRev,...patch} = await page.evaluate(()=>Account.repo.view('nl').verbs[0].fsrs.forms['perfectum:perfectum'].recognition);
+    expect(patch.reps).toBe(1);
     await expect(page.locator('#count-new')).toHaveText('0');
     expect(await page.evaluate(() => window.lastSpeech)).toBe('Ik heb gisteren gewerkt.');
     reviews.push(patch);
@@ -305,7 +304,7 @@ test('NL practice: a shared first pronoun does not override the linked list', as
 });
 
 test('EN and FR keep local pronoun lists; write/rule speech is not parsed as NL markup', async ({ page, mockBackend }) => {
-  await page.goto('/trainer.html');
+  await openApp(page,'/trainer.html');
   const results = await page.evaluate(() => [
     buildMaskedPhraseAndAnswer('((I|We)) [[am|are]] happy. ((He|They)) [[is|are]] too.', { lang: 'en', pronoun: 'They' }).answerText,
     buildMaskedPhraseAndAnswer('((Je|Nous)) [[suis|sommes]] ici. ((Il|Ils)) [[est|sont]] là.', { lang: 'fr', pronoun: 'Ils' }).answerText,

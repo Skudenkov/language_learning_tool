@@ -4,35 +4,22 @@
   const action = el('sentence-action');
   const skip = el('sentence-skip');
   const flag = el('sentence-flag');
-  // Lessons have no stable IDs. Retain the original database slot and check
-  // both prompts before writing, even after shuffling or switching courses.
-  const pending = new Map();
-  const identity = item => JSON.stringify([item?.build?.prompt, item?.write?.prompt]);
-  flag.onclick = () => {
-    const lesson = lessons[index];
-    if (!lesson || lesson.flagged) return;
-    pending.set(lesson.flagKey, lesson);
-    lesson.flagged = true;
-    renderFlag(flag, true);
+  flag.onclick = async () => {
+    const lesson=lessons[index];
+    if(!lesson)return;
+    try {
+      await Account.repo.flag('nl',lesson.id,!lesson.flagged);
+      lesson.flagged=!lesson.flagged;
+      if(lesson===lessons[index])renderFlag(flag,lesson.flagged);
+    } catch(e) {status.textContent=e.message;}
   };
-  window.pushSentenceFlags = async (userBase, authQuery) => {
-    const batch = [...pending.values()].filter(item => item.userBase === userBase);
-    if (!batch.length) return;
-    const url = userBase + '/Sentence_tasks_nl.json' + authQuery;
-    const data = await FirebaseClient.requestJson(url);
-    const patch = {};
-    for (const item of batch) {
-      if (identity(data?.[item.slot]) !== item.signature) {
-        throw new Error('Предложения изменились в базе. Проверьте отмеченные задания.');
-      }
-      patch[item.slot + '/flagged'] = true;
-    }
-    const result = await fetch(url, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch)
-    });
-    if (!result.ok) throw new Error('HTTP ' + result.status);
-    for (const item of batch) pending.delete(item.flagKey);
-  };
+  let graded=false, revealed=false;
+  async function grade(correct) {
+    const item=lessons[index], key=CourseCatalog.target('task',item.id,currentStage());
+    const ok=await commitAnswer(item,{[key]:{correct,rating:correct?3:1}},state.presentation,graded || (correct && revealed));
+    if(ok)graded=true;
+    return ok;
+  }
   const speak = el('sentence-speak');
   const feedback = el('sentence-feedback');
   const help = el('sentence-help');
@@ -52,6 +39,20 @@
     mode.querySelector('[value="rule"]').disabled = !rules.length;
     if (mode.value === 'rule' && !rules.length) mode.value = 'guided';
     if (mode.value === 'rule') lessons = shuffleArray(rules);
+    const due=(item,stage)=>{
+      const value=Account.repo.queue.local.nl[CourseCatalog.target('task',item.id,stage)];
+      return item[stage] && (state.exam || !value || value.status==='new' || value.due<=Date.now());
+    };
+    lessons=lessons.map(item=>({...item,build:due(item,'build')?item.build:null,write:due(item,'write')?item.write:null}))
+      .filter(item=>mode.value==='guided'?item.build || item.write:due(item,mode.value));
+    if(!lessons.length) {
+      status.textContent='Для этого упражнения сейчас нет заданий.';
+      input.hidden=action.hidden=flag.hidden=skip.hidden=speak.hidden=true;
+      el('sentence-answer').hidden=true;
+      for(const id of ['sentence-phrase','sentence-bank','sentence-hint','sentence-progress'])el(id).replaceChildren();
+      if(state.exam)finishExam();
+      return;
+    }
     retry.clear();
     index = 0;
     typing = mode.value !== 'guided';
@@ -223,6 +224,8 @@
   }
 
   function showTask() {
+    state.presentation=CourseCatalog.id('P');
+    graded=false;revealed=false;
     // A broken build must not remove the independent write/rule exercises.
     if (!typing && !lessons[index].build) typing = true;
     const task = currentTask();
@@ -310,7 +313,8 @@
     drawWords();
   }
 
-  skip.onclick = () => {
+  skip.onclick = async () => {
+    if(!await grade(false))return;
     showResult();
     feedback.replaceChildren();
     const task = currentTask();
@@ -321,16 +325,20 @@
   };
 
   speak.onclick = () => {
+    revealed=true;
     const answer = currentTask()?.answers?.[0];
     if (answer) speakText(answer, 'nl', null, { legacy: typing });
   };
 
-  function check() {
+  async function check() {
+    if(state.saving || !lessons[index])return;
     showResult();
     if (passed) {
-      if (typing) index++;
-      typing = mode.value !== 'guided' || !typing;
+      const nextWrite=!typing && !!lessons[index].write;
+      if(!nextWrite)index++;
+      typing=mode.value!=='guided' || nextWrite;
       if (index < lessons.length) return showTask();
+      if(state.exam)return finishExam();
       status.textContent = 'Готово: все конструкции пройдены.';
       helpToggle.hidden = ruleButton.hidden = true;
       flag.hidden = action.hidden = true;
@@ -339,11 +347,14 @@
     const task = currentTask();
     const answer = normalize(typing ? input.value : joinWords(selected));
     const answers = typing ? task.answers : task.plainAnswers;
-    passed = answers.some(value => normalize(value) === answer);
+    if(!answer)return;
+    const correct=answers.some(value => normalize(value) === answer);
+    if(!await grade(correct))return;
+    passed=correct;
     status.textContent = passed ? 'Верно!' : task.hint;
     feedback.replaceChildren();
     if (!passed && typing && ++mistakes <= 3) showFeedback(answer, task.answers);
-    if (!passed && mode.value === 'rule') {
+    if (!passed && mode.value === 'rule' && !state.exam) {
       status.textContent = task.hint + ' Ответ: ' + task.answers[0] + '. Вопрос повторится в конце.';
       if (!retry.has(index)) {
         retry.add(index);
@@ -368,22 +379,7 @@
     input.hidden = action.hidden = flag.hidden = skip.hidden = speak.hidden = true;
     status.textContent = 'Загрузка заданий…';
     try {
-      const auth = await ensureFirebaseAuth();
-      const userBase = getUserDbBasePath(state.backendUrl, auth);
-      const url = userBase + '/Sentence_tasks_nl.json?auth=' + encodeURIComponent(auth.idToken);
-      const data = await FirebaseClient.requestJson(url);
-      if (current !== request) return;
-      catalog = (Array.isArray(data) ? data : []).map((item, slot) => ({ ...item, slot })).filter(lesson =>
-        [lesson?.build, lesson?.write].every(task => typeof task?.prompt === 'string' && typeof task.hint === 'string' &&
-          Array.isArray(task.answers) && task.answers.length && task.answers.every(a => typeof a === 'string' && a.trim())));
-      catalog = catalog.map(item => {
-        const signature = identity(item);
-        const flagKey = JSON.stringify([userBase, item.slot, signature]);
-        return {
-          ...item, userBase, signature, flagKey, flagged: item.flagged === true || pending.has(flagKey),
-          build: readBuild(item.build), source: LessonCatalog.normalize(item.source) || LessonCatalog.basic
-        };
-      });
+      catalog=(state.sentences || []).map(item=>({...item,build:item.build && readBuild(item.build)}));
       const available = new Set(catalog.map(item => item.source));
       // Keep the textbook order even if tasks arrived out of order. Unlisted
       // and unassigned collections remain accessible after the numbered lessons.
@@ -392,8 +388,9 @@
         option.disabled = !available.has(title);
         course.add(option);
       }
+      if (!catalog.length && state.exam)return finishExam();
       if (!catalog.length) { status.textContent = 'В словаре пока нет заданий на конструкции.'; return; }
-      mode.disabled = course.disabled = false;
+      mode.disabled = course.disabled = !!state.exam;
       course.value = course.querySelector('option:enabled').value;
       course.onchange();
     } catch {

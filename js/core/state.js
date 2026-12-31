@@ -11,18 +11,6 @@ const {
   getVerbDictConfig,
   ensureValidVerbDictTabForLang
 } = (() => {
-  const DEFAULT_FIREBASE_CONFIG = {
-    apiKey: "AIzaSyB6dGxdy9XvPR6Vzs3qUB2sL_WP4GASK3k",
-    authDomain: "backend-for-dictionary.firebaseapp.com",
-    databaseURL: "https://backend-for-dictionary-default-rtdb.europe-west1.firebasedatabase.app",
-    projectId: "backend-for-dictionary",
-    storageBucket: "backend-for-dictionary.firebasestorage.app",
-    messagingSenderId: "322654671133",
-    appId: "1:322654671133:web:9b5ee007cee8f5259591f4",
-    email: "",
-    password: ""
-  };
-
   const LANG_META = {
     en: {
       code: 'en',
@@ -190,10 +178,10 @@ const {
       fr: ''
     },
 
-    backendUrl: DEFAULT_FIREBASE_CONFIG.databaseURL,
-    firebaseApiKey: DEFAULT_FIREBASE_CONFIG.apiKey,
-    firebaseEmail: DEFAULT_FIREBASE_CONFIG.email,
-    firebasePassword: DEFAULT_FIREBASE_CONFIG.password,
+    backendUrl: '',
+    firebaseApiKey: '',
+    firebaseEmail: '',
+    firebasePassword: '',
     firebaseIdToken: '',
     firebaseUid: '',
     firebaseTokenExpiresAt: 0,

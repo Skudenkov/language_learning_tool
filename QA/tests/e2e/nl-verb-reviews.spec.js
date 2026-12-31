@@ -1,8 +1,9 @@
+import {seed,openApp} from './fixtures.js';
 import { expect, nlVerbs, test } from './fixtures.js';
 
 async function openNlVerbs(page, verbs, mode = 'irregular-context') {
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: { verbs } }));
-  await page.goto('/trainer.html');
+  seed(page,'Irregular_verbs_nl',{ verbs });
+  await openApp(page,'/trainer.html');
   await page.addStyleTag({ content: '.hidden { display: none !important; }' });
   await page.locator('#btn-open-drawer').click();
   await page.locator('[data-lang="nl"]').click();

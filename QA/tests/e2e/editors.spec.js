@@ -1,3 +1,4 @@
+import {seed,openApp} from './fixtures.js';
 import { readFile } from 'node:fs/promises';
 import { test, expect, nlVerbs } from './fixtures.js';
 
@@ -5,8 +6,8 @@ test('manual examples: preserve tense, clean speech, export the edited records a
   await page.addInitScript(() => {
     speechSynthesis.speak = utterance => { window.spoken = [utterance.text, utterance.lang]; };
   });
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab="irr-en"]').click();
   await page.locator('[data-action="edit"]').first().click();
   await page.locator('#f-examples').fill(' I [[go]] home. | Я иду домой. \n\n They {{went}} away. | Они ушли.');
@@ -32,11 +33,11 @@ test('manual examples: preserve tense, clean speech, export the edited records a
 
 test('verb table: column order and visibility persist, filters and forms use selected person', async ({ page, mockBackend }) => {
   const verb = nlVerbs.verbs[0];
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: {
+  seed(page,'Irregular_verbs_nl',{
     a: { ...verb, category: 'Люди и качества', fsrs: { forms: { 'ott:ik': { spelling: { lapses: 1, status: 'new' } } } } },
     b: { lemma: 'gaan', forms: { presIk: 'ga' } }
-  } }));
-  await page.goto('/Irreguliere%20verba.html');
+  });
+  await openApp(page,'/Irreguliere%20verba.html');
   const rows = page.locator('#rows tr');
   await expect(rows).toHaveCount(2);
   await page.locator('#settings-toggle').click();
@@ -58,16 +59,14 @@ test('verb table: column order and visibility persist, filters and forms use sel
   const headers = page.locator('#table-head th');
   const expected = ['Het present', 'Infinitief', 'Het perfectum', 'Het inperfectum'];
   await expect(headers).toHaveText(expected);
-  await page.locator('#database-email').fill('changed@example.invalid');
-  await page.locator('#settings-save').click();
-  await page.reload();
+  await expect(page.locator('#database-email')).toHaveCount(0);
+  await expect.poll(()=>JSON.parse(mockBackend.dataset.users.learner.settings.columns.value)[0].id).toBe('present');
+  await openApp(page);
   await expect(headers).toHaveText(expected);
-  await expect(page.locator('#database-email')).toHaveValue('changed@example.invalid');
   await page.locator('#settings-toggle').click();
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ status: 403, json: {} }), { times: 1 });
+  await page.route('**/flags.json*',r=>r.abort(),{times:1});
   await page.locator('#reload').click();
-  await expect(page.locator('#rows')).toContainText('Не удалось загрузить');
-  await page.locator('#reload').click();
+  await expect(page.locator('#status')).toContainText('Failed');
   await expect(rows).toHaveCount(2);
 });
 
@@ -77,12 +76,12 @@ test('dictionary: sort by word and by the harder / less stable review track', as
       recognition: { difficulty: 4, stability: 8 }, spelling: { difficulty: i ? 6 : 9, stability: i ? 1 : 7 }
     }
   }));
-  await page.route('**/En_vocab_trainer.json*', route => route.fulfill({ json: { a: words[0], b: words[1] } }));
-  await page.route('**/Irregular_verbs_en.json*', route => route.fulfill({ json: { verbs: words.map(w => ({
+  seed(page,'En_vocab_trainer',{ a: words[0], b: words[1] });
+  seed(page,'Irregular_verbs_en',{ verbs: words.map(w => ({
     id: w.id, lemma: w.word, ru: w.ru, forms: { v1: w.word }, fsrs: { forms: { v1: w.fsrs, v2: w.fsrs, v3: w.fsrs } }
-  })) } }));
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  })) });
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   for (const tab of ['en-ru', 'irr-en']) {
     await page.locator('[data-tab="' + tab + '"]').click();
     for (const [sort, expected] of [['alpha-asc', 'alpha'], ['alpha-desc', 'zulu'], ['stability-asc', 'alpha'], ['difficulty-desc', 'zulu']]) {
@@ -92,36 +91,24 @@ test('dictionary: sort by word and by the harder / less stable review track', as
   }
 });
 
-test('dictionary connection settings persist, failed pull does not discard loaded words', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  const status = page.locator('#conn-status');
-  await expect(status).toContainText('Загружено');
-  await page.locator('#btn-toggle-conn').click();
-  const settings = { 'db-url': 'https://test.firebaseio.com', 'api-key': 'test', email: 'new@example.invalid', password: 'fake' };
-  for (const [key, value] of Object.entries(settings)) {
-    const field = page.locator('#cfg-' + key);
-    await field.fill(value);
-    await field.blur();
-  }
-  await page.reload();
-  await expect(status).toContainText('Загружено');
-  for (const [key, value] of Object.entries(settings)) await expect(page.locator('#cfg-' + key)).toHaveValue(value);
+test('fixed project; failed refresh preserves loaded words',async({page,mockBackend})=>{
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#cfg-api-key,#cfg-db-url,#cfg-password')).toHaveCount(0);
   await page.locator('[data-tab=en-ru]').click();
-  await page.route('**/En_vocab_trainer.json*', route => route.abort());
+  mockBackend.offline=true;
   await page.locator('#btn-pull-all').click();
-  await expect(status).toContainText('Ошибка');
+  await expect(page.locator('#conn-status')).toContainText('Failed');
   await expect(page.locator('#table-body')).toContainText('apple');
 });
 
 test('CSV round trip keeps EN verb forms, translated examples and review data', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab=irr-en]').click();
   const pending = page.waitForEvent('download');
   await page.locator('#btn-export-csv').click();
   const csv = await pending;
-  await page.locator('[data-action=delete]').first().click();
-  await expect(page.locator('#table-body')).not.toContainText('went');
+  expect(await readFile(await csv.path(),'utf8')).not.toMatch(/flagged|fsrs/i);
   await page.setInputFiles('#file-import', { name: csv.suggestedFilename(), mimeType: 'text/csv', buffer: await readFile(await csv.path()) });
   await expect(page.locator('#import-status')).toContainText('Импортировано записей');
   await expect(page.locator('#table-body')).toContainText('went');
@@ -132,75 +119,47 @@ test('CSV round trip keeps EN verb forms, translated examples and review data', 
   await expect(page.locator('#edit-modal')).toHaveClass(/hidden/);
 });
 
-test('per-form FSRS: edit independent tracks, retry failed save and verify the PUT body', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  const status = page.locator('#conn-status');
-  await expect(status).toContainText('Загружено');
+test('per-form FSRS: read-only, save only the draft with no metrics',async({page,mockBackend})=>{
+  await openApp(page,'/Dictionary%20app.html');
   await page.locator('[data-tab=irr-en]').click();
   await page.locator('[data-action=edit]').first().click();
-  const field = (form, track, key) => page.locator('[data-fsrs-form=' + form + '][data-contour=' + track + '][data-field=' + key + ']');
-  await field('v1', 'recognition', 'reps').fill('4');
-  await field('v1', 'recognition', 'stability').fill('7.5');
-  await field('v2', 'spelling', 'reps').fill('3');
-  await field('v2', 'spelling', 'difficulty').fill('8');
-  await page.locator('#edit-form button[type=submit]').click();
-  const saves = [];
-  await page.route('**/Irregular_verbs_en.json*', route => {
-    if (route.request().method() !== 'PUT') return route.fulfill({ json: [] });
-    saves.push(route.request().postDataJSON());
-    return route.fulfill({ status: saves.length === 1 ? 503 : 200, json: {} });
-  });
-  const push = page.locator('#btn-push-tab');
-  await push.click();
-  await expect(status).toContainText('HTTP 503');
-  await push.click();
-  await expect(status).toContainText('сохранён');
-  expect(saves).toHaveLength(2);
-  const forms = saves[1].verbs[0].fsrs.forms;
-  expect(forms.v1.recognition).toMatchObject({ reps: 4, stability: 7.5, status: 'review' });
-  expect(forms.v1.spelling.reps).toBe(0);
-  expect(forms.v2.spelling).toMatchObject({ reps: 3, difficulty: 8, status: 'review' });
-  expect(forms.v2.recognition.reps).toBe(0);
+  await expect(page.locator('[data-fsrs-form]')).toHaveCount(0);
+  await page.locator('#f-ru').fill('двигаться');
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  const writes=mockBackend.requests.filter(r=>r.method!=='GET');
+  expect(writes).toHaveLength(1);
+  expect(writes[0].path).toContain('/drafts/en/');
+  expect(JSON.stringify(writes[0].body)).not.toMatch(/fsrs|flagged|progress/);
 });
 
-test('sentence draft survives reload; stale ETag stops overwrite; CSV round trip keeps extra fields', async ({ page, mockBackend }) => {
-  const task = { prompt: 'Я дома.', hint: '', answers: ['Ik ben thuis.'] };
-  const item = { topic: 'Home', source: '1 Mond (2.1)', build: task, write: task, extraTag: 'A,B', flagged: false };
-  let match;
-  await page.route('**/Sentence_tasks_nl.json*', route => {
-    if (route.request().method() === 'PUT') {
-      match = route.request().headers()['if-match'];
-      return route.fulfill({ status: 412, json: {} });
-    }
-    return route.fulfill({ json: [item], headers: { ETag: '"v1"', 'Access-Control-Expose-Headers': 'ETag' } });
-  });
-  await page.goto('/Dictionary%20app.html');
-  const status = page.locator('#conn-status');
-  await expect(status).toContainText('Загружено');
+test('sentence draft survives reload; stale version preserves the editor',async({page,mockBackend})=>{
+  const task={prompt:'Мы',answers:['Wij gaan.'],hint:''};
+  seed(page,'Sentence_tasks_nl',[{id:'T_test',build:task,write:task}]);
+  await openApp(page,'/Dictionary%20app.html');
   await page.locator('[data-tab=sentences-nl]').click();
-  const download = page.waitForEvent('download');
-  await page.locator('#btn-export-csv').click();
-  const file = await download;
-  const csv = (await readFile(await file.path(), 'utf8')).replace('Home', 'Local');
-  await page.setInputFiles('#file-import', { name: 'lessons.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-  await expect(page.locator('#import-status')).toContainText('Импортировано');
-  await page.reload();
-  await expect(status).toContainText('Загружено');
-  await expect(page.locator('#table-body')).toContainText('Local');
-  await page.locator('#btn-push-tab').click();
-  await expect(status).toContainText('изменились на сервере');
-  expect(match).toBe('"v1"');
-  const json = page.waitForEvent('download');
-  await page.locator('#btn-export-json').click();
-  expect(JSON.parse(await readFile(await (await json).path(), 'utf8'))).toMatchObject([{ ...item, topic: 'Local' }]);
+  await page.locator('[data-action=edit]').click();
+  await page.locator('#f-build-prompt').fill('Мы идём.');
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await openApp(page);
+  await page.locator('[data-tab=sentences-nl]').click();
+  await expect(page.locator('#table-body')).toContainText('Мы идём.');
+  await page.locator('[data-action=edit]').click();
+  mockBackend.dataset.users.learner.drafts.nl.T_test.version++;
+  await page.locator('#f-build-prompt').fill('Своя версия');
+  const dialog=page.waitForEvent('dialog').then(async d=>{const message=d.message();await d.dismiss();return message;});
+  await page.locator('#edit-form [type=submit]').click();
+  expect(await dialog).toContain('Конфликт');
+  await expect(page.locator('#f-build-prompt')).toHaveValue('Своя версия');
 });
 
 test('dictionary filters combine search, auxiliary and example presence without mutating records', async ({ page, mockBackend }) => {
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: [
+  seed(page,'Irregular_verbs_nl',[
     nlVerbs.verbs[0], { id: 'b', lemma: 'werken', auxiliary: 'hebben', ru: 'работать' }
-  ] }));
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  ]);
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab=irr-nl]').click();
   const filter = page.locator('#filter-select');
   const results = page.locator('#table-body [data-action=edit]');
@@ -220,8 +179,8 @@ test('dictionary filters combine search, auxiliary and example presence without 
 });
 
 test('verb merge chooses freshest review per track and retains non-standard form keys', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   const merged = await page.evaluate(() => {
     const review = (reps, lastReview) => ({ reps, lastReview, stability: 3, difficulty: 4 });
     const old = { fsrs: { forms: {
@@ -243,14 +202,15 @@ test('verb merge chooses freshest review per track and retains non-standard form
 });
 
 test('new NL verb: modal fills derived forms and saves only nonempty examples', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab=irr-nl]').click();
   await page.locator('#btn-add-row').click();
   for (const [field, value] of Object.entries({ lemma: 'lopen', ru: 'ходить', 'pres-ik': 'loop',
     'pres-jij': 'loopt', 'past-sg': 'liep', 'past-pl': 'liepen', participle: 'gelopen' })) {
     await page.locator('#f-' + field).fill(value);
   }
+  await page.locator('#f-lesson').selectOption('1 Mond (2.1)');
   await page.locator('#f-aux-hebben').check();
   await page.locator('#f-aux-zijn').check();
   await page.locator('[data-slot-nl]').first().fill('Ik [verb:loop].');
@@ -266,13 +226,13 @@ test('new NL verb: modal fills derived forms and saves only nonempty examples', 
 });
 
 test('verb table: legacy aliases, no active filter results, palette changes from other tabs', async ({ page, mockBackend }) => {
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: [
+  seed(page,'Irregular_verbs_nl',[
     { v1: 'zijn', lemma: 'zijn', translation: 'быть', ik: 'ben', presJijU: 'bent', presentU: 'bent',
       presHijZijHet: 'is', wij_jullie_zij: 'zijn', 'ovt:sg': 'was', 'ovt:pl': 'waren', v3: 'geweest',
       fsrs: { forms: { 'ott:ik': { spelling: { status: 'review', due: Date.now() + 86400000, difficulty: 8 } } } } },
     null, { meta: true }
-  ] }));
-  await page.goto('/Irreguliere%20verba.html');
+  ]);
+  await openApp(page,'/Irreguliere%20verba.html');
   await expect(page.locator('#rows td')).toHaveText(['zijn', 'быть', 'ben', 'geweest', 'was']);
   for (const [person, value] of Object.entries({ jij: 'bent', u: 'bent', hij: 'is', wij: 'zijn' })) {
     await page.locator('[data-person=' + person + ']').click();
@@ -285,17 +245,14 @@ test('verb table: legacy aliases, no active filter results, palette changes from
   await expect(page.locator('#rows')).toContainText('Глаголы не найдены');
   await page.locator('[data-filter=hard]').click();
   await expect(page.locator('#rows')).toContainText('быть');
-  await page.evaluate(() => {
-    const key = 'language_learning_trainer_preferences_v1';
-    localStorage.setItem(key, JSON.stringify({ nlGrammarHighlight: true }));
-    dispatchEvent(new StorageEvent('storage', { key }));
-  });
+  mockBackend.dataset.users.learner.settings={trainer:{value:JSON.stringify({nlGrammarHighlight:true}),version:1}};
+  await page.locator('#reload').click();
   await expect(page.locator('html')).toHaveClass(/nl-grammar/);
 });
 
 test('file read failure is reported without replacing data; a second import succeeds', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab=en-ru]').click();
   await page.evaluate(() => {
     const read = FileReader.prototype.readAsText;
@@ -310,12 +267,12 @@ test('file read failure is reported without replacing data; a second import succ
   await expect(page.locator('#table-body')).toContainText('apple');
   await page.setInputFiles('#file-import', file);
   await expect(page.locator('#table-body')).toContainText('сухой');
-  await expect(page.locator('#table-body')).not.toContainText('apple');
+  await expect(page.locator('#table-body')).toContainText('apple');
 });
 
 test('append accepts a single record, rejects an incomplete translation and mismatched language', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab=irr-en]').click();
   const append = data => page.setInputFiles('#file-append-json', { name: 'one.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
   await append({ forms: { v1: 'give' }, ru: 'давать' });
@@ -328,18 +285,18 @@ test('append accepts a single record, rejects an incomplete translation and mism
 });
 
 test('legacy NL CSV derives missing plural; malformed JSON column does not replace the import', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab=irr-nl]').click();
   const csv = text => page.setInputFiles('#file-import', { name: 'legacy.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
-  await csv('lemma,ru,presIk,presJij,auxiliary\nwerken,работать,werk,werkt,hebben\nlopen,ходить,,,zijn');
+  await csv('lemma,ru,presIk,presJij,auxiliary,lesson\nwerken,работать,werk,werkt,hebben,1 Mond (2.1)\nlopen,ходить,,,zijn,1 Mond (2.1)');
   await expect(page.locator('#import-status')).toContainText('Импортировано');
   await csv('lemma,ru,examplesJson\ntesten,проверять,{bad');
   await expect(page.locator('#import-status')).toContainText('examplesJson');
   const pending = page.waitForEvent('download');
   await page.locator('#btn-export-json').click();
   const data = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
-  expect(data.verbs).toMatchObject([
+  expect(data.verbs.slice(-2)).toMatchObject([
     { lemma: 'werken', forms: { presU: 'werkt', presHij: 'werkt', presWij: 'werken', presZijPl: 'werken' } },
     { lemma: 'lopen', forms: { presWij: 'lopen' } }
   ]);
@@ -348,9 +305,9 @@ test('legacy NL CSV derives missing plural; malformed JSON column does not repla
 test('bulk topic rename updates matching lessons only; grammar fields survive export', async ({ page, mockBackend }) => {
   const task = { prompt: 'Я дома.', answers: ['Ik ben thuis.'], hint: '' };
   const lessons = ['A', 'A', 'B'].map(topic => ({ source: '1 Mond (2.1)', topic, build: task, write: task, flagged: false }));
-  await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: lessons }));
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  seed(page,'Sentence_tasks_nl',lessons);
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab=sentences-nl]').click();
   await page.locator('[data-action=edit]').first().click();
   await page.locator('#btn-edit-meta-names').click();
@@ -370,8 +327,8 @@ test('bulk topic rename updates matching lessons only; grammar fields survive ex
 });
 
 test('legacy FSRS: normalize partial and unknown forms without losing custom review history', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   const result = await page.evaluate(() => {
     const forms = normalizeVerbFormsFsrs({ fsrs: { forms: {
       unknown: null, archived: { recognition: { reps: 2, lastReview: 50 }, spelling: { reps: 3, lastReview: 80 } }
@@ -395,39 +352,25 @@ test('legacy FSRS: normalize partial and unknown forms without losing custom rev
   expect(result.verb.examples).toEqual([]);
 });
 
-test('dictionary accepts cards and flat records, rejects malformed lesson data and failed flag writes', async ({ page, mockBackend }) => {
-  await page.route('**/En_vocab_trainer.json*', route => route.fulfill({ json: { cards: [null, { ru: 'перевод' }, { word: 'legacy' }] } }));
-  await page.route('**/Irregular_verbs_en.json*', route => route.fulfill({ json: { a: { ru: 'тест' }, b: { forms: { v1: 'run' } }, meta: [] } }));
-  await page.route('**/Fr_vocab_trainer.json*', route => route.fulfill({ body: 'null' }));
-  await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: { invalid: true } }), { times: 1 });
-  await page.goto('/Dictionary%20app.html');
-  const status = page.locator('#conn-status');
-  await expect(status).toContainText('ожидался массив');
+test('failed flag write is visible and does not silently remove the flag',async({page,mockBackend})=>{
+  seed(page,'En_vocab_trainer',{cards:[{id:'legacy',word:'test',ru:'тест',flagged:true}]});
+  await openApp(page,'/Dictionary%20app.html');
   await page.locator('[data-tab=en-ru]').click();
-  await expect(page.locator('#table-body')).toContainText('legacy');
-  await page.locator('[data-tab=irr-en]').click();
-  await expect(page.locator('#table-body')).toContainText('run');
-  await page.route('**/users/test-user.json*', route => route.fulfill({ status: 500, json: {} }));
-  await page.locator('#btn-pull-all').click();
-  await expect(status).toContainText('500');
-  await expect(page.locator('#btn-append-json')).toBeEnabled();
+  await page.locator('[data-action=edit]').click();
+  await page.locator('#f-flagged').uncheck();
+  await page.route('**/flags/en/legacy.json*',r=>r.fulfill({status:500,json:{}}));
+  const alert=page.waitForEvent('dialog').then(async d=>{const text=d.message();await d.accept();return text;});
+  await page.locator('#edit-form [type=submit]').click();
+  expect(await alert).toContain('500');
+  expect(mockBackend.dataset.users.learner.flags.en.legacy.value).toBe(true);
 });
 
-test('dictionary blocks saving sentences to a different database until a fresh pull', async ({ page, mockBackend }) => {
-  await page.goto('/Dictionary%20app.html');
-  const status = page.locator('#conn-status');
-  await expect(status).toContainText('Загружено');
-  await page.locator('[data-tab=sentences-nl]').click();
-  await page.locator('#btn-toggle-conn').click();
-  await page.locator('#cfg-db-url').fill('https://other.firebaseio.com/');
-  const writes = [];
-  page.on('request', r => { if (r.method() === 'PUT') writes.push(r.url()); });
-  await page.locator('#btn-push-tab').click();
-  await expect(status).toContainText('Сначала загрузите задания');
-  expect(writes).toEqual([]);
+test('untrusted cached connection never receives the account token',async({page,mockBackend})=>{
+  const leaks=[];
+  page.on('request',req=>{if(req.url().includes('example.invalid'))leaks.push(req.url());});
+  await page.addInitScript(()=>localStorage.setItem('dict_table_utility_v2',JSON.stringify({dbUrl:'https://example.invalid',password:'old',data:{}})));
+  await openApp(page,'/Dictionary%20app.html');
   await page.locator('#btn-pull-all').click();
-  await expect(status).toContainText('Загружено');
-  await page.locator('#btn-push-tab').click();
-  await expect(status).toContainText('сохранён');
-  expect(writes).toEqual([expect.stringMatching(/^https:\/\/other\.firebaseio\.com\/users\/test-user\/Sentence_tasks_nl\.json/)]);
+  expect(leaks).toHaveLength(0);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dict_table_utility_v2')))).not.toHaveProperty('password');
 });

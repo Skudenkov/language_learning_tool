@@ -1,3 +1,4 @@
+import {seed,openApp} from './fixtures.js';
 import { test, expect } from './fixtures.js';
 
 function jsonFile(data) {
@@ -6,7 +7,7 @@ function jsonFile(data) {
 
 test.describe('dictionary UI/E2E', () => {
   test.beforeEach(async ({ page, mockBackend }) => {
-    await page.goto('/Dictionary%20app.html');
+    await openApp(page,'/Dictionary%20app.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await expect(page.locator('#tabs-bar')).toBeVisible();
   });
@@ -24,7 +25,7 @@ test.describe('dictionary UI/E2E', () => {
     }
   });
 
-  test('добавление, редактирование и удаление слова', async ({ page }) => {
+  test('добавление, редактирование и изоляция черновика', async ({ page }) => {
     await page.locator('[data-tab="en-ru"]').click();
     await page.locator('#btn-add-row').click();
     await expect(page.locator('#edit-modal')).toBeVisible();
@@ -39,38 +40,53 @@ test.describe('dictionary UI/E2E', () => {
     await page.locator('#f-ru').fill('древо');
     await save.click();
     await expect(row).toContainText('древо');
-    await row.locator('[data-action=delete]').click();
-    await expect(row).toHaveCount(0);
-    await expect(page.locator('#table-body tr')).toHaveCount(4);
+    await expect(row.locator('[data-action=delete],[data-action=archive]')).toHaveCount(0);
+    await openApp(page);
+    await page.locator('[data-tab=en-ru]').click();
+    await expect(row).toContainText('древо');
   });
 
-  test('урок 274 слов NL загружается из БД, его можно очистить, новые слова без урока', async ({ page }) => {
+  for (const [tab,field,word] of [['nl-ru','word','de zeilboot'],['irr-nl','lemma','wegvaren']]) {
+    test(tab+': «Без урока» — фильтр, сохранение и назначение урока позже', async ({ page }) => {
+      await page.locator('[data-tab="'+tab+'"]').click();
+      await page.locator('#btn-add-row').click();
+      await page.locator('#f-'+field).fill(word);
+      await page.locator('#f-ru').fill('перевод');
+      const save=page.locator('#edit-form button[type=submit]');
+      await save.click();
+      await expect(page.locator('#conn-status')).toContainText('Сохранено без урока');
+      await page.locator('#filter-select').selectOption({label:'Без урока'});
+      const row=page.locator('#table-body tr').filter({hasText:word});
+      await expect(row).toContainText('Без урока');
+      const draft=page.locator('#my-items details').filter({hasText:word});
+      await expect(draft.locator('button')).toHaveCount(0);
+      await row.locator('[data-action=edit]').click();
+      await page.locator('#f-lesson').selectOption('1 Mond (2.1)');
+      await save.click();
+      await expect(row).toHaveCount(0);
+      await expect(draft.locator('button')).toHaveCount(1);
+      await page.locator('#filter-select').selectOption('all');
+      await expect(row).toContainText('1 Mond (2.1)');
+    });
+  }
+
+  test('урок 274 слов NL загружается из БД, его нельзя очистить', async ({ page }) => {
     const words = Array.from({ length: 274 }, (_, i) => ({
       id: 'nl-' + i, word: 'woord ' + i, ru: 'слово ' + i, lesson: '1 Mond (2.1)',
       fsrs: { recognition: { reps: i }, spelling: { reps: 2 } }
     }));
-    let payload = { words };
-    await page.route('**/Nl_vocab_trainer.json*', route => {
-      if (route.request().method() === 'PUT') payload = route.request().postDataJSON();
-      return route.fulfill({ json: payload });
-    });
+    seed(page,'Nl_vocab_trainer',{words});
     await page.locator('#btn-pull-all').click();
     await expect(page.locator('#badge-nl-ru')).toHaveText('(274)');
     await page.locator('[data-tab="nl-ru"]').click();
     await expect(page.getByRole('cell', { name: '1 Mond (2.1)', exact: true })).toHaveCount(274);
-    await page.locator('#btn-push-tab').click();
-    await expect(page.locator('#conn-status')).toContainText('сохранён');
-    expect(payload.words).toMatchObject(words);
     await page.locator('#table-body [data-action="edit"]').first().click();
     await expect(page.locator('#f-lesson')).toHaveValue('1 Mond (2.1)');
     await page.locator('#f-lesson').selectOption('');
     await page.locator('#edit-form button[type=submit]').click();
-    await page.locator('#btn-push-tab').click();
-    await expect(page.locator('#conn-status')).toContainText('сохранён');
-    await page.locator('#btn-pull-all').click();
-    await expect(page.locator('#conn-status')).toContainText('Загружено');
-    await expect(page.locator('#dirty-indicator')).toBeHidden();
-    await expect(page.getByRole('cell', { name: '1 Mond (2.1)', exact: true })).toHaveCount(273);
+    await expect(page.locator('#f-lesson:invalid')).toBeVisible();
+    await page.locator('#btn-cancel-modal').click();
+    await expect(page.getByRole('cell',{name:'1 Mond (2.1)',exact:true})).toHaveCount(274);
     await page.locator('#btn-add-row').click();
     await expect(page.locator('#f-lesson')).toHaveValue('');
   });
@@ -78,7 +94,7 @@ test.describe('dictionary UI/E2E', () => {
   test('общий список из 24 уроков, перенос старых названий и выбор урока без заданий', async ({ page }) => {
     const titles = ['Mond', 'Schrif'].flatMap(track =>
       Array.from({ length: 12 }, (_, i) => `${i + 1} ${track} (2.1)`));
-    await expect(page.locator('#conn-status')).toContainText('Загружено');
+    await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
     await page.locator('[data-tab="nl-ru"]').click();
     await page.locator('#table-body [data-action="edit"]').first().click();
     await expect(page.locator('select#f-lesson option')).toHaveText(['Без урока', ...titles]);
@@ -112,14 +128,14 @@ test.describe('dictionary UI/E2E', () => {
     await page.locator('#f-source').selectOption('12 Mond (2.1)');
     await page.locator('#edit-form button[type=submit]').click();
     await expect(page.locator('#table-body tr')).toHaveText([/Тема 5/]);
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dict_table_utility_v2')).data['sentences-nl']);
+    const saved = await page.evaluate(() => state.data['sentences-nl']);
     expect(saved.map(item => item.source)).toEqual([
-      '12 Mond (2.1)', undefined, '4 Schrif (2.1)', '4 Mond (2.1)', '6 Mond (2.1)', '3 Schrif (2.1)'
+      '12 Mond (2.1)', 'Базовые конструкции', '4 Schrif (2.1)', '4 Mond (2.1)', '6 Mond (2.1)', '3 Schrif (2.1)'
     ]);
   });
 
   test('кнопка пополнения: чужой раздел и одни дубли не меняют вкладку', async ({ page }) => {
-    await expect(page.locator('#conn-status')).toContainText('Загружено');
+    await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
     await page.locator('[data-tab="en-ru"]').click();
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
@@ -134,13 +150,13 @@ test.describe('dictionary UI/E2E', () => {
   });
 
   test('пополнение слов и глаголов сохраняет записи и FSRS, пропускает повторы', async ({ page }) => {
-    await expect(page.locator('#conn-status')).toContainText('Загружено');
+    await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
     for (const tab of ['en-ru', 'nl-ru', 'fr-ru', 'irr-en', 'irr-nl', 'irr-fr']) {
       await page.locator(`[data-tab="${tab}"]`).click();
-      const readTab = () => page.evaluate(key => JSON.parse(localStorage.getItem('dict_table_utility_v2')).data[key], tab);
+      const readTab = () => page.evaluate(key => state.data[key], tab);
       const before = await readTab();
       const field = tab.startsWith('irr-') ? 'lemma' : 'word';
-      const addition = { [field]: 'read', ru: 'читать', fsrs: { recognition: { reps: 4 } } };
+      const addition = { [field]: field==='lemma'?'speak':'read', ru: 'читать',lesson:'1 Mond (2.1)' };
       const items = [
         { ...before[0], ru: 'другой перевод', fsrs: { recognition: { reps: 20 } } },
         { [field]: before[0][field], ru: before[0].ru },
@@ -150,18 +166,18 @@ test.describe('dictionary UI/E2E', () => {
       await page.setInputFiles('#file-append-json', file);
       await expect(page.locator('#total-count')).toHaveText(String(before.length + 1));
       await expect(page.locator('#import-status')).toContainText('Добавлено: 1');
-      await expect(page.locator('#dirty-indicator')).toBeVisible();
+      await expect(page.locator('#dirty-indicator')).toBeHidden();
       const after = await readTab();
       expect(after.slice(0, -1)).toEqual(before);
-      expect(after.at(-1)).toMatchObject(addition);
+      expect(after.at(-1)).toMatchObject({[field]:addition[field],ru:'читать'});
       await page.setInputFiles('#file-append-json', file);
       await expect(page.locator('#import-status')).toContainText('Добавлено: 0');
       expect(await readTab()).toEqual(after);
     }
   });
 
-  test('пополнение предложений проверяет весь файл, обычный импорт по-прежнему заменяет список', async ({ page }) => {
-    await expect(page.locator('#conn-status')).toContainText('Загружено');
+  test('пополнение предложений проверяет весь файл, обычный импорт не удаляет другие записи', async ({ page }) => {
+    await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
     await page.locator('[data-tab="sentences-nl"]').click();
     const task = { prompt: 'Я читаю.', answers: ['Ik lees.'], hint: '' };
     const first = { build: task, write: task };
@@ -175,16 +191,15 @@ test.describe('dictionary UI/E2E', () => {
     await expect(page.locator('#import-status')).toContainText('Добавлено: 1');
     await expect(page.locator('#table-body tr')).toHaveText([/Я читаю/, /Он читает/]);
     await page.setInputFiles('#file-import', jsonFile([second]));
-    await expect(page.locator('#table-body tr')).toHaveText([/Он читает/]);
+    await expect(page.locator('#table-body tr')).toHaveCount(3);
   });
 
   test('локальный кэш и pull/push backend', async ({ page }) => {
     await page.locator('#search-input').fill('apple');
-    await page.reload();
+    await openApp(page);
     await expect(page.locator('#search-input')).toHaveValue('');
     await page.locator('#btn-pull-all').click();
-    await expect(page.locator('#conn-status')).toContainText(/Загружено|подключ|Firebase/i);
-    await page.locator('#btn-push-tab').click();
-    await expect(page.locator('#conn-status')).toContainText(/Сохранено|Firebase|ошибка/i);
+    await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
+    await expect(page.locator('#btn-push-tab')).toHaveCount(0);
   });
 });

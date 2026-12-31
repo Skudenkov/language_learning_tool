@@ -6,7 +6,7 @@ const {
   renderVoiceControls,
   bindSpeechEvents
 } = (() => {
-  let autoAdvanceTimer = null;
+  let autoAdvanceTimer = null, activePoll = null, advanceGeneration=0;
 
   function sanitizeTextForSpeech(rawText, options = {}) {
     const stripped = stripMarkup(rawText, options);
@@ -15,6 +15,9 @@ const {
   }
 
   function clearAutoAdvance() {
+    advanceGeneration++;
+    if(activePoll!==null)clearInterval(activePoll);
+    activePoll=null;
     if (autoAdvanceTimer !== null) {
       clearTimeout(autoAdvanceTimer);
       autoAdvanceTimer = null;
@@ -91,12 +94,13 @@ const {
 
   function scheduleAdvanceAfterSpeech(speechText, langCode = state.lang, markupOptions = {}) {
     clearAutoAdvance();
+    const generation=advanceGeneration;
     let speechEnded = false;
     let timerStarted = false;
     let pollInterval = null;
 
     const startPostSpeechDelay = () => {
-      if (timerStarted) return;
+      if (timerStarted || generation!==advanceGeneration) return;
       timerStarted = true;
       if (pollInterval !== null) {
         clearInterval(pollInterval);
@@ -121,7 +125,7 @@ const {
     }
 
     const startedAt = Date.now();
-    pollInterval = setInterval(() => {
+    if(!speechEnded)activePoll=pollInterval=setInterval(() => {
       if (speechEnded || timerStarted) {
         clearInterval(pollInterval);
         pollInterval = null;

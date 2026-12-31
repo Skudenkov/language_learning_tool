@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && !root.child('control').exists() && root.child('members').child($uid).child('active').val() !== false",
+        ".write": "auth != null && auth.uid === $uid && !root.child('control').exists() && root.child('members').child($uid).child('active').val() !== false"
+      }
+    },
+    "members": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "control": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('active').val() === true"
+    }
+  }
+}

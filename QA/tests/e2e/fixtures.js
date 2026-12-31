@@ -1,3 +1,5 @@
+import {backend} from './backend-v2.js';
+export {seed,login,openApp} from './backend-v2.js';
 import { writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { test as base, expect } from '@playwright/test';
@@ -42,39 +44,10 @@ export const test = base.extend({
   }, { auto: true }],
 
   mockBackend: async ({ page }, use) => {
-    await page.addInitScript(() => {
-      const email = 'learner@example.invalid';
-      const password = 'mock-backend-only';
-      const settings = {
-        dict_table_utility_v2: { email, password },
-        language_learning_trainer_preferences_v1: { firebaseEmail: email, firebasePassword: password },
-        'irreguliere-verba-connection': { email, password }
-      };
-      for (const [key, credentials] of Object.entries(settings)) {
-        const saved = JSON.parse(localStorage.getItem(key) || '{}');
-        localStorage.setItem(key, JSON.stringify({ ...credentials, ...saved }));
-      }
-    });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/*', async (route) => {
-      const url = route.request().url();
-      if (url.includes('identitytoolkit.googleapis.com')) {
-        await route.fulfill({ json: { idToken: 'test-token', localId: 'test-user', expiresIn: '3600' } }); return;
-      }
-      if (url.includes('firebaseio.com') || url.includes('firebasedatabase.app')) {
-        if (url.includes('/Sentence_tasks_nl.json')) {
-          await route.fulfill({ contentType: 'application/json', body: 'null', headers: { ETag: '"empty"' } });
-          return;
-        }
-        const node = ['En_vocab_trainer', 'Nl_vocab_trainer', 'Fr_vocab_trainer', 'Irregular_verbs_en', 'Irregular_verbs_nl', 'Irregular_verbs_fr'].find((name) => url.includes(`/${name}.json`));
-        const payload = node?.endsWith('_vocab_trainer') ? vocab : node === 'Irregular_verbs_nl' ? nlVerbs : node?.startsWith('Irregular_verbs_') ? verbs : { words: [] };
-        await route.fulfill({ json: payload }); return;
-      }
-      if (url.startsWith('http://127.0.0.1:4173')) { await route.continue(); return; }
-      await route.abort();
-    });
-    await use(page);
+    const mock=await backend(page,{vocab,verbs,nlVerbs});
+    await use(mock);
     expect(errors, 'Unhandled browser errors').toEqual([]);
   }
 });

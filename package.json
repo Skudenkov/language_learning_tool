@@ -6,10 +6,14 @@
     "test": "vitest run --config QA/vitest.config.js",
     "test:watch": "vitest --config QA/vitest.config.js",
     "test:e2e": "playwright test --config QA/playwright.config.js",
-    "test:coverage": "node QA/coverage.mjs"
+    "test:coverage": "node QA/coverage.mjs",
+    "rules:build": "node scripts/build-rules.mjs",
+    "test:rules": "npm run rules:build && PATH=\"$PWD/node_modules/.jdk25/Contents/Home/bin:$PATH\" firebase emulators:exec --only auth,database --project demo-learning \"node QA/rules.mjs\"",
+    "test:migration": "npm run rules:build && PATH=\"$PWD/node_modules/.jdk25/Contents/Home/bin:$PATH\" firebase emulators:exec --only auth,database --project demo-learning \"node QA/migration.mjs\""
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "firebase-tools": "^16.0.1",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-instrument": "^6.0.3",
     "istanbul-lib-report": "^3.0.1",

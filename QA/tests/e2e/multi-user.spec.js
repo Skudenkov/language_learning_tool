@@ -1,0 +1,214 @@
+import {test,expect,openApp,login,seed} from './fixtures.js';
+
+test('MU-12/13: 19 answers survive logout; five atomic writes for 100 answers',async({page,mockBackend})=>{
+  const writes=()=>mockBackend.requests.filter(r=>r.method==='PATCH' && r.path.endsWith('/learning'));
+  await openApp(page,'/trainer.html');
+  const cold=mockBackend.requests.splice(0);
+  const bytes=async()=>[await page.evaluate(()=>new Promise(resolve=>{
+    const req=Account.repo.db.transaction('records').objectStore('records').getAll();
+    req.onsuccess=()=>resolve(new TextEncoder().encode(JSON.stringify(req.result)).length);
+  })),Buffer.byteLength(JSON.stringify(mockBackend.dataset.users.learner.learning))];
+  const before=await bytes();
+  await page.locator('#btn-dont-know').click();
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+  async function answer(n) {
+    await page.evaluate(async n=>{
+      for(let i=0;i<n;i++) {
+        const lang=i%2?'fr':'en',card=Account.repo.view(lang).vocab[0];
+        await Account.repo.record({eventId:CourseCatalog.id('E'),presentationId:CourseCatalog.id('P'),lang,
+          mode:'en-ru',sessionKind:'normal',entityId:card.entityId,entityVersion:1,occurredAt:Date.now()+i,
+          schedulerVersion:1,requestRetention:0.9,effects:{[card.targets.recognition]:{rating:3,correct:true}}});
+      }
+      await Account.repo.flush();
+    },n);
+  }
+  await answer(18);
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('#mu-logout').click();
+  await login(page,'other');
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 0');
+  mockBackend.requests.length=0;
+  await openApp(page);
+  const warm=mockBackend.requests.splice(0);
+  expect(warm.filter(r=>r.path.includes('/catalog/lexemes'))).toHaveLength(0);
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 19');
+  expect(writes()).toHaveLength(0);
+  await answer(81);
+  await expect.poll(()=>writes().length).toBe(5);
+  for(const {body} of writes())expect(Object.keys(body['batches/'+body.head.batchId].answers)).toHaveLength(20);
+  const metrics=list=>[list.length,list.reduce((a,b)=>a+b.bytes,0)];
+  console.log('IndexedDB and RTDB JSON growth',(await bytes()).map((n,i)=>n-before[i]));
+  console.log('requests/json bytes: cold, warm, progress',metrics(cold),metrics(warm),metrics(writes()));
+});
+
+test('MU-04/07: choose track and sit one lesson once',async({page,mockBackend})=>{
+  delete mockBackend.dataset.users.learner.positions;
+  seed(page,'Nl_vocab_trainer',{words:[{word:'de kat',ru:'кошка',lesson:'1 Mond (2.1)'},{word:'de hond',ru:'собака',lesson:'2 Mond (2.1)'}]});
+  await openApp(page,'/trainer.html');
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-lang=nl]').click();
+  await expect(page.locator('#exam-start')).toBeDisabled();
+  await page.locator('#position-Mond').selectOption('M21_01');
+  await expect(page.locator('#exam-start')).toBeEnabled();
+  await page.locator('#exam-start').click();
+  await expect(page.locator('#prompt-main')).toHaveText('de kat');
+  await page.locator('#btn-dont-know').click();
+  await expect(page.locator('#status-banner')).toContainText('кошка');
+  await page.locator('#btn-next').click();
+  await expect(page.locator('#exam-result')).toBeVisible();
+  await page.locator('#exam-exit').click();
+  expect(mockBackend.dataset.users.learner.positions.nl.Mond.lessonId).toBe('M21_01');
+});
+
+test('MU-06/09: author draft → moderation → published EN without personal fields',async({page,mockBackend})=>{
+  await openApp(page,'/Dictionary%20app.html');
+  await page.locator('[data-tab=en-ru]').click();
+  await page.locator('#btn-add-row').click();
+  await page.locator('#f-word').fill('garden');
+  await page.locator('#f-ru').fill('сад');
+  await page.locator('#edit-form [type=submit]').click();
+  await page.getByText('Мои заявки и черновики').click();
+  await page.locator('#my-items summary').first().click();
+  await page.getByText('Отправить на проверку').click();
+  await expect(page.locator('#my-items')).toContainText('pending');
+  await openApp(page,'/Dictionary%20app.html','teacher');
+  await page.locator('#inbox > summary').click();
+  await page.locator('#inbox-items summary').click();
+  await page.getByText('Одобрить',{exact:true}).click();
+  await expect(page.locator('#inbox-count')).toHaveText('0');
+  const catalog=mockBackend.dataset.languages.en.catalog;
+  expect(JSON.stringify(catalog)).toContain('garden');
+  expect(JSON.stringify(catalog)).not.toMatch(/flagged|fsrs/);
+  await openApp(page,'/trainer.html','other');
+  expect(await page.evaluate(()=>getActiveVocab().map(v=>v.word))).toContain('garden');
+});
+
+test('MU-17: table shares course visibility and no stored password',async({page,mockBackend})=>{
+  await openApp(page,'/Irreguliere%20verba.html');
+  await expect(page.locator('#rows')).toContainText('komen');
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('mock-credentials');
+});
+
+async function events(tab,start,count) {
+  return tab.evaluate(async({start,count})=>{
+    const r=Account.repo,c=r.view('en').vocab[0];
+    for(let i=start;i<start+count;i++)await r.record({eventId:'E_'+i,presentationId:'P_'+i,lang:'en',mode:'en-ru',sessionKind:'normal',entityId:c.entityId,
+      entityVersion:1,occurredAt:1800000000000+i*60000,schedulerVersion:1,requestRetention:0.9,effects:{[c.targets.recognition]:{rating:i%3===0?1:3,correct:i%3!==0}}});
+    await r.flush();
+  },{start,count});
+}
+test('MU-13: parallel tabs, independent device, stale revision, late replay',async({page,context,mockBackend})=>{
+  const tab=await context.newPage(),device=await context.newPage();
+  await mockBackend.attach(tab);await mockBackend.attach(device);
+  await device.addInitScript(()=>{
+    const open=indexedDB.open.bind(indexedDB);
+    indexedDB.open=(name,version)=>open('second-device:'+name,version);
+  });
+  await Promise.all([page,tab,device].map(p=>openApp(p,'/trainer.html')));
+  await Promise.all([events(page,20,10),events(tab,30,10)]);
+  const h=mockBackend.dataset.users.learner.learning;
+  expect(h.head.rev).toBe(1);
+  await events(device,0,20);
+  expect(h.head.rev).toBe(2);
+  expect(Object.keys(h.eventIds)).toHaveLength(40);
+  const projected=await page.evaluate(async()=>{
+    const r=Account.repo;
+    await r.refresh();
+    const card=r.view('en').vocab[0],key=card.targets.recognition;
+    const batches=await r.request(r.learning+'/batches');
+    const events=Object.values(batches).flatMap(b=>Object.values(b.answers));
+    return [card.fsrs.recognition,Learning.project({},events,{},r.catalog.en.head.rev)[key]];
+  });
+  expect(projected[0]).toEqual({...projected[1],rev:2});
+});
+
+test('MU-10: offline edit survives reload; optimistic conflict requires comparison',async({page,mockBackend})=>{
+  await openApp(page,'/trainer.html');
+  mockBackend.offline=true;
+  await page.evaluate(()=>Account.repo.flag('en','w1',true).catch(()=>{}));
+  mockBackend.offline=false;
+  mockBackend.dataset.users.learner.flags.en={w1:{value:false,version:1,updatedAt:1}};
+  await openApp(page);
+  await expect(page.locator('#mu-status')).toContainText('Конфликт версий');
+  expect(mockBackend.dataset.users.learner.flags.en.w1.value).toBe(false);
+  page.once('dialog',d=>d.accept());
+  await page.evaluate(()=>Account.repo.retryWrites(true));
+  expect(mockBackend.dataset.users.learner.flags.en.w1).toMatchObject({value:true,version:2});
+});
+
+test('MU-10: merge keeps queued answers and combines flags only until explicit removal',async({page,mockBackend})=>{
+  const c=mockBackend.dataset.languages.en.catalog;
+  const [from,to]=['w1','w2'].map(k=>'sense:'+Object.keys(c.lexemes[k].senses)[0]+':recognition');
+  mockBackend.dataset.users.learner.flags.en={w1:{value:true,version:1}};
+  await openApp(page,'/trainer.html');
+  await events(page,0,1);
+  c.lexemes.w1.state='archived';
+  c.aliases={lexemes:{w1:{kind:'lexemes',toId:'w2',rev:3}},targets:{[from]:{kind:'targets',toId:to,rev:3}}};
+  c.head.rev++;
+  c.changes={O_merge:{rev:c.head.rev,paths:{lexemes:{w1:true},aliases:{lexemes:true,targets:true}}}};
+  await page.evaluate(()=>Account.repo.refresh());
+  const main=()=>page.evaluate(()=>Account.repo.view('en').vocab.find(v=>v.entityId==='w2'));
+  expect(await main()).toMatchObject({flagged:true,fsrs:{recognition:{reps:1}}});
+  await page.evaluate(()=>Account.repo.flag('en','w2',false));
+  await events(page,1,19);
+  await openApp(page);
+  expect(await main()).toMatchObject({flagged:false,fsrs:{recognition:{reps:20}}});
+  expect(mockBackend.dataset.users.learner.learning.progress.en[to].reps).toBe(20);
+});
+test('MU-07: control ignores difficult-only filter, includes future and overdue exactly once',async({page,mockBackend})=>{
+  const now=Date.now();
+  seed(page,'Nl_vocab_trainer',[0,now-2000,now+86400000,0].map((due,i)=>({
+    word:'woord '+i,ru:'слово '+i,lesson:(i===3?2:1)+' Mond (2.1)',
+    ...due && {fsrs:{recognition:{status:'review',reps:2,due,lastReview:now-86400000,difficulty:3,stability:4,lapses:0}}}
+  })));
+  await openApp(page,'/trainer.html');
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('[data-lang=nl]').click();
+  await page.locator('#btn-open-settings').click();
+  await page.locator('#category-list button').filter({hasText:'Сложные'}).click();
+  await page.locator('#btn-settings-back').click();
+  await page.locator('#btn-open-drawer').click();
+  await page.locator('#exam-lesson').selectOption('M21_01');
+  await page.locator('#exam-start').click();
+  const shown=[];
+  for(let i=0;i<3;i++) {
+    shown.push(await page.locator('#prompt-main').innerText());
+    await page.locator('#btn-dont-know').click();
+    await expect(page.locator('#mu-status')).toContainText('Ожидают: '+(i+1));
+    await page.locator('#btn-next').click();
+  }
+  expect(shown.sort()).toEqual(['woord 0','woord 1','woord 2']);
+  await expect(page.locator('#exam-score')).toContainText('0 из 3');
+  await page.locator('#exam-exit').click();
+  expect(await page.evaluate(()=>state.category)).toContain('Сложные');
+  expect(await page.evaluate(()=>Account.repo.queue.events.every(e=>e.sessionKind==='control'))).toBe(true);
+});
+
+test('MU-17: owner-confirmed browser transfer, no credentials, no repeated import',async({page,mockBackend})=>{
+  await openApp(page,'/Dictionary%20app.html');
+  const projectId=await page.evaluate(()=>FirebaseClient.project.projectId);
+  const c=mockBackend.dataset.languages.en.catalog;
+  const target='sense:'+Object.keys(c.lexemes.w1.senses)[0]+':recognition';
+  const data={projectId,datasetId:'test',importId:'I_test',ownerUid:'other',
+    settings:{trainer:{autoplay:false,firebasePassword:'obsolete'}},
+    edits:[{tab:'en-ru',entityId:'L_transfer',row:{word:'plum',ru:'слива',fsrs:{reps:100}}}],
+    targets:{en:{old:target}},events:[{eventId:'E_local',presentationId:'P_local',lang:'en',mode:'en-ru',sessionKind:'normal',entityId:'w1',
+      entityVersion:1,occurredAt:1800000000000,schedulerVersion:1,requestRetention:0.9,effects:{old:{rating:3,correct:true}}}]};
+  const upload=()=>page.locator('#legacy-owner-file').setInputFiles({name:'owner.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+  await upload();
+  await expect(page.locator('#conn-status')).toContainText('владелец');
+  expect(mockBackend.dataset.users.learner.drafts).toBeUndefined();
+  data.ownerUid='learner';
+  page.once('dialog',d=>d.accept());
+  await upload();
+  await expect(page.locator('#conn-status')).toContainText('перенесены');
+  const user=mockBackend.dataset.users.learner;
+  expect(JSON.stringify(user.settings)).not.toContain('obsolete');
+  expect(JSON.stringify(user.drafts)).not.toContain('fsrs');
+  expect(user.drafts.en.L_transfer.version).toBe(1);
+  await upload();
+  await expect(page.locator('#conn-status')).toContainText('уже завершён');
+  await openApp(page,'/trainer.html');
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+  expect(await page.evaluate(()=>Account.repo.queue.events[0].eventId)).toBe('E_local');
+});

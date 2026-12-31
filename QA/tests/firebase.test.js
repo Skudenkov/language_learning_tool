@@ -6,10 +6,25 @@ function client() {
   const fetch = vi.fn();
   const window = {};
   vm.runInContext(readFileSync(new URL('../../js/shared/firebase-client.js', import.meta.url), 'utf8'),
-    vm.createContext({ window, fetch }));
+    vm.createContext({ window, fetch, URLSearchParams }));
   return { ...window.FirebaseClient, fetch };
 }
 const credentials = { email: ' user@example.invalid ', apiKey: 'a+b', password: ' pass ' };
+
+test('RTDB: conditional writes keep If-Match without print=silent', async () => {
+  const { fetch, connect } = client();
+  fetch.mockResolvedValueOnce(Response.json({ localId: 'owner', idToken: 'token' }))
+    .mockResolvedValueOnce(Response.json({ version: 2 }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  const api = await connect(credentials.email, credentials.password, new AbortController().signal);
+  const put = { method: 'PUT', body: { version: 2 } };
+  await expect(api.request('item', { ...put, etag: '"v1"' })).resolves.toEqual(put.body);
+  const [url, options] = fetch.mock.calls[1];
+  expect(options.headers['If-Match']).toBe('"v1"');
+  expect(new URL(url).searchParams.has('print')).toBe(false);
+  await expect(api.request('item', put)).resolves.toBeNull();
+  expect(new URL(fetch.mock.calls[2][0]).searchParams.get('print')).toBe('silent');
+});
 
 test('reuse a valid token, refresh inside the 30s margin and on force', async () => {
   const { fetch, signInWithPassword } = client();

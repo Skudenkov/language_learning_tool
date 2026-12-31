@@ -7,21 +7,30 @@ const {
   handleInputAnswer,
   renderVocabularyPrompt
 } = (() => {
-  function getFilteredCards(nowMs = Date.now(), track = getFsrsTrackForMode(state.mode)) {
-    const vocab = state.lang !== 'nl' ? getActiveVocab() : getActiveVocab().filter(card => {
+  function getFilteredCards(nowMs = Date.now(), track = getFsrsTrackForMode(state.mode), category = state.category) {
+    const vocab = state.lang !== 'nl' ? [...getActiveVocab()] : getActiveVocab().filter(card => {
       const { text, example } = readNlCard(card);
       return text && (state.mode !== 'context' || example);
     });
-    if (state.category === 'К повтору сейчас') {
+    if(track==='spelling') {
+      const seen=new Set();
+      for(let i=vocab.length-1;i>=0;i--) {
+        const key=vocab[i].targets?.spelling;
+        if(key && seen.has(key))vocab.splice(i,1);
+        if(key)seen.add(key);
+      }
+    }
+    if(state.exam)return [...vocab];
+    if (category === 'К повтору сейчас') {
       return vocab.filter((c) => isCardDue(c, nowMs, track));
     }
-    if (state.category === 'Сложные (FSRS)') {
+    if (category === 'Сложные (FSRS)') {
       return vocab
         .filter((c) => isCardDifficult(c, track))
         .sort((a, b) => (getEntityFsrsContour(b, track).difficulty || 0) - (getEntityFsrsContour(a, track).difficulty || 0));
     }
-    if (TOPIC_CATEGORIES.includes(state.category)) {
-      return vocab.filter((c) => c.category === state.category);
+    if (TOPIC_CATEGORIES.includes(category)) {
+      return vocab.filter((c) => c.category === category);
     }
     return [...vocab];
   }
@@ -31,6 +40,7 @@ const {
     const track = getFsrsTrackForMode(state.mode);
     const pool = getFilteredCards(now, track);
 
+    if(state.exam)return shuffleArray(pool);
     if (state.practiceAhead) {
       return pool
         .filter((c) => {
@@ -78,7 +88,7 @@ const {
       return { kind: 'input', card, mode, expectedText: word, speechText: card.word };
     }
 
-    const others = getActiveVocab().filter(c => c.id !== card.id && (!nl || wordOf(c)));
+    const others = getFilteredCards().filter(c => c.id !== card.id && wordOf(c) !== word && c.ru !== card.ru && (!nl || wordOf(c)));
     const choices = shuffleArray([card, ...shuffleArray(others).slice(0, 3)]);
     const task = {
       kind: 'choices', card, speechText: card.word,
@@ -97,15 +107,16 @@ const {
     return task;
   }
 
-  function handleChoiceAnswer(chosenOption, buttonEl) {
+  async function handleChoiceAnswer(chosenOption, buttonEl) {
     if (state.answered || !state.currentTask || !state.currentItem) return;
-    state.answered = true;
+
 
     const card = state.currentItem;
     const isCorrect = normalizeAnswer(chosenOption) === normalizeAnswer(state.currentTask.correctText);
     state.lastAnswerCorrect = isCorrect;
 
-    applyFsrsReviewToCard(card, isCorrect);
+    if(!await gradeSingle(card,isCorrect))return;
+    state.answered=true;
 
     document.querySelectorAll('#choices-container button').forEach((btn) => {
       btn.disabled = true;
@@ -137,7 +148,7 @@ const {
     }
   }
 
-  function handleInputAnswer() {
+  async function handleInputAnswer() {
     if (state.answered || !state.currentTask || !state.currentItem) return;
     const inputEl = document.getElementById('answer-input');
     if (!inputEl) return;
@@ -145,13 +156,14 @@ const {
     const userVal = inputEl.value.trim();
     if (!userVal) return;
 
-    state.answered = true;
+
     const card = state.currentItem;
     const expected = state.currentTask.expectedText;
     const isCorrect = normalizeAnswer(userVal) === normalizeAnswer(expected);
     state.lastAnswerCorrect = isCorrect;
 
-    applyFsrsReviewToCard(card, isCorrect);
+    if(!await gradeSingle(card,isCorrect))return;
+    state.answered=true;
 
     inputEl.disabled = true;
     const statusEl = document.getElementById('status-banner');
@@ -201,6 +213,7 @@ const {
         if (mainEl) mainEl.textContent = card.word;
         if (subEl) subEl.textContent = card.example || '';
       }
+      if(card.cue && subEl)subEl.append(' · '+card.cue);
     } else if (state.mode === 'ru-en') {
       if (mainEl) mainEl.textContent = card.ru;
       if (subEl) subEl.textContent = card.exampleRu || '';

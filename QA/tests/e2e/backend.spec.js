@@ -1,114 +1,91 @@
-import { test, expect } from './fixtures.js';
+import { test, expect, openApp, login } from './fixtures.js';
 
-test('user records, legacy arrays and root fallback survive partial network failures', async ({ page, mockBackend }) => {
-  await page.route(/\/(En_vocab_trainer|Irregular_verbs_en|Nl_vocab_trainer|Irregular_verbs_nl|Fr_vocab_trainer|Irregular_verbs_fr)\.json/, route => {
-    const url = new URL(route.request().url());
-    const user = url.pathname.includes('/users/');
-    const json = data => route.fulfill({ json: data });
-    switch (url.pathname.split('/').pop()) {
-      case 'En_vocab_trainer.json': return json({ lang: 'en', meta: {}, a: { word: 'one' }, b: { id: 'keep', word: 'two' } });
-      case 'Irregular_verbs_en.json': return user ? route.abort() : json([null, 'skip', { lemma: 'go' }]);
-      case 'Nl_vocab_trainer.json': return user ? route.abort() : json({ cards: [null, { word: 'huis' }] });
-      case 'Irregular_verbs_nl.json': return route.fulfill({ body: 'invalid' });
-      case 'Fr_vocab_trainer.json': return route.fulfill({ body: 'invalid' });
-      default: return route.abort();
-    }
-  });
+test('MU-01: successful Auth followed by an RTDB rules denial identifies the blocked step',async({page,mockBackend})=>{
+  await page.route('**/members/learner.json*',r=>r.fulfill({status:401,json:{error:'Permission denied'}}));
   await page.goto('/trainer.html');
-  await expect(page.locator('#fb-sync-status')).toContainText('Загружено');
-  expect(await page.evaluate(() => [state.vocabByLang, state.irregularByLang])).toMatchObject([
-    { en: [{ word: 'one', id: 'a' }, { word: 'two', id: 'keep' }], nl: [{ word: 'huis' }], fr: [] },
-    { en: [{ lemma: 'go' }], nl: [], fr: [] }
-  ]);
+  await page.locator('#auth-email').fill('learner@example.invalid');
+  await page.locator('#auth-password').fill('mock');
+  await page.locator('#btn-auth-submit').click();
+  await expect(page.locator('#auth-error')).toContainText('проверить членство в группе (HTTP 401)');
+  await expect(page.locator('#auth-password')).toHaveValue('');
+  expect(mockBackend.requests).toHaveLength(0);
 });
 
-test('failed PATCH keeps the flag for retry, success clears it; missing records are never overwritten', async ({ page, mockBackend }) => {
+test('MU-01: no membership, no fallback to root or cached credentials',async({page,mockBackend})=>{
+  mockBackend.tree.members.learner.active=false;
+  await page.addInitScript(()=>localStorage.setItem('language_learning_trainer_preferences_v1',JSON.stringify({backendUrl:'https://example.invalid',firebasePassword:'obsolete',custom:123})));
   await page.goto('/trainer.html');
-  const status = page.locator('#fb-sync-status');
-  await expect(status).toContainText('Загружено');
-  const patches = [];
-  let data = { w1: { word: 'apple' } };
-  await page.route('**/En_vocab_trainer.json*', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: data });
-    patches.push(route.request().postDataJSON());
-    return route.fulfill({ status: patches.length === 1 ? 503 : 200, json: {} });
-  });
-  const sync = () => page.evaluate(() => syncFsrsMetricsToBackend([{ lang: 'en', kind: 'vocab', item: state.vocabByLang.en[0] }]));
-  await page.evaluate(() => { pendingFlags.add(state.vocabByLang.en[0]); });
-  await sync();
-  await expect(status).toContainText('HTTP 503');
-  await sync();
-  await expect(status).toContainText('сохранены');
-  data = [{ id: 'w1' }];
-  await sync();
-  data = { cards: [{ id: 'different' }] };
-  await sync();
-  const fsrs = await page.evaluate(() => state.vocabByLang.en[0].fsrs);
-  expect(patches).toEqual([{ "w1/fsrs": fsrs, "w1/flagged": true }, { "w1/fsrs": fsrs, "w1/flagged": true }, { "0/fsrs": fsrs }]);
+  await expect(page.locator('#auth-password')).toHaveValue('');
+  await page.locator('#auth-email').fill('learner@example.invalid');
+  await page.locator('#auth-password').fill('mock');
+  await page.locator('#btn-auth-submit').click();
+  await expect(page.locator('#auth-error')).toContainText('закрыт');
+  expect(mockBackend.requests.map(r=>r.path)).toEqual(['members/learner']);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('language_learning_trainer_preferences_v1')))).toEqual({custom:123});
 });
 
-test('connection settings invalidate auth, show errors and recover after correcting credentials', async ({ page, mockBackend }) => {
-  await page.goto('/trainer.html');
-  const status = page.locator('#fb-sync-status');
-  await expect(status).toContainText('Загружено');
-  await page.locator('#btn-open-drawer').click();
-  await page.locator('#btn-open-settings').click();
-  await page.locator('#btn-toggle-fsrs-panel').click();
-  async function change(id, value) {
-    await page.locator('#fb-' + id).fill(value);
-    await page.locator('#fb-' + id).blur();
-  }
-  const pull = page.locator('#btn-fb-pull');
-  await change('url', '');
-  for (const id of ['btn-fb-pull', 'btn-fb-push']) {
-    await page.locator('#' + id).click();
-    await expect(status).toHaveText('Укажите Database URL.');
-  }
-  await change('url', 'https://mock.firebaseio.com/');
-  await change('api-key', 'changed');
-  await change('email', 'new@example.invalid');
-  await change('password', '');
-  await pull.click();
-  await expect(status).toContainText('Требуется авторизация');
-  await change('password', 'fake');
-  await page.route('**/accounts:signInWithPassword*', route => route.fulfill({ status: 403, json: { error: { message: 'DENIED' } } }), { times: 1 });
-  await pull.click();
-  await expect(status).toContainText('DENIED');
-  await pull.click();
-  await expect(status).toContainText('Загружено');
-  await page.locator('#btn-fb-push').click();
-  await expect(status).toContainText('сохранены');
+test('MU-03: disabling access hides loaded data; same UID regains local answers',async({page,mockBackend})=>{
+  await openApp(page,'/trainer.html');
+  await page.locator('#btn-dont-know').click();
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+  mockBackend.tree.members.learner.active=false;
+  await page.route('**/flags.json*',r=>r.fulfill({status:403,json:{}}),{times:1});
+  await page.locator('#btn-fb-pull').dispatchEvent('click');
+  await expect(page.locator('#auth-screen')).toBeVisible();
+  await expect(page.locator('#prompt-main')).not.toContainText('apple');
+  mockBackend.tree.members.learner.active=true;
+  await login(page);
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
 });
 
-test('invalid collections and denied reads: no speculative writes or duplicate sync', async ({ page, mockBackend }) => {
-  await page.goto('/trainer.html');
-  await expect(page.locator('#fb-sync-status')).toContainText('Загружено');
-  const requests = [];
-  await page.route(/firebaseio\.com|firebasedatabase\.app/, route => {
-    requests.push(route.request().method());
-    const url = route.request().url();
-    if (url.includes('En_vocab')) return route.fulfill({ status: 403, json: {} });
-    if (url.includes('Nl_vocab')) return route.fulfill({ json: 'invalid' });
-    if (url.includes('Fr_vocab')) return route.fulfill({ json: null });
-    return route.fulfill({ json: { meta: {}, invalid: 0 } });
+test('MU-13: lost HTTP confirmation; offline 45; no double review',async({page,mockBackend})=>{
+  await openApp(page,'/trainer.html');
+  mockBackend.offline=true;
+  await page.evaluate(async()=>{
+    const r=Account.repo,c=r.view('en').vocab[0];
+    for(let i=0;i<45;i++)await r.record({eventId:'E_'+i,presentationId:'P_'+i,lang:'en',mode:'en-ru',sessionKind:'normal',entityId:c.entityId,
+      entityVersion:1,occurredAt:Date.now()+i,schedulerVersion:1,requestRetention:0.9,effects:{[c.targets.recognition]:{rating:3,correct:true}}});
+    await r.flush();
   });
-  await page.evaluate(async () => {
-    const item = { id: 'missing', fsrs: {} };
-    await syncFsrsMetricsToBackend(['en', 'fr', 'nl', 'unknown'].map(lang => ({ item, lang, kind: 'vocab' })));
-    await syncFsrsMetricsToBackend();
-    await syncFsrsMetricsToBackend(null);
-    await Promise.all([pullFromBackend(), pullFromBackend()]);
-  });
-  expect(requests).toEqual(Array(15).fill('GET'));
-  expect(await page.evaluate(() => state.vocabByLang)).toEqual({ en: [], nl: [], fr: [] });
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 45');
+  mockBackend.offline=false;
+  mockBackend.loseConfirmation=true;
+  await page.evaluate(()=>Account.repo.flush());
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 45');
+  await openApp(page);
+  await expect(page.locator('#mu-status')).toContainText('Ожидают: 5');
+  const h=mockBackend.dataset.users.learner.learning;
+  expect(Object.keys(h.batches)).toHaveLength(2);
+  expect(Object.keys(h.eventIds)).toHaveLength(40);
+  expect(Object.values(h.progress.en)[0].reps).toBe(40);
+  expect(await page.evaluate(()=>Account.repo.view('en').vocab[0].fsrs.recognition.reps)).toBe(45);
 });
 
-test('offline user and root endpoints lead to an empty queue, not stale data', async ({ page, mockBackend }) => {
+test('MU-17: failed IndexedDB probe prevents training',async({page,mockBackend})=>{
+  await page.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:null}));
   await page.goto('/trainer.html');
-  await page.addStyleTag({ content: '.hidden { display:none !important }' });
-  await expect(page.locator('#choices-container button')).toHaveCount(4);
-  await page.route(/firebaseio\.com|firebasedatabase\.app/, route => route.abort());
-  await page.evaluate(() => pullFromBackend());
-  await expect(page.locator('#empty-state-view')).toBeVisible();
-  expect(await page.evaluate(() => state.backendSyncing)).toBe(false);
+  await page.locator('#auth-email').fill('learner@example.invalid');
+  await page.locator('#auth-password').fill('mock');
+  await page.locator('#btn-auth-submit').click();
+  await expect(page.locator('#auth-error')).toContainText('IndexedDB');
+  expect(mockBackend.requests.some(r=>r.method!=='GET')).toBe(false);
+});
+
+test('MU-11: single change downloads only one lexeme; visible question remains frozen',async({page,mockBackend})=>{
+  await openApp(page,'/trainer.html');
+  const [key,original]=await page.evaluate(()=>[state.currentItem.entityId,state.currentTask.correctText]);
+  mockBackend.requests.length=0;
+  const c=mockBackend.dataset.languages.en.catalog;
+  Object.values(c.lexemes[key].senses)[0].ru=['<b>исправлено</b>'];
+  c.head.rev++;
+  c.changes={O_1:{rev:c.head.rev,paths:{lexemes:{[key]:true}}}};
+  await page.evaluate(()=>pullFromBackend());
+  console.log('one change: requests/bytes',mockBackend.requests.length,mockBackend.requests.reduce((sum,r)=>sum+r.bytes,0));
+  expect(await page.evaluate(()=>state.currentTask.correctText)).toBe(original);
+  expect(mockBackend.requests.filter(r=>r.path.includes('/lexemes')).map(r=>r.path)).toEqual(['datasets/test/languages/en/catalog/lexemes/'+key]);
+  expect(mockBackend.requests.every(r=>r.method==='GET')).toBe(true);
+  await openApp(page,'/Dictionary%20app.html');
+  await page.locator('[data-tab=en-ru]').click();
+  await expect(page.locator('#table-body')).toContainText('<b>исправлено</b>');
+  await expect(page.locator('#table-body b')).toHaveCount(0);
 });

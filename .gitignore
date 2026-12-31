@@ -42,3 +42,12 @@ serviceAccountKey.json
 /playwright-report/
 /blob-report/
 /coverage/
+/.private/
+/private-data/
+/backups/
+/*export*.json
+/backup*.json
+/database.rules.json
+/database-debug.log*
+/ui-debug.log*
+/QA/*-debug.log

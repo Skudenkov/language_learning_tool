@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect } from './fixtures.js';
+import { test, expect, openApp,seed } from './fixtures.js';
 
 test.describe('интеграционный цикл словарь → тренажёр → FSRS → backend', () => {
   test('создать слово, экспортировать, открыть тренажёр и восстановить состояние', async ({ page, mockBackend }) => {
-    await page.goto('/Dictionary%20app.html');
+    seed(page,'En_vocab_trainer',[]);
+    await openApp(page,'/Dictionary%20app.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await page.locator('[data-tab="en-ru"]').click();
     await page.locator('#btn-add-row').click();
@@ -19,38 +20,33 @@ test.describe('интеграционный цикл словарь → трен
     const record = exported.words.find(w => w.word === 'integration-word');
     expect(record).toMatchObject({ ru: 'интеграционное слово' });
 
-    // A one-card backend makes the selected word deterministic across reloads.
-    await page.route('**/En_vocab_trainer.json*', route => {
-      if (route.request().method() === 'PATCH') {
-        record.fsrs = route.request().postDataJSON()['words/0/fsrs'];
-      }
-      return route.fulfill({ json: { words: [record] } });
-    });
-    await page.goto('/trainer.html');
+    expect(record).not.toHaveProperty('fsrs');
+    await openApp(page,'/trainer.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await page.locator('#btn-open-drawer').click();
     await page.locator('[data-mode=ru-en]').click();
     await page.locator('#btn-close-drawer').click();
     await expect(page.locator('#prompt-main')).toHaveText(record.ru);
-    const saved = page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().includes('En_vocab_trainer'));
     await page.locator('#choices-container').getByText('integration-word').click();
-    await saved;
-    expect(record.fsrs.recognition).toMatchObject({ reps: 1, lapses: 0 });
-    expect(record.fsrs.spelling.reps).toBe(0);
-    await page.reload();
+    await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+    const fsrs=await page.evaluate(()=>Account.repo.view('en').vocab[0].fsrs);
+    expect(fsrs.recognition).toMatchObject({reps:1,lapses:0});
+    expect(fsrs.spelling).toBeUndefined();
+    await openApp(page);
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await expect(page.locator('#empty-next-review-text')).toContainText('integration-word');
   });
 
   test('сохраняет настройки тренировки и восстанавливает их после reload', async ({ page, mockBackend }) => {
-    await page.goto('/trainer.html');
+    await openApp(page,'/trainer.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await page.locator('#btn-open-drawer').click();
     await page.locator('#btn-open-settings').click();
     await page.locator('#btn-toggle-fsrs-panel').click();
     await page.locator('#retention-slider').fill('95');
     await page.locator('#toggle-autoplay').uncheck();
-    await page.reload();
+    await expect.poll(()=>JSON.parse(mockBackend.dataset.users.learner.settings?.trainer?.value || '{}').autoplay).toBe(false);
+    await openApp(page);
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await page.locator('#btn-open-drawer').click();
     await page.locator('#btn-open-settings').click();

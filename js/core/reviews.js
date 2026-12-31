@@ -9,6 +9,7 @@ const {
   isCardDue,
   isCardDifficult,
   recordCycleAttempt,
+  computeRatingFromElapsed,
   applyFsrsReviewToCard,
   applyFsrsReviewToVerbForm
 } = (() => {
@@ -168,7 +169,6 @@ const {
 
     const poolIds = getFilteredCards(now, track).map((c) => c.id);
     recordCycleAttempt(card.id, poolIds, isCorrect);
-    syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'vocab', item: card }]);
     return rating;
   }
 
@@ -187,9 +187,6 @@ const {
         : [cycleItemId];
       recordCycleAttempt(cycleItemId, idsPool, isCorrect);
     }
-    if (shouldSync) {
-      syncFsrsMetricsToBackend([{ lang, kind: 'verb', item: verb }]);
-    }
     return rating;
   }
 
@@ -204,6 +201,7 @@ const {
     isCardDue,
     isCardDifficult,
     recordCycleAttempt,
+    computeRatingFromElapsed,
     applyFsrsReviewToCard,
     applyFsrsReviewToVerbForm
   };

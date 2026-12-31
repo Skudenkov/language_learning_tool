@@ -13,6 +13,11 @@
   <script src="js/shared/shared.js"></script>
   <script src="js/shared/firebase-client.js"></script>
   <script src="js/shared/fsrs.js"></script>
+  <script src="js/shared/catalog.js"></script>
+  <script src="js/shared/learning.js"></script>
+  <script src="js/shared/repository.js"></script>
+  <script src="js/shared/account.js"></script>
+  <script src="js/shared/editor.js"></script>
   <script src="js/shared/sentence-grammar-nl.js"></script>
   <style>
     :root {
@@ -154,50 +159,20 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button id="btn-toggle-conn" type="button"
-                  class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
-            ⚙️ Подключение к Firebase
-          </button>
           <button id="btn-pull-all" type="button"
                   class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
             ⬇ Загрузить из БД
           </button>
-          <button id="btn-push-tab" type="button"
-                  class="tab-btn is-active rounded-2xl px-4 py-2 text-xs font-semibold cursor-pointer">
-            ⬆ Сохранить вкладку в БД
-          </button>
         </div>
       </div>
-
-      <!-- Сворачиваемая панель подключения к Firebase -->
-      <div id="conn-panel" class="soft-surface rounded-2xl p-4 flex flex-col gap-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <div class="flex flex-col gap-1">
-            <label for="cfg-db-url" class="text-xs font-medium" style="color: var(--text-muted);">Database URL</label>
-            <input id="cfg-db-url" type="text" class="input-field rounded-xl px-3 py-2 text-xs" />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="cfg-api-key" class="text-xs font-medium" style="color: var(--text-muted);">Web API Key</label>
-            <input id="cfg-api-key" type="text" class="input-field rounded-xl px-3 py-2 text-xs" />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="cfg-email" class="text-xs font-medium" style="color: var(--text-muted);">Email</label>
-            <input id="cfg-email" type="email" class="input-field rounded-xl px-3 py-2 text-xs" />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="cfg-password" class="text-xs font-medium" style="color: var(--text-muted);">Пароль</label>
-            <input id="cfg-password" type="password" class="input-field rounded-xl px-3 py-2 text-xs" />
-          </div>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div id="conn-status" style="color: var(--text-muted);">Готово к подключению.</div>
-          <div class="flex items-center gap-2">
-            <span id="uid-badge" class="px-2.5 py-1 rounded-full hidden"
-                  style="background-color: var(--accent-soft); color: var(--accent);"></span>
-          </div>
-        </div>
-      </div>
-
+      <div id="conn-status" role="status"></div>
+      <details class="soft-surface rounded-2xl p-3"><summary>Мои заявки и черновики</summary><div id="my-items"></div></details>
+      <details class="soft-surface rounded-2xl p-3" id="inbox" hidden><summary>На проверке · <span id="inbox-count">0</span></summary><div id="inbox-items"></div></details>
+      <details class="soft-surface rounded-2xl p-3">
+        <summary>Перенос с прежнего устройства</summary>
+        <label>Проверенный файл владельца (.json) <input type="file" id="legacy-owner-file" accept=".json"></label>
+        <p>Проверьте владельца до переноса. Правки станут личными черновиками, не публикациями.</p>
+      </details>
       <!-- Вкладки языковых пар и неправильных глаголов -->
       <div class="flex flex-col gap-2">
         <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
@@ -323,7 +298,7 @@
           </button>
           <button type="submit"
                   class="tab-btn is-active rounded-2xl px-5 py-2 text-xs font-semibold cursor-pointer">
-            Сохранить
+            Сохранить черновик
           </button>
         </div>
       </form>
@@ -364,21 +339,6 @@
   </div>
 
   <script>
-    /**
-     * Конфигурация Firebase с учётными данными пользователя.
-     */
-    const DEFAULT_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyB6dGxdy9XvPR6Vzs3qUB2sL_WP4GASK3k",
-      authDomain: "backend-for-dictionary.firebaseapp.com",
-      databaseURL: "https://backend-for-dictionary-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "backend-for-dictionary",
-      storageBucket: "backend-for-dictionary.firebasestorage.app",
-      messagingSenderId: "322654671133",
-      appId: "1:322654671133:web:9b5ee007cee8f5259591f4",
-      email: "",
-      password: ""
-    };
-
     const TAB_META = {
       'sentences-nl': { kind: 'sentences', lang: 'nl', label: 'Собери предложение · NL', node: 'Sentence_tasks_nl', arrayKey: 'lessons' },
       'en-ru': { kind: 'vocab', lang: 'en', speechLang: 'en-US', label: 'EN ↔ RU', node: 'En_vocab_trainer', arrayKey: 'words' },
@@ -440,16 +400,6 @@
       filter: 'all',
       flaggedOnly: false,
       sort: 'default',
-      connPanelOpen: false,
-
-      dbUrl: DEFAULT_FIREBASE_CONFIG.databaseURL,
-      apiKey: DEFAULT_FIREBASE_CONFIG.apiKey,
-      email: DEFAULT_FIREBASE_CONFIG.email,
-      password: DEFAULT_FIREBASE_CONFIG.password,
-      idToken: '',
-      uid: '',
-      tokenExpiresAt: 0,
-
       data: {
         'en-ru': [],
         'nl-ru': [],
@@ -758,10 +708,12 @@
       return {
         flagged: obj.flagged === true,
         id: obj.id || `${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ...obj.senseId && {senseId:obj.senseId},...obj.cue && {cue:obj.cue},
         word: sourceText(obj.word, lang),
         ru: String(obj.ru || '').trim(),
         category: String(obj.category || 'Текст и структура').trim(),
         lesson: String(obj.lesson ?? '').trim(),
+        ...obj.lessonPending && {lessonPending:true},
         emoji: String(obj.emoji || '📘').trim(),
         example: sourceText(obj.example, lang),
         exampleRu: String(obj.exampleRu || '').trim(),
@@ -786,6 +738,7 @@
 
       const examples = Array.isArray(obj.examples)
         ? obj.examples.map((ex) => lang === 'nl' ? { ...ex } : ({
+            ...ex,
             tense: String(ex.tense || '').trim().toLowerCase(),
             person: String(ex.person || '').trim(),
             nl: String(ex.nl || '').trim(),
@@ -813,57 +766,6 @@
       };
     }
 
-    function saveLocalCache() {
-      const saved = LanguageLearningShared.writeStorage(STORAGE_KEY, {
-        activeTab: state.activeTab,
-        dbUrl: state.dbUrl,
-        apiKey: state.apiKey,
-        email: state.email,
-        password: state.password,
-        data: state.data,
-        sentenceDraft: state.dirtyTabs['sentences-nl']
-          ? { path: state.sentencePath, etag: state.sentenceEtag }
-          : null
-      });
-      if (!saved) {
-        console.warn('Не удалось сохранить локальный кэш.');
-      }
-    }
-
-    function loadLocalCache() {
-      const parsed = LanguageLearningShared.readStorage(STORAGE_KEY, null);
-      if (!parsed) return;
-      try {
-        if (parsed.activeTab && TAB_META[parsed.activeTab]) state.activeTab = parsed.activeTab;
-        if (parsed.dbUrl) state.dbUrl = parsed.dbUrl;
-        if (parsed.apiKey) state.apiKey = parsed.apiKey;
-        if (parsed.email) state.email = parsed.email;
-        if (parsed.password) state.password = parsed.password;
-        if (parsed.data && typeof parsed.data === 'object') {
-          Object.keys(TAB_META).forEach((tabKey) => {
-            const meta = TAB_META[tabKey];
-            const list = parsed.data[tabKey];
-            if (Array.isArray(list)) {
-              if (meta.kind === 'sentences') {
-                state.data[tabKey] = list.map(normalizeSentenceSource);
-                if (parsed.sentenceDraft) {
-                  state.sentencePath = parsed.sentenceDraft.path || '';
-                  state.sentenceEtag = parsed.sentenceDraft.etag || null;
-                  state.dirtyTabs[tabKey] = true;
-                }
-                return;
-              }
-              state.data[tabKey] = meta.kind === 'vocab'
-                ? list.map((x) => normalizeVocabCard(x, meta.lang))
-                : list.map((x) => normalizeVerbItem(x, meta.lang));
-            }
-          });
-        }
-      } catch (e) {
-        console.warn('Ошибка чтения локального кэша:', e);
-      }
-    }
-
     function setStatus(text, isError = false) {
       const el = document.getElementById('conn-status');
       if (!el) return;
@@ -871,221 +773,15 @@
       el.style.color = isError ? 'var(--err-text)' : 'var(--text-muted)';
     }
 
-    async function authenticateFirebase(force = false) {
-      const auth = await FirebaseClient.signInWithPassword({
-        apiKey: state.apiKey,
-        email: state.email,
-        password: state.password,
-        force,
-        cachedAuth: { idToken: state.idToken, uid: state.uid, expiresAt: state.tokenExpiresAt }
-      });
-      state.idToken = auth.idToken;
-      state.uid = auth.uid;
-      state.tokenExpiresAt = auth.expiresAt;
-
-      const uidBadge = document.getElementById('uid-badge');
-      if (uidBadge && state.uid) {
-        uidBadge.textContent = `UID: ${state.uid}`;
-        uidBadge.classList.remove('hidden');
-      }
-
-      return auth;
-    }
-
-    function buildNodeEndpoint(nodeName, auth) {
-      const base = (state.dbUrl || '').trim().replace(/\/+$/, '');
-      const prefix = auth && auth.uid ? `/users/${encodeURIComponent(auth.uid)}` : '';
-      const q = auth && auth.idToken ? `?auth=${encodeURIComponent(auth.idToken)}` : '';
-      return {
-        fullUrl: `${base}${prefix}/${nodeName}.json${q}`,
-        displayPath: `${prefix}/${nodeName}`
-      };
-    }
-
-    function mergeVerbListWithExisting(incomingList, existingList, lang) {
-      const existingById = new Map((existingList || []).map((v) => [v.id, v]));
-      return incomingList.map((rawVerb) => {
-        const norm = normalizeVerbItem(rawVerb, lang);
-        const prev = existingById.get(norm.id);
-        if (!prev || (lang === 'nl' && JSON.stringify(prev.fsrs) === JSON.stringify(norm.fsrs))) return norm;
-        return {
-          ...norm,
-          fsrs: mergeVerbFormsFsrs(prev, norm, lang)
-        };
-      });
-    }
-
-    // Collect paths before normalization or filtering changes array indices.
-    function collectMissingFlags(patch, meta, payload) {
-      const wrapper = [meta.arrayKey, 'cards'].find(key => Array.isArray(payload?.[key]));
-      const records = wrapper ? payload[wrapper] : payload;
-      const path = wrapper ? meta.node + '/' + wrapper : meta.node;
-      for (const [key, item] of Object.entries(records || {})) {
-        if (!item || Object.hasOwn(item, 'flagged')) continue;
-        if (meta.kind === 'sentences' ? item.build || item.write : item.word || item.lemma || item.forms || item.ru) {
-          patch[path + '/' + key + '/flagged'] = false;
-        }
-      }
-    }
-
-    async function pullAllFromFirebase(keepSentenceDraft = false) {
-      const sentenceRevision = state.sentenceRevision;
-      const appendButton = document.getElementById('btn-append-json');
-      appendButton.disabled = true;
-      setStatus('Подключение и загрузка всех разделов из Firebase...');
+    async function pullAllFromFirebase(initial=false) {
+      const r=Account.repo;
       try {
-        const auth = await authenticateFirebase();
-        const keys = Object.keys(TAB_META);
-        const missingFlags = {};
-
-        const results = await Promise.allSettled(keys.map(async (tabKey) => {
-          const meta = TAB_META[tabKey];
-          if (meta.kind === 'sentences' && keepSentenceDraft && state.dirtyTabs[tabKey]) return;
-          const { fullUrl } = buildNodeEndpoint(meta.node, auth);
-          const res = await fetch(fullUrl, meta.kind === 'sentences'
-            ? { headers: { 'X-Firebase-ETag': 'true' } }
-            : {});
-          if (meta.kind === 'sentences') {
-            if (!res.ok) throw new Error(`${meta.label}: HTTP ${res.status}`);
-            const lessons = await res.json();
-            if (lessons !== null && !Array.isArray(lessons)) throw new Error('В узле Sentence_tasks_nl ожидался массив заданий.');
-            if (state.sentenceRevision !== sentenceRevision) return;
-            collectMissingFlags(missingFlags, meta, lessons);
-            state.data[tabKey] = (lessons || []).map(normalizeSentenceSource);
-            state.sentenceEtag = res.headers.get('ETag');
-            state.sentencePath = fullUrl.split('?')[0];
-            delete state.dirtyTabs[tabKey];
-            return;
-          }
-          if (!res.ok) throw new Error(`${meta.label}: HTTP ${res.status}`);
-          const payload = await res.json();
-          if (!payload) {
-            state.data[tabKey] = [];
-            return;
-          }
-
-          collectMissingFlags(missingFlags, meta, payload);
-          let rawList = [];
-          if (Array.isArray(payload)) {
-            rawList = payload;
-          } else if (Array.isArray(payload[meta.arrayKey])) {
-            rawList = payload[meta.arrayKey];
-          } else if (Array.isArray(payload.cards)) {
-            rawList = payload.cards;
-          } else if (typeof payload === 'object') {
-            rawList = Object.values(payload).filter((v) => v && typeof v === 'object' && !Array.isArray(v));
-          }
-
-          if (meta.kind === 'vocab') {
-            state.data[tabKey] = rawList
-              .filter((x) => x && (x.word || x.ru))
-              .map((x) => normalizeVocabCard(x, meta.lang));
-          } else {
-            const filteredVerbs = rawList.filter((x) => x && (x.lemma || x.ru || x.forms));
-            state.data[tabKey] = mergeVerbListWithExisting(filteredVerbs, state.data[tabKey], meta.lang);
-          }
-
-          delete state.dirtyTabs[tabKey];
-        }));
-
-        saveLocalCache();
+        if(!initial)await r.refresh();
+        for(const [key,meta] of Object.entries(TAB_META))state.data[key]=r.view(meta.lang,{editor:true})[meta.kind];
         renderAll();
-        const errors = results.filter(result => result.status === 'rejected');
-        if (errors.length) {
-          setStatus('Ошибка загрузки: ' + errors.map(result => result.reason.message).join('; '), true);
-          return;
-        }
-        const paths = Object.keys(missingFlags);
-        if (paths.length) {
-          const base = state.dbUrl.trim().replace(/\/+$/, '');
-          const url = `${base}/users/${encodeURIComponent(auth.uid)}.json?auth=${encodeURIComponent(auth.idToken)}`;
-          const result = await fetch(url, {
-            method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(missingFlags)
-          });
-          if (!result.ok) throw new Error('Инициализация флагов: HTTP ' + result.status);
-          // The migration changes the sentence ETag. Don't adopt a revision
-          // containing unrelated edits made while this dictionary was open.
-          const node = TAB_META['sentences-nl'].node;
-          if (paths.some(path => path.startsWith(node + '/'))) {
-            const { fullUrl } = buildNodeEndpoint(node, auth);
-            const fresh = await fetch(fullUrl, { headers: { 'X-Firebase-ETag': 'true' } });
-            if (!fresh.ok) throw new Error('Версия предложений: HTTP ' + fresh.status);
-            const lessons = await fresh.json();
-            if (state.sentenceRevision === sentenceRevision &&
-                JSON.stringify(lessons.map(normalizeSentenceSource)) === JSON.stringify(state.data['sentences-nl'])) {
-              state.sentenceEtag = fresh.headers.get('ETag');
-            }
-          }
-        }
-        setStatus(`Загружено из Firebase (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`);
-      } catch (err) {
-        setStatus(`Ошибка загрузки: ${err.message || err}`, true);
-      } finally {
-        appendButton.disabled = false;
-      }
-    }
-
-    async function pushActiveTabToFirebase() {
-      const tabKey = state.activeTab;
-      const meta = TAB_META[tabKey];
-      setStatus(`Сохранение раздела «${meta.label}» в Firebase...`);
-
-      try {
-        const auth = await authenticateFirebase();
-        const { fullUrl, displayPath } = buildNodeEndpoint(meta.node, auth);
-        const now = Date.now();
-
-        let itemsToSave = state.data[tabKey] || [];
-        if (meta.kind === 'verbs') {
-          const getRes = await fetch(fullUrl);
-          if (getRes.ok) {
-            const remotePayload = await getRes.json();
-            const remoteList = Array.isArray(remotePayload)
-              ? remotePayload
-              : (Array.isArray(remotePayload?.[meta.arrayKey]) ? remotePayload[meta.arrayKey] : []);
-            itemsToSave = mergeVerbListWithExisting(itemsToSave, remoteList, meta.lang);
-            state.data[tabKey] = itemsToSave;
-          }
-        }
-
-        const isSentences = meta.kind === 'sentences';
-        if (isSentences && state.sentencePath !== fullUrl.split('?')[0]) {
-          throw new Error('Сначала загрузите задания из выбранной базы.');
-        }
-        const bodyObj = isSentences ? itemsToSave : {
-          updatedAt: now,
-          lang: meta.lang,
-          [meta.arrayKey]: itemsToSave
-        };
-
-        const headers = { 'Content-Type': 'application/json' };
-        if (isSentences) {
-          headers['X-Firebase-ETag'] = 'true';
-          if (state.sentenceEtag) headers['if-match'] = state.sentenceEtag;
-        }
-        const body = JSON.stringify(bodyObj);
-        const res = await fetch(fullUrl, { method: 'PUT', headers, body });
-        if (isSentences && res.status === 412) {
-          throw new Error('Задания изменились на сервере. Локальные изменения не отправлены.');
-        }
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-
-        if (isSentences) state.sentenceEtag = res.headers.get('ETag');
-        if (!isSentences || JSON.stringify(state.data[tabKey]) === body) delete state.dirtyTabs[tabKey];
-        saveLocalCache();
-        renderAll();
-        setStatus(`Раздел «${meta.label}» сохранён в ${displayPath} (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })})`);
-      } catch (err) {
-        setStatus(`Ошибка сохранения: ${err.message || err}`, true);
-      }
-    }
-
-    function markTabDirty(tabKey = state.activeTab) {
-      state.dirtyTabs[tabKey] = true;
-      if (tabKey === 'sentences-nl') state.sentenceRevision++;
-      saveLocalCache();
+        await CourseEditor.panel();
+        setStatus('Данные обновлены');
+      } catch(e) {setStatus(e.message,true);}
     }
 
     function formatContourCompact(contour) {
@@ -1133,7 +829,7 @@
       const meta = TAB_META[tabKey];
       const list = state.data[tabKey] || [];
       const q = state.search.trim().toLowerCase();
-      const plain = value => meta.lang === 'nl' ? NlMarkup.clean(value, { vocab: meta.kind === 'vocab' }) : value;
+      const plain = value => meta.lang === 'nl' ? NlMarkup.clean(value, { vocab: meta.kind === 'vocab' }) : String(value || '');
 
       const indexed = list.map((item, idx) => ({ item, idx }));
 
@@ -1146,15 +842,17 @@
           return !q || JSON.stringify({ ...item, source, build: cleanBuild(item.build) }).toLowerCase().includes(q);
         }
         if (meta.kind === 'vocab') {
-          if (state.filter !== 'all' && item.category !== state.filter) return false;
+          if (meta.lang === 'nl' && state.filter === 'lesson:') {
+            if (!item.lessonPending) return false;
+          } else if (state.filter !== 'all' && item.category !== state.filter) return false;
           if (!q) return true;
           return (
             plain(item.word).toLowerCase().includes(q) ||
             item.ru.toLowerCase().includes(q) ||
-            item.category.toLowerCase().includes(q) ||
-            item.lesson.toLowerCase().includes(q) ||
+            (item.category || '').toLowerCase().includes(q) ||
+            (item.lesson || '').toLowerCase().includes(q) ||
             plain(item.example).toLowerCase().includes(q) ||
-            item.exampleRu.toLowerCase().includes(q)
+            (item.exampleRu || '').toLowerCase().includes(q)
           );
         } else {
           const auxList = item.auxiliary || [];
@@ -1244,6 +942,7 @@
           if (c.category) cats.add(c.category);
         });
         const opts = [{ value: 'all', label: 'Все категории' }, ...Array.from(cats).map((c) => ({ value: c, label: c }))];
+        if (meta.lang === 'nl') opts.splice(1, 0, {value:'lesson:', label:'Без урока'});
         opts.forEach((o) => {
           const opt = document.createElement('option');
           opt.value = o.value;
@@ -1254,6 +953,7 @@
         const opts = meta.lang === 'nl'
           ? [
               { value: 'all', label: 'Все глаголы NL' },
+              { value: 'lesson:', label: 'Без урока' },
               ...Array.from(new Set(state.data['irr-nl'].map(v => v.lesson).filter(Boolean)),
                 lesson => ({ value: 'lesson:' + lesson, label: 'Урок: ' + lesson })),
               { value: 'needs-markup', label: 'Требуют разметки / не все примеры' },
@@ -1307,7 +1007,8 @@
             <td class="py-2.5 px-3">${escapeHtml(item.write?.prompt)}<br><span style="color:var(--text-muted)">${escapeHtml(item.write?.answers?.[0])}</span></td>
             <td class="py-2.5 px-3 whitespace-nowrap">
               <button type="button" data-action="edit" data-idx="${idx}" aria-label="Редактировать" class="tab-btn rounded-xl px-2.5 py-1">✎</button>
-              <button type="button" data-action="delete" data-idx="${idx}" aria-label="Удалить" class="tab-btn rounded-xl px-2.5 py-1">🗑</button>
+              ${CourseEditor.moderator() ? '<button class="tab-btn" data-action="archive" data-idx="'+idx+'">В архив</button>' +
+                (meta.kind!=='sentences'?'<button class="tab-btn" data-action="merge" data-idx="'+idx+'">Объединить</button>':'') : ''}
             </td>
           </tr>`).join('') || '<tr><td colspan="5" class="p-5 text-center">Заданий не найдено.</td></tr>';
       } else if (meta.kind === 'vocab') {
@@ -1347,7 +1048,7 @@
                 ${escapeHtml(item.category)}
               </span>
             </td>
-            <td class="py-2.5 px-3 text-xs whitespace-nowrap">${escapeHtml(item.lesson || '—')}</td>
+            <td class="py-2.5 px-3 text-xs whitespace-nowrap">${escapeHtml(item.lesson || (item.lessonPending ? 'Без урока' : '—'))}</td>
             <td class="py-2.5 px-3 text-xs max-w-xs">
               ${item.example ? `<div>${formatMarkedSentenceHtml(item.example, meta)}</div>` : '<span style="color: var(--text-muted);">—</span>'}
               ${item.exampleRu ? `<div style="color: var(--text-muted);">${escapeHtml(item.exampleRu)}</div>` : ''}
@@ -1358,8 +1059,8 @@
             <td class="py-2.5 px-3 text-right whitespace-nowrap">
               <button type="button" data-action="edit" data-idx="${idx}" title="Редактировать"
                       class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer mr-1">✎</button>
-              <button type="button" data-action="delete" data-idx="${idx}" title="Удалить"
-                      class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer">🗑</button>
+              ${CourseEditor.moderator() ? '<button class="tab-btn" data-action="archive" data-idx="'+idx+'">В архив</button>' +
+                (meta.kind!=='sentences'?'<button class="tab-btn" data-action="merge" data-idx="'+idx+'">Объединить</button>':'') : ''}
             </td>
           </tr>
         `).join('');
@@ -1431,7 +1132,7 @@
               <td class="py-2.5 px-3 align-top">
                 <div class="font-semibold">${isNl ? formatMarkedSentenceHtml(item.lemma, meta) : escapeHtml(item.lemma)}</div>
                 ${auxBadgesHtml}
-                ${isNl && item.lesson ? `<div class="mt-1 text-xs whitespace-nowrap">${escapeHtml(item.lesson)}</div>` : ''}
+                ${isNl ? `<div class="mt-1 text-xs whitespace-nowrap">${escapeHtml(item.lesson || 'Без урока')}</div>` : ''}
                 ${statusBadgeHtml}
               </td>
               <td class="py-2.5 px-3 align-top">${escapeHtml(item.ru)}</td>
@@ -1441,8 +1142,8 @@
               <td class="py-2.5 px-3 text-right align-top whitespace-nowrap">
                 <button type="button" data-action="edit" data-idx="${idx}" title="Редактировать"
                         class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer mr-1">✎</button>
-                <button type="button" data-action="delete" data-idx="${idx}" title="Удалить"
-                        class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer">🗑</button>
+                ${CourseEditor.moderator() ? '<button class="tab-btn" data-action="archive" data-idx="'+idx+'">В архив</button>' +
+                (meta.kind!=='sentences'?'<button class="tab-btn" data-action="merge" data-idx="'+idx+'">Объединить</button>':'') : ''}
               </td>
             </tr>
           `;
@@ -1452,17 +1153,6 @@
 
     function renderAll() {
       document.getElementById('import-status').textContent = '';
-      const connPanel = document.getElementById('conn-panel');
-      if (connPanel) {
-        connPanel.classList.toggle('hidden', !state.connPanelOpen);
-        connPanel.classList.toggle('flex', state.connPanelOpen);
-      }
-
-      document.getElementById('cfg-db-url').value = state.dbUrl;
-      document.getElementById('cfg-api-key').value = state.apiKey;
-      document.getElementById('cfg-email').value = state.email;
-      document.getElementById('cfg-password').value = state.password;
-
       Object.keys(TAB_META).forEach((tabKey) => {
         const badge = document.getElementById(`badge-${tabKey}`);
         if (badge) {
@@ -1481,10 +1171,7 @@
         if (['difficulty-desc', 'stability-asc'].includes(opt.value)) opt.disabled = meta.kind === 'sentences';
       }
       if (sortSelect.selectedOptions[0]?.disabled) state.sort = sortSelect.value = 'default';
-      const prefix = state.uid ? `/users/${state.uid}` : '';
-      const nodeLabel = document.getElementById('node-path-label');
-      if (nodeLabel) nodeLabel.textContent = `${prefix}/${meta.node}`;
-
+      document.getElementById('node-path-label').textContent=Account.repo.lang(meta.lang)+'/catalog/'+(meta.kind==='sentences'?'tasks':'lexemes');
       const dirtyInd = document.getElementById('dirty-indicator');
       if (dirtyInd) {
         dirtyInd.classList.toggle('hidden', !state.dirtyTabs[state.activeTab]);
@@ -1516,141 +1203,6 @@
       });
     }
 
-    function renderPerFormFsrsEditor(item, lang) {
-      const keys = verbFormKeys(item, lang);
-      const formsFsrs = item.fsrs?.forms || {};
-
-      return `
-        <div class="soft-surface rounded-2xl p-3 flex flex-col gap-2">
-          <div class="text-xs font-semibold">
-            Поформенный FSRS-6 (<code>fsrs.forms[formKey]</code>) · 👁 Узнавание и ✍️ Написание
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-            ${keys.map((fk) => {
-              const entry = formsFsrs[fk] || {};
-              const rec = entry.recognition || {};
-              const spell = entry.spelling || {};
-              const label = FORM_KEY_LABELS[fk] || fk;
-              return `
-                <div class="p-2.5 rounded-xl flex flex-col gap-1.5" style="background-color: var(--bg-card); border: 1px solid var(--border-subtle);">
-                  <div class="text-xs font-bold">${escapeHtml(label)} <span class="font-mono font-normal text-[11px]" style="color: var(--text-muted);">(${escapeHtml(fk)})</span></div>
-                  <div class="grid grid-cols-4 gap-1.5 text-[11px]">
-                    <div class="font-semibold flex items-center" style="color: var(--text-muted);">👁 Rec</div>
-                    <label class="flex flex-col gap-0.5">
-                      <span style="color: var(--text-muted);">S</span>
-                      <input type="number" step="any" min="0" data-fsrs-form="${fk}" data-contour="recognition" data-field="stability"
-                             value="${Number(rec.stability || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
-                    </label>
-                    <label class="flex flex-col gap-0.5">
-                      <span style="color: var(--text-muted);">D</span>
-                      <input type="number" step="any" min="1" max="10" data-fsrs-form="${fk}" data-contour="recognition" data-field="difficulty"
-                             value="${Number(rec.difficulty ?? 5)}" class="input-field rounded-lg px-2 py-1 text-xs" />
-                    </label>
-                    <label class="flex flex-col gap-0.5">
-                      <span style="color: var(--text-muted);">Reps</span>
-                      <input type="number" step="1" min="0" data-fsrs-form="${fk}" data-contour="recognition" data-field="reps"
-                             value="${Number(rec.reps || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
-                    </label>
-                  </div>
-                  <div class="grid grid-cols-4 gap-1.5 text-[11px]">
-                    <div class="font-semibold flex items-center" style="color: var(--text-muted);">✍️ Spell</div>
-                    <label class="flex flex-col gap-0.5">
-                      <span style="color: var(--text-muted);">S</span>
-                      <input type="number" step="any" min="0" data-fsrs-form="${fk}" data-contour="spelling" data-field="stability"
-                             value="${Number(spell.stability || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
-                    </label>
-                    <label class="flex flex-col gap-0.5">
-                      <span style="color: var(--text-muted);">D</span>
-                      <input type="number" step="any" min="1" max="10" data-fsrs-form="${fk}" data-contour="spelling" data-field="difficulty"
-                             value="${Number(spell.difficulty ?? 5)}" class="input-field rounded-lg px-2 py-1 text-xs" />
-                    </label>
-                    <label class="flex flex-col gap-0.5">
-                      <span style="color: var(--text-muted);">Reps</span>
-                      <input type="number" step="1" min="0" data-fsrs-form="${fk}" data-contour="spelling" data-field="reps"
-                             value="${Number(spell.reps || 0)}" class="input-field rounded-lg px-2 py-1 text-xs" />
-                    </label>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function collectPerFormFsrsFromModal(existingItem, lang) {
-      const now = Date.now();
-      const baseFsrs = lang === 'nl' && existingItem?.fsrs?.forms
-        ? existingItem.fsrs : normalizeVerbFormsFsrs(existingItem || {}, lang, null, now);
-      const keys = verbFormKeys(existingItem, lang);
-      const nextForms = { ...(baseFsrs.forms || {}) };
-
-      keys.forEach((fk) => {
-        const prevForm = nextForms[fk] || {
-          recognition: createFsrsContour({}, baseFsrs.recognition, now),
-          spelling: createFsrsContour({}, baseFsrs.spelling, now),
-          lastReview: null
-        };
-
-        const readNum = (contour, field, fallback) => {
-          const el = document.querySelector(`[data-fsrs-form="${fk}"][data-contour="${contour}"][data-field="${field}"]`);
-          if (!el) return fallback;
-          const n = Number(el.value);
-          return Number.isFinite(n) ? n : fallback;
-        };
-
-        const recStab = readNum('recognition', 'stability', prevForm.recognition.stability ?? 0);
-        const recDiff = readNum('recognition', 'difficulty', prevForm.recognition.difficulty ?? 5);
-        const recReps = Math.max(0, Math.round(readNum('recognition', 'reps', prevForm.recognition.reps ?? 0)));
-
-        const spellStab = readNum('spelling', 'stability', prevForm.spelling.stability ?? 0);
-        const spellDiff = readNum('spelling', 'difficulty', prevForm.spelling.difficulty ?? 5);
-        const spellReps = Math.max(0, Math.round(readNum('spelling', 'reps', prevForm.spelling.reps ?? 0)));
-
-        const recChanged = recStab !== (prevForm.recognition.stability ?? 0) ||
-          recDiff !== (prevForm.recognition.difficulty ?? 5) ||
-          recReps !== (prevForm.recognition.reps ?? 0);
-        const spellChanged = spellStab !== (prevForm.spelling.stability ?? 0) ||
-          spellDiff !== (prevForm.spelling.difficulty ?? 5) ||
-          spellReps !== (prevForm.spelling.reps ?? 0);
-
-        if (!recChanged && !spellChanged) return;
-
-        const recLastReview = recChanged ? now : (prevForm.recognition.lastReview ?? null);
-        const spellLastReview = spellChanged ? now : (prevForm.spelling.lastReview ?? null);
-
-        const nextRec = createFsrsContour({
-          ...prevForm.recognition,
-          stability: recStab,
-          difficulty: recDiff,
-          reps: recReps,
-          status: recReps > 0 ? (prevForm.recognition.status === 'new' ? 'review' : prevForm.recognition.status) : 'new',
-          lastReview: recLastReview
-        }, null, now);
-
-        const nextSpell = createFsrsContour({
-          ...prevForm.spelling,
-          stability: spellStab,
-          difficulty: spellDiff,
-          reps: spellReps,
-          status: spellReps > 0 ? (prevForm.spelling.status === 'new' ? 'review' : prevForm.spelling.status) : 'new',
-          lastReview: spellLastReview
-        }, null, now);
-
-        nextForms[fk] = {
-          ...prevForm,
-          recognition: recChanged ? nextRec : prevForm.recognition,
-          spelling: spellChanged ? nextSpell : prevForm.spelling,
-          lastReview: Math.max(prevForm.lastReview || 0, recLastReview || 0, spellLastReview || 0) || null
-        };
-      });
-
-      return {
-        ...baseFsrs,
-        forms: nextForms
-      };
-    }
-
     const SENTENCE_STAGES = { build: 'Сборка', write: 'Письмо', rule: 'Вспомни правило' };
 
     function normalizeSentenceSource(item) {
@@ -1664,7 +1216,7 @@
 
     function lessonOptions(current, emptyLabel = 'Без урока') {
       // Keep an imported, non-catalog value only on its own record.
-      const values = new Set(['', ...LessonCatalog.lessons]);
+      const values = new Set(['', ...Object.values(Account.repo.catalog.nl.lessons || {}).map(v=>v.label)]);
       if (current) values.add(current);
       return Array.from(values, value =>
         `<option value="${escapeHtml(value)}"${value === current ? ' selected' : ''}>${escapeHtml(value || emptyLabel)}</option>`
@@ -1954,7 +1506,7 @@
             `).join('')}
           </div>
 
-          ${renderPerFormFsrsEditor(item, 'nl')}
+          ${renderVerbPerFormFsrsHtml(item, 'nl')}
         `;
       } else {
         const item = existing || normalizeVerbItem({}, meta.lang);
@@ -1994,10 +1546,41 @@
             </label>
             <textarea id="f-examples" rows="4" class="input-field rounded-xl px-3 py-2 text-xs font-mono">${escapeHtml(examplesJson)}</textarea>
           </div>
-          ${renderPerFormFsrsEditor(item, meta.lang)}
+          ${renderVerbPerFormFsrsHtml(item, meta.lang)}
         `;
       }
 
+      if(meta.kind==='vocab') {
+        const cue=document.createElement('input');
+        cue.id='f-cue';cue.className='input-field rounded-xl p-2';cue.placeholder='Контекст значения (например, в парке)';
+        cue.value=existing?.cue || '';
+        fieldsEl.append(cue);
+        if(existing) {
+          const add=document.createElement('button');
+          add.type='button';add.className='tab-btn';add.textContent='Добавить значение этой лексеме';
+          add.onclick=()=>{
+            add.disabled=true;
+            fieldsEl.dataset.newSense='true';
+            for(const id of ['f-ru','f-example','f-example-ru','f-cue','f-lesson'])document.getElementById(id).value='';
+            document.getElementById('f-word').readOnly=true;
+            document.getElementById('f-ru').focus();
+          };
+          fieldsEl.append(add);
+        }
+      }
+      delete fieldsEl.dataset.newSense;
+      const select=fieldsEl.querySelector('#f-lesson');
+      if(select) {
+        if(meta.lang!=='nl')select.parentElement.hidden=true;
+        else {select.required=!!existing?.lesson;fieldsEl.prepend(select.parentElement);}
+      }
+      const term=fieldsEl.querySelector('#f-word,#f-lemma');
+      if(term) {
+        const warning=document.createElement('small');
+        term.after(warning);
+        term.oninput=()=>{warning.textContent=CourseEditor.candidates(CourseEditor.working(meta.lang),term.value,existing?.entityId).join(' · ');};
+      }
+      fieldsEl.dataset.original=JSON.stringify([...fieldsEl.querySelectorAll('input:not(#f-flagged),select,textarea')].map(e=>[e.value,e.checked]));
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -2030,7 +1613,7 @@
       });
     }
 
-    function handleModalSubmit(e) {
+    async function handleModalSubmit(e) {
       e.preventDefault();
       const meta = TAB_META[state.activeTab];
       const list = state.data[state.activeTab];
@@ -2038,26 +1621,32 @@
 
       try {
         const updated = readModalItem(meta, existing);
+        if(meta.lang==='nl' && meta.kind!=='sentences')updated.lessonPending=!updated.lesson;
+        if(meta.kind==='vocab') {
+          updated.cue=document.getElementById('f-cue').value;
+          if(document.getElementById('modal-fields').dataset.newSense)updated.addSense=true;
+        }
         updated.flagged = document.getElementById('f-flagged').checked;
         validateNlMarkup(updated, meta, state.editingIndex ?? (meta.kind === 'sentences' ? list.length : 0));
-        if (meta.kind === 'sentences') {
-          for (const [field, from, to] of state.pendingMetaEdits) {
-            for (const item of list) {
-              if (String(item?.[field] ?? '').trim() === from) item[field] = to;
-            }
-          }
+        const submit=e.target.querySelector('[type=submit]');
+        if(submit.disabled)return;
+        submit.disabled=true;
+        if(meta.kind==='sentences')for(const [field,from,to] of state.pendingMetaEdits) {
+          for(const item of list)if(item!==existing && String(item[field] ?? '').trim()===from)
+            await CourseEditor.draft(meta,{...item,[field]:to},item);
         }
-        if (existing) list[state.editingIndex] = updated;
-        else if (meta.kind === 'sentences') list.push(updated);
-        else list.unshift(updated);
-      } catch (error) {
+        const fields=document.getElementById('modal-fields');
+        const flagOnly=existing && !updated.addSense && !state.pendingMetaEdits.length &&
+          fields.dataset.original===JSON.stringify([...fields.querySelectorAll('input:not(#f-flagged),select,textarea')].map(e=>[e.value,e.checked]));
+        const key=flagOnly?existing.entityId:await CourseEditor.draft(meta,updated,existing);
+        if(updated.flagged !== Boolean(existing?.flagged))await Account.repo.flag(meta.lang,key,updated.flagged);
+        closeEditModal();
+        await pullAllFromFirebase(true);
+        setStatus(flagOnly?'Сохранено.':updated.lessonPending?'Сохранено без урока. Назначьте урок в словаре, чтобы начать тренировку.':
+          'Черновик сохранён. Отправьте его из раздела «Мои заявки и черновики».');
+      } catch(error) {
         alert(error.message);
-        return;
-      }
-
-      markTabDirty(state.activeTab);
-      closeEditModal();
-      renderAll();
+      } finally {e.target.querySelector('[type=submit]').disabled=false;}
     }
 
     function readModalItem(meta, existing) {
@@ -2103,7 +1692,7 @@
           }
         });
 
-        const nextFsrs = collectPerFormFsrsFromModal(existing, 'nl');
+        const nextFsrs = existing?.fsrs;
 
         const previousForms = existing?.forms || {};
         const changes = { presIk, presJij, presWij, pastSg, pastPl };
@@ -2138,7 +1727,7 @@
           document.getElementById('f-examples').value,
           existing ? existing.examples : []
         );
-        const nextFsrs = collectPerFormFsrsFromModal(existing, meta.lang);
+        const nextFsrs = existing?.fsrs;
 
         return normalizeVerbItem({
           ...(existing || {}),
@@ -2168,9 +1757,12 @@
       URL.revokeObjectURL(url);
     }
 
+    function exportRows() {
+      return state.data[state.activeTab].map(({targets,version,entityId,...item})=>CourseCatalog.content({...item,id:entityId}));
+    }
     function exportCurrentTabCsv() {
       const meta = TAB_META[state.activeTab];
-      const list = state.data[state.activeTab] || [];
+      const list = exportRows();
       const escCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
       let lines = [];
@@ -2183,31 +1775,31 @@
           lines.push([source, topic, JSON.stringify(build), JSON.stringify(write), JSON.stringify(rule), JSON.stringify(extra)].map(escCsv).join(','));
         }
       } else if (meta.kind === 'vocab') {
-        const columns = ['id', 'word', 'ru', 'category', 'lesson', 'emoji', 'example', 'exampleRu', 'flagged'];
-        if (meta.lang === 'nl') columns.push('fsrsJson');
+        const columns = ['id', 'word', 'ru', 'category', 'lesson', 'emoji', 'example', 'exampleRu', 'senseId', 'cue'];
+
         lines.push(columns.join(','));
         list.forEach((c) => {
           lines.push(columns.map(key => escCsv(key === 'fsrsJson' ? JSON.stringify(c.fsrs) : c[key])).join(','));
         });
       } else if (meta.lang === 'nl') {
-        lines.push(['id', 'lemma', 'ru', 'auxiliary', 'presIk', 'presJij', 'presWij', 'pastSg', 'pastPl', 'participle', 'examplesJson', 'fsrsFormsJson', 'extraJson'].join(','));
+        lines.push(['id', 'lemma', 'ru', 'auxiliary', 'presIk', 'presJij', 'presWij', 'pastSg', 'pastPl', 'participle', 'examplesJson', 'extraJson'].join(','));
         for (const { id, lemma, ru, auxiliary, forms, examples, fsrs, ...extra } of list) {
           const { presIk, presJij, presWij, pastSg, pastPl, participle, ...otherForms } = forms;
-          const { forms: schedules, ...otherFsrs } = fsrs;
+
           lines.push([
             id, lemma, ru, auxiliary?.join('/'), presIk, presJij, presWij, pastSg, pastPl, participle,
-            JSON.stringify(examples), JSON.stringify(schedules),
-            JSON.stringify({ ...extra, forms: otherForms, fsrs: otherFsrs })
+            JSON.stringify(examples),
+            JSON.stringify({ ...extra, forms: otherForms })
           ].map(escCsv).join(','));
         }
       } else {
-        lines.push(['id', 'lemma', 'ru', 'v1', 'v2', 'v3', 'examplesJson', 'fsrsFormsJson', 'flagged'].join(','));
+        lines.push(['id', 'lemma', 'ru', 'v1', 'v2', 'v3', 'examplesJson', 'extraJson'].join(','));
         list.forEach((v) => {
           const f = v.forms || {};
           lines.push([
             v.id, v.lemma, v.ru, f.v1, f.v2, f.v3,
             JSON.stringify(v.examples || []),
-            JSON.stringify(v.fsrs?.forms || {}), v.flagged
+            JSON.stringify(Object.fromEntries(Object.entries(v).filter(([k])=>!['examples','id','lemma','ru'].includes(k))))
           ].map(escCsv).join(','));
         });
       }
@@ -2217,10 +1809,10 @@
 
     function exportCurrentTabJson() {
       const meta = TAB_META[state.activeTab];
-      const payload = meta.kind === 'sentences' ? state.data[state.activeTab] : {
+      const payload = meta.kind === 'sentences' ? exportRows() : {
         exportedAt: new Date().toISOString(),
         node: meta.node,
-        [meta.arrayKey]: state.data[state.activeTab] || []
+        [meta.arrayKey]: exportRows()
       };
       downloadFile(`${meta.node}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;');
     }
@@ -2323,7 +1915,7 @@
       const tabKey = state.activeTab;
       const reader = new FileReader();
 
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
           const text = String(reader.result || '');
           let importedItems = [];
@@ -2382,7 +1974,7 @@
                   const parsedFormsFsrs = readCsvJson(o, 'fsrsFormsJson', index);
                   const extra = readCsvJson(o, 'extraJson', index, {});
                   return normalizeVerbItem({
-                    ...extra, id: o.id,
+                    ...extra, id: o.id, lesson:o.lesson || extra.lesson,
                     lemma: o.lemma,
                     ru: o.ru,
                     auxiliary: o.auxiliary,
@@ -2417,10 +2009,11 @@
                     try { parsedFormsFsrs = JSON.parse(o.fsrsFormsJson); } catch (err) {}
                   }
                   return normalizeVerbItem({
+                    ...JSON.parse(o.extraJson || '{}'),
                     id: o.id, flagged: o.flagged === 'true',
                     lemma: o.lemma,
                     ru: o.ru,
-                    forms: { v1: o.v1 || o.lemma, v2: o.v2 || '', v3: o.v3 || '' },
+                    forms: { ...JSON.parse(o.extraJson || '{}').forms, v1: o.v1 || o.lemma, v2: o.v2 || '', v3: o.v3 || '' },
                     examples: parsedExamples,
                     fsrs: parsedFormsFsrs ? { forms: parsedFormsFsrs } : undefined
                   }, meta.lang);
@@ -2445,24 +2038,13 @@
             }
           }
           importedItems.forEach((item, index) => validateNlMarkup(item, meta, index));
-          let summary = `Импортировано записей: ${importedItems.length}.`;
-          if (append) {
-            const existing = state.data[tabKey];
-            const additions = selectNewItems(existing, importedItems, meta);
-            summary = `Добавлено: ${additions.length}. Пропущено дублей: ${importedItems.length - additions.length}.`;
-            if (!additions.length) {
-              setImportStatus(summary);
-              return;
-            }
-            state.data[tabKey] = existing.concat(additions);
-          } else {
-            state.data[tabKey] = meta.kind === 'verbs'
-              ? mergeVerbListWithExisting(importedItems, state.data[tabKey], meta.lang)
-              : importedItems;
+          const rows=append?selectNewItems(state.data[tabKey],importedItems,meta):importedItems;
+          for(const row of rows) {
+            const existing=state.data[tabKey].find(item=>item.entityId===row.id && (!row.senseId || row.senseId===item.senseId));
+            await CourseEditor.draft(meta,CourseCatalog.content(row),existing,'import');
           }
-          markTabDirty(tabKey);
-          renderAll();
-          setImportStatus(`${summary} Нажмите «⬆ Сохранить вкладку в БД» для записи на сервер.`);
+          await pullAllFromFirebase(true);
+          setImportStatus(append?'Добавлено: '+rows.length+'. Пропущено дублей: '+(importedItems.length-rows.length):'Импортировано записей: '+rows.length+' (личные черновики)');
         } catch (err) {
           setImportStatus(`Ошибка импорта: ${err.message || err}`, true);
         } finally {
@@ -2478,33 +2060,23 @@
     }
 
     function bindEvents() {
-      document.getElementById('btn-toggle-conn').addEventListener('click', () => {
-        state.connPanelOpen = !state.connPanelOpen;
-        renderAll();
-      });
-
-      document.getElementById('cfg-db-url').addEventListener('change', (e) => {
-        state.dbUrl = e.target.value.trim();
-        saveLocalCache();
-      });
-      document.getElementById('cfg-api-key').addEventListener('change', (e) => {
-        state.apiKey = e.target.value.trim();
-        state.idToken = '';
-        saveLocalCache();
-      });
-      document.getElementById('cfg-email').addEventListener('change', (e) => {
-        state.email = e.target.value.trim();
-        state.idToken = '';
-        saveLocalCache();
-      });
-      document.getElementById('cfg-password').addEventListener('change', (e) => {
-        state.password = e.target.value;
-        state.idToken = '';
-        saveLocalCache();
-      });
-
-      document.getElementById('btn-pull-all').addEventListener('click', () => pullAllFromFirebase());
-      document.getElementById('btn-push-tab').addEventListener('click', () => pushActiveTabToFirebase());
+      document.getElementById('btn-pull-all').onclick=()=>pullAllFromFirebase();
+      document.getElementById('legacy-owner-file').onchange=async e=>{
+        const file=e.target.files[0];
+        if(!file)return;
+        e.target.disabled=true;
+        try {
+          const owner=Account.repo;
+          const input=JSON.parse(await file.text());
+          await CourseEditor.restoreBrowser(owner,input,TAB_META);
+          await pullAllFromFirebase(true);
+          setStatus('Личные данные перенесены.');
+        } catch(error) {setStatus(error.message,true);}
+        finally {e.target.value='';e.target.disabled=false;}
+      };
+      document.getElementById('inbox').ontoggle=event=>{
+        if(event.target.open)CourseEditor.panel().catch(e=>setStatus(e.message,true));
+      };
 
       document.querySelectorAll('#tabs-bar button[data-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -2512,7 +2084,7 @@
           if (!TAB_META[tab]) return;
           state.activeTab = tab;
           state.filter = 'all';
-          saveLocalCache();
+
           renderAll();
         });
       });
@@ -2549,7 +2121,7 @@
       document.getElementById('btn-append-json').addEventListener('click', () => appendInput.click());
       appendInput.addEventListener('change', e => handleFileImport(e, true));
 
-      document.getElementById('table-body').addEventListener('click', (e) => {
+      document.getElementById('table-body').addEventListener('click', async (e) => {
         const btn = e.target.closest('button[data-action]');
         if (!btn) return;
         const action = btn.getAttribute('data-action');
@@ -2558,10 +2130,13 @@
 
         if (action === 'edit') {
           openEditModal(idx);
-        } else if (action === 'delete') {
-          state.data[state.activeTab].splice(idx, 1);
-          markTabDirty(state.activeTab);
-          renderAll();
+        } else if(action==='archive' || action==='merge') {
+          const meta=TAB_META[state.activeTab],key=state.data[state.activeTab][idx].entityId;
+          try {
+            if(action==='merge')await CourseEditor.merge(meta.lang,key);
+            else await CourseEditor.archive(meta.lang,meta.kind==='sentences'?'tasks':'lexemes',key);
+            await pullAllFromFirebase();
+          } catch(e) {setStatus(e.message,true);}
         } else if (action === 'speak-ex') {
           const exIdx = Number(btn.getAttribute('data-ex-idx'));
           const item = state.data[state.activeTab][idx];
@@ -2574,11 +2149,10 @@
     }
 
     async function init() {
-      loadLocalCache();
+
       document.getElementById('nlGrammarLegend').innerHTML = NlMarkup.legendHtml();
       bindEvents();
-      renderAll();
-      await pullAllFromFirebase(true);
+      Account.gate(()=>pullAllFromFirebase(true));
     }
 
     init();

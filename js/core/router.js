@@ -8,6 +8,7 @@ const {
   bindAuthEvents
 } = (() => {
   function renderAll() {
+    renderCourse();
     renderNlGrammarSetting();
     const sentencePage = state.mode === 'sentences' && state.startupStage === 'ready';
     document.querySelector('main').classList.toggle('sentence-page', sentencePage);
@@ -25,6 +26,8 @@ const {
     renderVoiceControls();
     renderPromptAndOptions();
     renderVerbDictionary();
+    for(const node of document.querySelectorAll('#category-list, #nl-pronoun-filter-wrap, [data-context-person], [data-verb-difficulty], [data-tense-filter], [data-mask-target]'))
+      node.inert=!!state.exam;
   }
 
   function renderAuthScreen() {
@@ -39,11 +42,6 @@ const {
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
-
-    const authEmail = document.getElementById('auth-email');
-    const authPass = document.getElementById('auth-password');
-    if (authEmail && document.activeElement !== authEmail) authEmail.value = state.firebaseEmail || '';
-    if (authPass && document.activeElement !== authPass) authPass.value = state.firebasePassword || '';
 
     const authErrEl = document.getElementById('auth-error');
     if (authErrEl) {
@@ -82,14 +80,6 @@ const {
     if (retentionSlider) retentionSlider.value = String(pct);
     if (retentionLabel) retentionLabel.textContent = `${pct}%`;
 
-    const fbUrl = document.getElementById('fb-url');
-    const fbKey = document.getElementById('fb-api-key');
-    const fbEmail = document.getElementById('fb-email');
-    const fbPass = document.getElementById('fb-password');
-    if (fbUrl && document.activeElement !== fbUrl) fbUrl.value = state.backendUrl || '';
-    if (fbKey && document.activeElement !== fbKey) fbKey.value = state.firebaseApiKey || '';
-    if (fbEmail && document.activeElement !== fbEmail) fbEmail.value = state.firebaseEmail || '';
-    if (fbPass && document.activeElement !== fbPass) fbPass.value = state.firebasePassword || '';
   }
 
   function renderStartupScreens() {
@@ -147,7 +137,8 @@ const {
     document.querySelectorAll('#auth-lang-switcher button[data-auth-lang]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextLang = btn.getAttribute('data-auth-lang');
-        if (!nextLang || !LANG_META[nextLang]) return;
+        if (!nextLang || !LANG_META[nextLang] || state.saving) return;
+        if(state.exam)exitExam();
         state.lang = nextLang;
         if (state.mode === 'sentences' && nextLang !== 'nl') state.mode = 'en-ru';
         saveTrainerPreferences();
@@ -157,32 +148,6 @@ const {
       });
     });
 
-    const syncAuthEmail = (e) => {
-      state.firebaseEmail = e.target.value.trim();
-      saveTrainerPreferences();
-      state.firebaseIdToken = '';
-      state.firebaseUid = '';
-      const fbEmailEl = document.getElementById('fb-email');
-      if (fbEmailEl && document.activeElement !== fbEmailEl) {
-        fbEmailEl.value = state.firebaseEmail;
-      }
-    };
-    document.getElementById('auth-email')?.addEventListener('input', syncAuthEmail);
-    document.getElementById('auth-email')?.addEventListener('change', syncAuthEmail);
-
-    const syncAuthPassword = (e) => {
-      state.firebasePassword = e.target.value;
-      saveTrainerPreferences();
-      state.firebaseIdToken = '';
-      state.firebaseUid = '';
-      const fbPassEl = document.getElementById('fb-password');
-      if (fbPassEl && document.activeElement !== fbPassEl) {
-        fbPassEl.value = state.firebasePassword;
-      }
-    };
-    document.getElementById('auth-password')?.addEventListener('input', syncAuthPassword);
-    document.getElementById('auth-password')?.addEventListener('change', syncAuthPassword);
-
     document.getElementById('auth-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const emailInput = document.getElementById('auth-email');
@@ -191,15 +156,6 @@ const {
 
       if (emailInput) state.firebaseEmail = emailInput.value.trim();
       if (passInput) state.firebasePassword = passInput.value;
-      state.firebaseIdToken = '';
-      state.firebaseUid = '';
-      saveTrainerPreferences();
-
-      if (!state.backendUrl || !state.firebaseApiKey) {
-        state.backendError = 'Не указан Database URL или Web API Key. Откройте ⚙️ Настройки.';
-        renderStartupScreens();
-        return;
-      }
       if (!state.firebaseEmail || !state.firebasePassword) {
         state.backendError = 'Введите Email и пароль.';
         renderStartupScreens();
@@ -234,7 +190,8 @@ const {
     document.querySelectorAll('#lang-switcher button[data-lang]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextLang = btn.getAttribute('data-lang');
-        if (!nextLang || !LANG_META[nextLang]) return;
+        if (!nextLang || !LANG_META[nextLang] || state.saving) return;
+        if(state.exam)exitExam();
         if (state.mode === 'sentences' && nextLang !== 'nl') state.mode = 'en-ru';
         state.lang = nextLang;
         saveTrainerPreferences();
@@ -257,7 +214,8 @@ const {
     document.querySelectorAll('#mode-switcher button[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextMode = btn.getAttribute('data-mode');
-        if (!nextMode) return;
+        if (!nextMode || state.saving) return;
+        if(state.exam)exitExam();
         if (nextMode === 'sentences') {
           setDrawerOpen(false);
           launchTrainingWithMode(nextMode);

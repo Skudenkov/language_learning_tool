@@ -23,17 +23,16 @@ function renderCharDiff(userInput, expectedText) {
 function renderFlag(button, marked) {
   button.setAttribute('aria-pressed', String(marked));
   button.querySelector('span').textContent = marked ? '🚩' : '🏳️';
-  button.disabled = marked;
+  button.disabled = false;
 }
 
-function flagCurrentItem() {
-  const item = state.currentItem;
-  if (!item || item.flagged) return;
-  item.flagged = true;
-  pendingFlags.add(item);
-  renderFlag(document.getElementById('btn-flag'), true);
-  if (state.answered) {
-    const kind = state.mode.startsWith('irregular') ? 'verb' : 'vocab';
-    syncFsrsMetricsToBackend([{ lang: state.lang, kind, item }]);
-  }
+async function flagCurrentItem() {
+  const item=state.currentItem;
+  if(!item)return;
+  try {
+    await Account.repo.flag(state.lang,item.entityId,!item.flagged);
+    item.flagged=!item.flagged;
+    for(const row of [...getActiveVocab(),...getActiveIrregularVerbs()])if(row.entityId===item.entityId)row.flagged=item.flagged;
+    if(state.currentItem===item)renderFlag(document.getElementById('btn-flag'),item.flagged);
+  } catch(e) {Account.status(e.message);}
 }

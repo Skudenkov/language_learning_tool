@@ -1,8 +1,9 @@
+import {seed,openApp} from './fixtures.js';
 import { test, expect, vocab } from './fixtures.js';
 
 test.describe('trainer UI/E2E', () => {
   test.beforeEach(async ({ page, mockBackend }) => {
-    await page.goto('/trainer.html');
+    await openApp(page,'/trainer.html');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await expect(page.locator('#btn-open-drawer')).toBeVisible();
   });
@@ -35,14 +36,11 @@ test.describe('trainer UI/E2E', () => {
   });
 
   test('после перезагрузки фильтр повторений оставляет новые слова и исключает будущие', async ({ page }) => {
-    await page.evaluate(() => {
-      const saved = JSON.parse(localStorage.getItem('language_learning_trainer_preferences_v1') || '{}');
-      localStorage.setItem('language_learning_trainer_preferences_v1', JSON.stringify({ ...saved, category: 'К повтору сейчас' }));
-    });
+    await page.evaluate(()=>Account.repo.setting('trainer',{category:'К повтору сейчас'}));
     const future = { status: 'review', reps: 3, due: Date.now() + 86400000, lastReview: Date.now(), difficulty: 7, stability: 4 };
     const words = [vocab.words[0], { ...vocab.words[1], fsrs: { recognition: future } }];
-    await page.route('**/En_vocab_trainer.json*', route => route.fulfill({ json: { words } }));
-    await page.reload();
+    seed(page,'En_vocab_trainer',{ words });
+    await openApp(page);
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await expect(page.locator('#prompt-main')).toHaveText('apple');
     await expect(page.locator('#count-due')).toHaveText('1');
@@ -109,6 +107,9 @@ test.describe('новый экран входа, настроек и cookie', ()
     await page.reload();
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await expect(page.locator('#auth-screen')).toBeVisible();
+    await page.locator('#auth-email').fill('learner@example.invalid');
+    await page.locator('#auth-password').fill('test');
+    await page.locator('#btn-auth-submit').click();
     await expect(page.locator('#auth-error')).toContainText('ошибка связи с БД');
   });
 
@@ -140,7 +141,7 @@ test.describe('новый экран входа, настроек и cookie', ()
     await page.locator('[data-mode="sentences"]').click();
     await expect(page.locator('main #sentences')).toBeVisible();
 
-    await page.reload();
+    await openApp(page);
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await expect(page.locator('main #sentences')).toBeVisible();
 
@@ -148,7 +149,7 @@ test.describe('новый экран входа, настроек и cookie', ()
     await page.evaluate(() => {
       document.cookie = 'trainer_last_session=%7Bbroken; Path=/';
     });
-    await page.reload();
+    await openApp(page);
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await expect(page.locator('#header-title')).toContainText('EN');
   });

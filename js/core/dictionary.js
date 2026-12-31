@@ -1,263 +1,138 @@
-const {
-  ensureFirebaseAuth,
-  getUserDbBasePath,
-  pullFromBackend,
-  syncFsrsMetricsToBackend,
-  pushAllFsrsMetricsToBackend,
-  pendingFlags
-} = (() => {
-  async function ensureFirebaseAuth(forceRefresh = false) {
-    if (!state.firebaseApiKey || !state.firebaseEmail || !state.firebasePassword) return null;
-    const auth = await FirebaseClient.signInWithPassword({
-      apiKey: state.firebaseApiKey,
-      email: state.firebaseEmail,
-      password: state.firebasePassword,
-      force: forceRefresh,
-      cachedAuth: { idToken: state.firebaseIdToken, uid: state.firebaseUid, expiresAt: state.firebaseTokenExpiresAt }
-    });
-    state.firebaseIdToken = auth.idToken;
-    state.firebaseUid = auth.uid;
-    state.firebaseTokenExpiresAt = auth.expiresAt;
-    return { idToken: auth.idToken, localId: auth.uid };
+// UI adapter: never write a hydrated card back to the catalogue.
+function hydrateTraining() {
+  const repo=Account.repo;
+  for(const lang of CourseCatalog.languages) {
+    const view=repo.view(lang,{lessonId:lang==='nl'?state.exam?.lessonId:null});
+    state.vocabByLang[lang]=view.vocab;
+    state.irregularByLang[lang]=view.verbs;
+    if(lang==='nl')state.sentences=view.sentences;
   }
-
-  function getUserDbBasePath(baseUrl, auth) {
-    if (!auth || !auth.localId) {
-      throw new Error('Не найден auth.localId пользователя');
-    }
-    const cleanBase = String(baseUrl || '').trim().replace(/\/+$/, '');
-    return `${cleanBase}/users/${encodeURIComponent(auth.localId)}`;
-  }
-
-  function extractRawItemsFromBackend(data, arrayKeys = ['words', 'cards', 'verbs']) {
-    if (!data) return [];
-    if (Array.isArray(data)) {
-      return data.filter((item) => item && typeof item === 'object');
-    }
-    if (typeof data !== 'object') return [];
-
-    for (const key of arrayKeys) {
-      if (Array.isArray(data[key])) {
-        return data[key].filter((item) => item && typeof item === 'object');
+  renderCourse();
+}
+async function pullFromBackend() {
+  try {
+    if(!Account.repo) {
+      const session=Account.login(state.firebaseEmail,state.firebasePassword);
+      state.firebasePassword='';
+      document.getElementById('auth-password').value='';
+      const repo=await session;
+      const lang=state.lang;
+      loadTrainerPreferences(JSON.parse(repo.settings.trainer?.value || '{}'));
+      state.lang=lang;
+      if(lang!=='nl' && state.mode==='sentences')state.mode='en-ru';
+      Account.mount(document.getElementById('account-panel'));
+      hydrateTraining();
+    } else {
+      await Account.repo.refresh();
+      await Account.repo.flush();
+      if(!state.exam) {
+        hydrateTraining();
+        if(!state.currentItem || state.answered) rebuildQueueAndNext();
       }
     }
-
-    const entries = Object.entries(data).filter(([k]) => !['updatedAt', 'lang', 'meta', 'userId'].includes(k));
-    if (entries.length > 0 && entries.every(([, v]) => v && typeof v === 'object')) {
-      return entries.map(([k, v]) => (v.id ? v : { ...v, id: k }));
-    }
-    return [];
+    state.backendError='';
+    return {ok:true};
+  } catch(e) {
+    state.backendError=e instanceof TypeError?'ошибка связи с БД: '+e.message:e.message;
+    Account.status(e.message);
+    return {ok:false};
   }
-
-  function findBackendCollectionKey(data, arrayKeys = ['words', 'cards', 'verbs']) {
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-    for (const key of arrayKeys) {
-      if (Array.isArray(data[key])) return key;
-    }
-    return null;
-  }
-
-  async function pullFromBackend(silent = false) {
-    const statusEl = document.getElementById('fb-sync-status');
-    const baseUrl = (state.backendUrl || '').trim().replace(/\/+$/, '');
-    if (!baseUrl) {
-      state.backendError = 'Не указан Database URL.';
-      if (!silent && statusEl) statusEl.textContent = 'Укажите Database URL.';
-      renderStartupScreens();
-      return { ok: false, errorType: 'config', error: state.backendError };
-    }
-
-    if (state.backendSyncing) return { ok: false, errorType: 'busy', error: '' };
-    state.backendSyncing = true;
-    if (!silent && statusEl) statusEl.textContent = 'Загрузка из Firebase...';
-
-    try {
-      let auth;
+}
+function renderCourse() {
+  const repo=Account.repo, node=document.getElementById('course-selector');
+  node.hidden=state.lang!=='nl' || !repo;
+  if(node.hidden)return;
+  const catalog=repo.catalog.nl;
+  const lessons=Object.entries(catalog.lessons || {}).sort(([,a],[,b])=>a.levelOrder-b.levelOrder || a.number-b.number);
+  for(const track of ['Mond','Schrif']) {
+    const select=document.getElementById('position-'+track);
+    select.replaceChildren(new Option('Ещё не начал',''));
+    for(const [key,v] of lessons) if(v.track===track) select.add(new Option(v.label,key));
+    select.value=repo.positions[track]?.lessonId || '';
+    select.disabled=!!state.exam;
+    select.onchange=async()=>{
+      select.disabled=true;
       try {
-        auth = await ensureFirebaseAuth();
-      } catch (authErr) {
-        const msg = authErr && authErr.message ? authErr.message : String(authErr || 'Ошибка авторизации');
-        const isNetwork = authErr instanceof TypeError || /failed to fetch|networkerror/i.test(msg);
-        authErr._isAuthError = !isNetwork;
-        throw authErr;
-      }
-      if (!auth || !auth.localId) {
-        const noAuthErr = new Error('Требуется авторизация Firebase для доступа к users/${auth.localId}');
-        noAuthErr._isAuthError = true;
-        throw noAuthErr;
-      }
-
-      const authQuery = auth.idToken ? `?auth=${encodeURIComponent(auth.idToken)}` : '';
-      const userBase = getUserDbBasePath(baseUrl, auth);
-
-      for (const lng of ['en', 'nl', 'fr']) {
-        const meta = LANG_META[lng];
-        const userDictPath = `${userBase}/${meta.dictNode}.json${authQuery}`;
-        const userIrrPath = `${userBase}/${meta.irrNode}.json${authQuery}`;
-
-        const [dictRes, irrRes] = await Promise.all([
-          fetch(userDictPath).catch(() => null),
-          fetch(userIrrPath).catch(() => null)
-        ]);
-
-        let dictData = dictRes && dictRes.ok ? await dictRes.json().catch(() => null) : null;
-        let rawCards = extractRawItemsFromBackend(dictData, ['words', 'cards']);
-
-        if (rawCards.length === 0) {
-          const rootDictRes = await fetch(`${baseUrl}/${meta.dictNode}.json${authQuery}`).catch(() => null);
-          if (rootDictRes && rootDictRes.ok) {
-            const rootDictData = await rootDictRes.json().catch(() => null);
-            rawCards = extractRawItemsFromBackend(rootDictData, ['words', 'cards']);
-          }
-        }
-
-        state.vocabByLang[lng] = rawCards;
-
-        let irrData = irrRes && irrRes.ok ? await irrRes.json().catch(() => null) : null;
-        let rawVerbs = extractRawItemsFromBackend(irrData, ['verbs']);
-
-        if (rawVerbs.length === 0) {
-          const rootIrrRes = await fetch(`${baseUrl}/${meta.irrNode}.json${authQuery}`).catch(() => null);
-          if (rootIrrRes && rootIrrRes.ok) {
-            const rootIrrData = await rootIrrRes.json().catch(() => null);
-            rawVerbs = extractRawItemsFromBackend(rootIrrData, ['verbs']);
-          }
-        }
-
-        state.irregularByLang[lng] = rawVerbs;
-      }
-
-      state.backendError = '';
-      if (state.startupStage === 'auth') {
+        await repo.position(track,select.value);
+        hydrateTraining();
         launchTrainingWithMode(state.mode);
-      } else {
-        renderAll();
-        if (state.startupStage === 'ready') {
-          rebuildQueueAndNext();
-        }
-      }
-      if (statusEl) {
-        statusEl.textContent = `Загружено с бэкенда (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })})`;
-      }
-      return { ok: true };
-    } catch (err) {
-      console.warn('Ошибка загрузки из Firebase:', err);
-      const rawMsg = err && err.message ? err.message : String(err || 'Неизвестная ошибка сети или БД');
-      const isAuthError = Boolean(err && err._isAuthError);
-      state.backendError = isAuthError ? rawMsg : `ошибка связи с БД: ${rawMsg}`;
-      renderStartupScreens();
-      if (statusEl) {
-        statusEl.textContent = `Ошибка загрузки: ${state.backendError}`;
-      }
-      return { ok: false, errorType: isAuthError ? 'auth' : 'db', error: state.backendError };
-    } finally {
-      state.backendSyncing = false;
-    }
+      } catch(e) {Account.status(e.message);renderCourse();}
+    };
   }
-
-  async function syncFsrsMetricsToBackend(updates = [], includeSentences = false) {
-    const statusEl = document.getElementById('fb-sync-status');
-    const baseUrl = (state.backendUrl || '').trim().replace(/\/+$/, '');
-    if (!baseUrl || !Array.isArray(updates) || (!updates.length && !includeSentences)) return;
-
-    try {
-      const auth = await ensureFirebaseAuth();
-      if (!auth || !auth.localId) return;
-
-      const authQuery = auth.idToken ? `?auth=${encodeURIComponent(auth.idToken)}` : '';
-      const userBase = getUserDbBasePath(baseUrl, auth);
-
-      if (includeSentences) await window.pushSentenceFlags(userBase, authQuery);
-
-      for (const upd of updates) {
-        const { id, fsrs } = upd.item;
-        const meta = LANG_META[upd.lang];
-        if (!meta) continue;
-        const nodeName = upd.kind === 'verb' ? meta.irrNode : meta.dictNode;
-        const arrayKeys = upd.kind === 'verb' ? ['verbs'] : ['words', 'cards'];
-        const nodeUrl = `${userBase}/${nodeName}.json${authQuery}`;
-
-        const getRes = await fetch(nodeUrl);
-        if (!getRes.ok) continue;
-        const nodeData = await getRes.json();
-        if (!nodeData || typeof nodeData !== 'object') continue;
-
-        const collectionKey = findBackendCollectionKey(nodeData, arrayKeys);
-        const records = collectionKey ? nodeData[collectionKey] : nodeData;
-        const key = !Array.isArray(records) && Object.hasOwn(records, id)
-          ? id : Object.keys(records).find(k => String(records[k]?.id || '') === String(id));
-        if (key == null) continue;
-        const path = collectionKey ? `${collectionKey}/${key}` : key;
-        const patchPayload = { [`${path}/fsrs`]: fsrs };
-        const sendFlag = pendingFlags.has(upd.item);
-        if (sendFlag) patchPayload[`${path}/flagged`] = true;
-
-        const patchRes = await fetch(nodeUrl, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(patchPayload)
-        });
-
-        if (patchRes.ok && sendFlag) pendingFlags.delete(upd.item);
-        if (!patchRes.ok) {
-          throw new Error(`HTTP ${patchRes.status} при обновлении FSRS-6`);
-        }
-      }
-
-      if (statusEl) {
-        statusEl.textContent = `FSRS-6 сохранены (${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })})`;
-      }
-    } catch (err) {
-      console.warn('Ошибка отправки метрик FSRS-6 в Firebase:', err);
-      if (statusEl) {
-        statusEl.textContent = `Ошибка отправки FSRS-6: ${err.message || err}`;
-      }
-    }
-  }
-
-  async function pushAllFsrsMetricsToBackend(targetLangs = ['en', 'nl', 'fr']) {
-    const statusEl = document.getElementById('fb-sync-status');
-    const baseUrl = (state.backendUrl || '').trim().replace(/\/+$/, '');
-    if (!baseUrl) {
-      if (statusEl) statusEl.textContent = 'Укажите Database URL.';
-      return;
-    }
-
-    if (state.backendSyncing) return;
-    state.backendSyncing = true;
-    if (statusEl) statusEl.textContent = 'Отправка метрик FSRS-6...';
-
-    try {
-      const updates = [];
-      for (const lng of targetLangs) {
-        if (!LANG_META[lng]) continue;
-        (state.vocabByLang[lng] || []).forEach((card) => {
-          if (card && card.id && card.fsrs) {
-            updates.push({ lang: lng, kind: 'vocab', item: card });
-          }
-        });
-        (state.irregularByLang[lng] || []).forEach((verb) => {
-          if (verb && verb.id && verb.fsrs) {
-            updates.push({ lang: lng, kind: 'verb', item: verb });
-          }
-        });
-      }
-
-      await syncFsrsMetricsToBackend(updates, true);
-    } finally {
-      state.backendSyncing = false;
-    }
-  }
-
-  // Only send newly set flags: later reviews must not undo changes in the dictionary.
-  const pendingFlags = new WeakSet();
-
-  return {
-    ensureFirebaseAuth,
-    getUserDbBasePath,
-    pullFromBackend,
-    syncFsrsMetricsToBackend,
-    pushAllFsrsMetricsToBackend,
-    pendingFlags
+  const exam=document.getElementById('exam-lesson'),start=document.getElementById('exam-start');
+  exam.replaceChildren();
+  for(const [key,v] of lessons) if(CourseCatalog.eligible(catalog,repo.positions,key)) exam.add(new Option(v.label,key));
+  exam.disabled=!!state.exam;
+  start.disabled=!exam.options.length;
+  start.textContent=state.exam?'Выйти из контрольной':'Контрольная';
+  start.onclick=()=>{
+    if(state.exam) return exitExam();
+    if(!exam.value)return;
+    const filters={};
+    for(const key of ['category','practiceAhead','nlContextDifficulty','nlContextPerson','nlPronounFilter','nlTenseFilter'])filters[key]=state[key];
+    state.exam={lessonId:exam.value,filters,correct:0,total:0};
+    state.nlContextPerson=state.nlPronounFilter=state.nlTenseFilter='all';
+    state.category='Все слова';
+    state.practiceAhead=false;
+    hydrateTraining();
+    setDrawerOpen(false);
+    launchTrainingWithMode(state.mode);
+    if(!state.currentItem && state.mode!=='sentences')finishExam();
   };
-})();
+}
+function exitExam() {
+  if(!state.exam)return;
+  const {filters}=state.exam;
+  state.exam=null;
+  Object.assign(state,filters);
+  document.getElementById('exam-result').close();
+  hydrateTraining();
+  launchTrainingWithMode(state.mode);
+}
+function finishExam() {
+  const {correct,total}=state.exam;
+  document.getElementById('exam-score').textContent=total?'Верно: '+correct+' из '+total:'В уроке нет зачётных ответов для этого упражнения.';
+  const result=document.getElementById('exam-result');
+  result.oncancel=e=>{e.preventDefault();exitExam();};
+  document.getElementById('exam-exit').onclick=exitExam;
+  result.showModal();
+}
+async function commitAnswer(item,effects,presentation=state.presentation,note=false) {
+  if(state.saving || !presentation)return false;
+  const repo=Account.repo;
+  state.saving=true;
+  const event={eventId:CourseCatalog.id('E'),presentationId:presentation,lang:state.lang,mode:state.mode,
+    sessionKind:state.exam?'control':'normal',entityId:item.entityId,entityVersion:item.version,
+    occurredAt:Date.now(),schedulerVersion:1,requestRetention:state.requestRetention,effects};
+  try {
+    const accepted=await repo.record(event,note);
+    if(Account.repo!==repo || presentation!==state.presentation)return false;
+    if(accepted && state.exam) {
+      state.exam.total++;
+      if(Object.values(effects).every(f=>f.correct))state.exam.correct++;
+    }
+    return accepted || note;
+  } catch(e) {
+    const message='Ответ не сохранён. Повторите проверку: '+e.message;
+    document.getElementById(state.mode==='sentences'?'sentence-status':'status-banner').textContent=message;
+    Account.status(message);
+    return false;
+  } finally {state.saving=false;}
+}
+async function gradeSingle(item,correct,key) {
+  const track=getFsrsTrackForMode(state.mode);
+  const target=key?item.targets[key][track]:item.targets[track];
+  const rating=computeRatingFromElapsed(correct,Date.now()-state.promptShownAt,!!key);
+  if(!await commitAnswer(item,{[target]:{rating,correct}}))return false;
+  const value=Account.repo.queue.local[state.lang][target];
+  if(key) {
+    item.fsrs.forms[key][track]=value;
+    for(const verb of getActiveIrregularVerbs())if(verb.targets[key]?.[track]===target)verb.fsrs.forms[key][track]=value;
+  }
+  else {
+    item.fsrs[track]=value;
+    for(const row of getActiveVocab())if(row.targets[track]===target)row.fsrs[track]=value;
+  }
+  recordCycleAttempt(state.currentTask.id || item.id,state.queue.map(v=>v.id),correct);
+  return true;
+}

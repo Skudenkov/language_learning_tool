@@ -1,10 +1,11 @@
+import {seed,openApp} from './fixtures.js';
 import { test, expect } from './fixtures.js';
 
 async function openLessons(page, builds, stage = 'build') {
   const write = { prompt: 'Я пишу.', answers: ['Ik schrijf.'], hint: 'Проверь глагол.' };
   const lessons = builds.map(build => ({ build: { prompt: 'Пример', hint: '', ...build }, write }));
-  await page.route('**/Sentence_tasks_nl.json*', route => route.fulfill({ json: lessons }));
-  await page.goto('/trainer.html');
+  seed(page,'Sentence_tasks_nl',lessons);
+  await openApp(page,'/trainer.html');
   await page.addStyleTag({ content: '.hidden { display:none !important }' });
   await page.locator('#btn-open-drawer').click();
   await page.locator('[data-mode="sentences"]').click();
@@ -75,6 +76,7 @@ for (const { meaning, marked, plain, roles } of [
     for (const word of words.slice(2)) await pick(word);
     await checkPalette(answer);
     await page.locator('#sentence-skip').click();
+    await expect(page.locator('#sentence-status')).toContainText('Правильный ответ');
     await checkPalette(page.locator('#sentence-status'));
   });
 }

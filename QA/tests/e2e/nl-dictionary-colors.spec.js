@@ -1,8 +1,11 @@
+import {seed,openApp} from './fixtures.js';
 import { test, expect, collectCoverage } from './fixtures.js';
 
 async function openDictionary(page, tab, data) {
-  await page.goto('/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Загружено');
+  seed(page,tab==='irr-nl'?'Irregular_verbs_nl':'Nl_vocab_trainer',[]);
+  data=data.map(v=>({...v,lesson:'1 Mond (2.1)'}));
+  await openApp(page,'/Dictionary%20app.html');
+  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab="' + tab + '"]').click();
   await page.setInputFiles('#file-import', {
     name: 'dictionary.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data))
@@ -96,13 +99,11 @@ test('NL editor: highlight only Dutch examples and the reference, not instructio
 });
 
 test('Таблица глаголов учитывает настройку тренажёра и различает heeft и gewerkt', async ({page, mockBackend}) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('language_learning_trainer_preferences_v1', JSON.stringify({ nlGrammarHighlight: true }));
-  });
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({ json: { verbs: [
+  mockBackend.dataset.users.learner.settings={trainer:{value:JSON.stringify({nlGrammarHighlight:true}),version:1}};
+  seed(page,'Irregular_verbs_nl',{ verbs: [
     { lemma: '{RegularVerb:werken}', forms: { presIk: 'werk', participle: 'heeft gewerkt', pastSg: 'werkte' }, ru: 'работать' }
-  ] } }));
-  await page.goto('/Irreguliere%20verba.html');
+  ] });
+  await openApp(page,'/Irreguliere%20verba.html');
   await expect(page.locator('#rows .nl-RegularVerb')).toHaveText(['werken', 'werk', 'gewerkt', 'werkte']);
   const aux = page.locator('#rows .nl-HebbenZijn');
   await expect(aux).toHaveText('heeft');
@@ -119,8 +120,9 @@ test('Таблица глаголов учитывает настройку тр
   await toggle.uncheck();
   await expect(aux).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.locator('#rows .nl-RegularVerb').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('language_learning_trainer_preferences_v1')).nlGrammarHighlight)).toBe(true);
-  await page.reload();
+  expect(JSON.parse(mockBackend.dataset.users.learner.settings.trainer.value).nlGrammarHighlight).toBe(true);
+  await expect.poll(()=>mockBackend.dataset.users.learner.settings.palette?.value).toBe('false');
+  await openApp(page);
   await expect(toggle).toBeHidden();
   await page.locator("#settings-toggle").click();
   await expect(toggle).not.toBeChecked();

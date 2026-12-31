@@ -167,7 +167,7 @@ test.each([[0, 4, 4], [2000, 3, 4], [3000, 3, 3], [5000, 2, 3], [6000, 2, 2]])(
     expect(card.fsrs.spelling.reps).toBe(0);
     expect(item.fsrs.forms.v1.spelling.reps).toBe(1);
     expect(item.fsrs.forms.v1.recognition.reps).toBe(0);
-    expect(api.window.syncFsrsMetricsToBackend).toHaveBeenCalledTimes(2);
+    expect(api.window.syncFsrsMetricsToBackend).not.toHaveBeenCalled();
   }
 );
 

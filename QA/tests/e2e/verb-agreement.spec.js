@@ -1,11 +1,10 @@
+import {seed,openApp} from './fixtures.js';
 import { test, expect, nlVerbs } from './fixtures.js';
 
 test('Число и лицо согласованы с обеими формами глагола при переключении в любую сторону', async ({ page, mockBackend }) => {
   const verb = nlVerbs.verbs[0];
-  await page.route('**/Irregular_verbs_nl.json*', route => route.fulfill({
-    json: { verbs: [{ ...verb, forms: { ...verb.forms, presHij: 'komt' } }] }
-  }));
-  await page.goto('/Irreguliere%20verba.html');
+  seed(page,'Irregular_verbs_nl',{ verbs: [{ ...verb, forms: { ...verb.forms, presHij: 'komt' } }] });
+  await openApp(page,'/Irreguliere%20verba.html');
 
   async function check(person, number, present, past) {
     await expect(page.locator('[data-person].active')).toHaveAttribute('data-person', person);

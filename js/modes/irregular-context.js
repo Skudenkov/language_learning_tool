@@ -206,7 +206,7 @@ const {
         const task = examples[Math.floor(Math.random() * examples.length)];
         const c = getVerbFormFsrsContour(task.verb, task.formKey, 'recognition', 'nl', now);
         const future = getNlContextSchedule(c, now) === 'future';
-        if (future === state.practiceAhead) available.push({ ...task, due: c.due });
+        if (state.exam || future === state.practiceAhead) available.push({ ...task, due: c.due });
       }
       if (!state.practiceAhead) return shuffleArray(available);
       return available.sort((a, b) => a.due - b.due);
@@ -424,20 +424,21 @@ const {
     detailEl.classList.remove('hidden');
   }
 
-  function handleIrregularContextAnswer(chosenOption, buttonEl) {
+  async function handleIrregularContextAnswer(chosenOption, buttonEl) {
     if (state.answered || !state.currentTask) return;
-    state.answered = true;
+
 
     const task = state.currentTask;
     const isCorrect = normalizeAnswer(chosenOption) === normalizeAnswer(task.answer);
     state.lastAnswerCorrect = isCorrect;
 
     const verbs = getActiveIrregularVerbs();
-    const targetVerb = verbs.find((v) => v.id === task.verb.id) || task.verb;
+    const targetVerb = task.verb;
     const allTaskIds = (state.queue && state.queue.length > 0 ? state.queue : [task]).map((t) => t.id);
     const formKey = task.formKey || getVerbFormKeyFromTenseSlot(task.tense, task.slot, state.lang);
 
-    applyFsrsReviewToVerbForm(targetVerb, formKey, isCorrect, 'recognition', task.id, allTaskIds, state.lang, true);
+    if(!await gradeSingle(targetVerb,isCorrect,formKey))return;
+    state.answered=true;
 
     document.querySelectorAll('#choices-container button').forEach((btn) => {
       btn.disabled = true;

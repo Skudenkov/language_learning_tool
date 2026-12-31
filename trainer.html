@@ -13,6 +13,10 @@
   <script src="js/shared/shared.js"></script>
   <script src="js/shared/firebase-client.js"></script>
   <script src="js/shared/fsrs.js"></script>
+  <script src="js/shared/catalog.js"></script>
+  <script src="js/shared/learning.js"></script>
+  <script src="js/shared/repository.js"></script>
+  <script src="js/shared/account.js"></script>
   <link rel="stylesheet" href="css/trainer.css" />
 </head>
 <body class="p-3 sm:p-6">
@@ -238,34 +242,8 @@
           </div>
 
           <div class="pt-2 border-t flex flex-col gap-2" style="border-color: var(--border-subtle);">
-            <div class="text-xs font-semibold">Firebase Realtime Database</div>
-            <label for="fb-url" class="text-[11px]" style="color: var(--text-muted);">Database URL</label>
-            <input id="fb-url" type="text" placeholder="Database URL"
-                   class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
-                   style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
-            <label for="fb-api-key" class="text-[11px]" style="color: var(--text-muted);">Web API Key</label>
-            <input id="fb-api-key" type="text" placeholder="Web API Key"
-                   class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
-                   style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
-            <label for="fb-email" class="text-[11px]" style="color: var(--text-muted);">Email</label>
-            <input id="fb-email" type="email" placeholder="Email"
-                   class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
-                   style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
-            <label for="fb-password" class="text-[11px]" style="color: var(--text-muted);">Пароль</label>
-            <input id="fb-password" type="password" placeholder="Пароль"
-                   class="w-full rounded-xl px-3 py-1.5 text-xs outline-none"
-                   style="background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle);" />
-
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button id="btn-fb-pull" type="button"
-                      class="chip-btn rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
-                ⬇ Загрузить с бэка
-              </button>
-              <button id="btn-fb-push" type="button"
-                      class="mode-btn is-active rounded-xl py-2 px-3 text-xs font-semibold cursor-pointer">
-                ⬆ Отправить FSRS-6
-              </button>
-            </div>
+            <button type="button" class="chip-btn rounded-xl p-2" id="btn-fb-pull">Обновить данные</button>
+            <button type="button" class="chip-btn rounded-xl p-2" id="btn-fb-push">Повторить отправку полных пакетов</button>
             <div id="fb-sync-status" class="text-xs" style="color: var(--text-muted);"></div>
           </div>
         </div>
@@ -291,6 +269,7 @@
       </button>
     </div>
 
+    <div id="account-panel" class="text-xs mt-3"></div>
     <div id="drawer-sections-container" class="mt-5 flex flex-col gap-6">
       <!-- Выбор языка -->
       <section id="drawer-sec-lang">
@@ -310,6 +289,13 @@
         </div>
       </section>
 
+      <section id="course-selector" hidden>
+        <strong>Мой курс NL</strong>
+        <label>Mond <select id="position-Mond"></select></label>
+        <label>Schrif <select id="position-Schrif"></select></label>
+        <label>Один урок <select id="exam-lesson"></select></label>
+        <button id="exam-start" class="mode-btn rounded-xl p-2" type="button">Контрольная</button>
+      </section>
       <!-- Режим тренировки -->
       <section id="drawer-sec-mode" class="flex flex-col gap-2">
         <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
@@ -601,5 +587,6 @@
   <script src="js/core/app.js"></script>
   <script src="js/shared/sentence-grammar-nl.js"></script>
   <script src="js/modes/sentence-trainer.js"></script>
+<dialog id="exam-result"><h2>Контрольная</h2><p id="exam-score"></p><button id="exam-exit">К обычной тренировке</button></dialog>
 </body>
 </html>

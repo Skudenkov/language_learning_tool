@@ -1,4 +1,6 @@
 function rebuildQueueAndNext() {
+  if(state.saving)return;
+  state.presentation=CourseCatalog.id('P');
   clearAutoAdvance();
   if (state.mode === 'sentences') {
     state.currentItem = state.currentTask = null;
@@ -45,6 +47,8 @@ function rebuildQueueAndNext() {
 }
 
 function goToNextCard() {
+  if(state.saving)return;
+  state.presentation=CourseCatalog.id('P');
   clearAutoAdvance();
   const skipped = !state.answered && state.currentItem;
   state.answered = false;
@@ -52,7 +56,13 @@ function goToNextCard() {
   state.enHintVisible = false;
   state.promptShownAt = Date.now();
 
-  if (state.mode === 'irregular-context') {
+  if (state.exam) {
+    state.queue.shift();
+    const next=state.queue[0];
+    if(!next)return finishExam();
+    state.currentItem=next.verb || next;
+    state.currentTask=state.mode==='irregular-context'?next:state.mode==='irregular'?buildIrregularFormsTask(next):buildVocabTask(next,state.mode);
+  } else   if (state.mode === 'irregular-context') {
     if (state.lang === 'nl') {
       state.queue = buildIrregularContextTasks();
       if (state.queue.length > 1 && state.queue[0].id === state.currentTask?.id) {
@@ -74,9 +84,6 @@ function goToNextCard() {
     state.currentItem = nextQueue[0] || null;
     state.currentTask = state.currentItem ? buildIrregularFormsTask(state.currentItem) : null;
   } else {
-    if (skipped && pendingFlags.has(skipped)) {
-      syncFsrsMetricsToBackend([{ lang: state.lang, kind: 'vocab', item: skipped }]);
-    }
     // An unanswered due card would otherwise sort first again.
     if (skipped && state.queue.length > 1 && state.queue[0] === skipped) {
       state.queue.push(state.queue.shift());
@@ -96,22 +103,24 @@ function goToNextCard() {
   }
 }
 
-function handleDontKnow() {
+async function handleDontKnow() {
+  if(state.saving)return;
   if (state.answered) {
     goToNextCard();
     return;
   }
 
   if (state.mode === 'irregular-context' && state.currentTask) {
-    state.answered = true;
+
     state.lastAnswerCorrect = false;
     const task = state.currentTask;
     const verbs = getActiveIrregularVerbs();
-    const targetVerb = verbs.find((v) => v.id === task.verb.id) || task.verb;
+    const targetVerb = task.verb;
     const allTaskIds = (state.queue && state.queue.length > 0 ? state.queue : [task]).map((t) => t.id);
     const formKey = task.formKey || getVerbFormKeyFromTenseSlot(task.tense, task.slot, state.lang);
 
-    applyFsrsReviewToVerbForm(targetVerb, formKey, false, 'recognition', task.id, allTaskIds, state.lang, true);
+    if(!await gradeSingle(targetVerb,false,formKey))return;
+    state.answered=true;
 
     document.querySelectorAll('#choices-container button').forEach((btn) => {
       btn.disabled = true;
@@ -142,9 +151,10 @@ function handleDontKnow() {
   }
 
   if (state.currentItem && state.currentTask) {
-    state.answered = true;
+
     state.lastAnswerCorrect = false;
-    applyFsrsReviewToCard(state.currentItem, false);
+    if(!await gradeSingle(state.currentItem,false))return;
+    state.answered=true;
 
     document.querySelectorAll('#choices-container button').forEach((btn) => {
       btn.disabled = true;

@@ -1,7 +1,4 @@
 (() => {
-  let startupTimer = null;
-  let authRequestId = 0;
-
   function bindEvents() {
     bindDrawerEvents();
     bindAuthEvents();
@@ -32,7 +29,7 @@
   }
 
   async function initApp() {
-    loadTrainerPreferences();
+
     const lastSession = readLastSession();
     state.lang = lastSession.lang;
     state.mode = lastSession.mode;
@@ -49,38 +46,8 @@
     state.backendError = '';
     renderAll();
 
-    const hasCreds = Boolean(state.backendUrl && state.firebaseApiKey && state.firebaseEmail && state.firebasePassword);
-    if (!hasCreds) {
-      state.startupStage = 'auth';
-      renderStartupScreens();
-      return;
-    }
-
-    const reqId = ++authRequestId;
-    if (startupTimer !== null) clearTimeout(startupTimer);
-    startupTimer = setTimeout(() => {
-      startupTimer = null;
-      if (reqId === authRequestId && state.startupStage === 'loading') {
-        state.backendError = 'ошибка связи с БД: превышено время ожидания.';
-        state.startupStage = 'auth';
-        renderStartupScreens();
-      }
-    }, 8000);
-
-    const res = await pullFromBackend(true);
-    if (startupTimer !== null) {
-      clearTimeout(startupTimer);
-      startupTimer = null;
-    }
-    if (reqId !== authRequestId || state.startupStage !== 'loading') return;
-
-    if (res && res.ok && !state.backendError) {
-      writeLastSession(state.lang, state.mode);
-      launchTrainingWithMode(state.mode);
-    } else {
-      state.startupStage = 'auth';
-      renderStartupScreens();
-    }
+    state.startupStage = 'auth';
+    renderStartupScreens();
   }
 
   document.addEventListener('DOMContentLoaded', initApp);
