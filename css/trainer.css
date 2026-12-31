@@ -294,11 +294,11 @@ body {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
-#account-panel button, #course-selector select, #exam-result button {
+#account-panel button, #course-selector select, #exam-lesson, #exam-result button {
   background: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border-subtle);
   padding: .5rem; border-radius: .75rem; margin: .25rem 0;
 }
 #course-selector label { display:flex; align-items:center; justify-content:space-between; font-size:.8rem; }
-#course-selector select { max-width: 70%; }
+#course-selector select { width: 70%; background: var(--bg-card); }
 #exam-result { margin:auto; padding: 1.5rem; border-radius:1rem; color:var(--text-main); background:var(--bg-card); }
 #exam-result::backdrop { background:#0f172a88; }

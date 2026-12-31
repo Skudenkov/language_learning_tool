@@ -48,8 +48,14 @@ test('MU-04/07: choose track and sit one lesson once',async({page,mockBackend})=
   await page.locator('#btn-open-drawer').click();
   await page.locator('[data-lang=nl]').click();
   await expect(page.locator('#exam-start')).toBeDisabled();
-  await page.locator('#position-Mond').selectOption('M21_01');
+  await expect(page.locator('#drawer-sec-mode + #drawer-sec-exam label')).toHaveText('Подготовка к контрольной');
+  await page.locator('#btn-open-settings').click();
+  await expect(page.locator('#settings-screen #position-Schrif')).toBeVisible();
+  await page.locator('#settings-screen #position-Mond').selectOption('M21_01');
   await expect(page.locator('#exam-start')).toBeEnabled();
+  await page.locator('#btn-settings-back').click();
+  await page.locator('#btn-open-drawer').click();
+  await expect(page.locator('#exam-lesson')).toHaveValue('M21_01');
   await page.locator('#exam-start').click();
   await expect(page.locator('#prompt-main')).toHaveText('de kat');
   await page.locator('#btn-dont-know').click();

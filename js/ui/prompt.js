@@ -153,7 +153,7 @@ const {
       const nextTextEl = document.getElementById('empty-next-review-text');
       const positions=window.Account?.repo?.positions;
       if(state.lang==='nl' && positions && !positions.Mond?.lessonId && !positions.Schrif?.lessonId && nextTextEl) {
-        nextTextEl.textContent='Выберите текущий урок Mond или Schrif в меню. До выбора доступны только базовые конструкции.';
+        nextTextEl.textContent='Выберите текущий урок Mond или Schrif в настройках «Мой курс NL». До выбора доступны только базовые конструкции.';
         return;
       }
       if (state.mode === 'irregular-context' && state.lang === 'nl') {

@@ -115,6 +115,14 @@
         </h2>
       </div>
 
+      <section id="course-selector" hidden class="soft-surface rounded-2xl p-4">
+        <div class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">
+          Мой курс NL
+        </div>
+        <label>Mond <select id="position-Mond"></select></label>
+        <label>Schrif <select id="position-Schrif"></select></label>
+      </section>
+
       <!-- Настройки режима -->
       <section id="settings-sec-mode" class="soft-surface rounded-2xl p-4 flex flex-col gap-3.5">
         <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
@@ -289,13 +297,6 @@
         </div>
       </section>
 
-      <section id="course-selector" hidden>
-        <strong>Мой курс NL</strong>
-        <label>Mond <select id="position-Mond"></select></label>
-        <label>Schrif <select id="position-Schrif"></select></label>
-        <label>Один урок <select id="exam-lesson"></select></label>
-        <button id="exam-start" class="mode-btn rounded-xl p-2" type="button">Контрольная</button>
-      </section>
       <!-- Режим тренировки -->
       <section id="drawer-sec-mode" class="flex flex-col gap-2">
         <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
@@ -327,6 +328,16 @@
           <button type="button" data-mode="irregular-context" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold text-left cursor-pointer">
             📖 Заучивание глаголов
           </button>
+        </div>
+      </section>
+
+      <section id="drawer-sec-exam" hidden>
+        <label for="exam-lesson" class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">
+          Подготовка к контрольной
+        </label>
+        <div class="flex items-center gap-2">
+          <select id="exam-lesson" class="min-w-0 flex-1 text-sm"></select>
+          <button id="exam-start" class="mode-btn rounded-xl py-2 px-3 text-xs font-semibold disabled:opacity-50" type="button">Начать</button>
         </div>
       </section>
 

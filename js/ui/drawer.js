@@ -50,8 +50,8 @@ const {
 
     const order = [
       'drawer-sec-lang',
-      'course-selector',
       'drawer-sec-mode',
+      'drawer-sec-exam',
       'drawer-sec-verb-dict'
     ];
 

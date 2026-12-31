@@ -41,6 +41,7 @@ async function pullFromBackend() {
 function renderCourse() {
   const repo=Account.repo, node=document.getElementById('course-selector');
   node.hidden=state.lang!=='nl' || !repo;
+  document.getElementById('drawer-sec-exam').hidden=node.hidden;
   if(node.hidden)return;
   const catalog=repo.catalog.nl;
   const lessons=Object.entries(catalog.lessons || {}).sort(([,a],[,b])=>a.levelOrder-b.levelOrder || a.number-b.number);
@@ -60,11 +61,14 @@ function renderCourse() {
     };
   }
   const exam=document.getElementById('exam-lesson'),start=document.getElementById('exam-start');
+  const selectedLesson=state.exam?.lessonId || exam.value;
   exam.replaceChildren();
   for(const [key,v] of lessons) if(CourseCatalog.eligible(catalog,repo.positions,key)) exam.add(new Option(v.label,key));
-  exam.disabled=!!state.exam;
-  start.disabled=!exam.options.length;
-  start.textContent=state.exam?'Выйти из контрольной':'Контрольная';
+  if([...exam.options].some(option=>option.value===selectedLesson)) exam.value=selectedLesson;
+  exam.disabled=!!state.exam || !exam.options.length;
+  start.disabled=!state.exam && !exam.options.length;
+  if(!exam.options.length) exam.add(new Option('Выберите курс в настройках',''));
+  start.textContent=state.exam?'Выйти из контрольной':'Начать';
   start.onclick=()=>{
     if(state.exam) return exitExam();
     if(!exam.value)return;
