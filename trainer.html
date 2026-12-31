@@ -16,8 +16,8 @@
   <script src="js/shared/catalog.js"></script>
   <script src="js/shared/learning.js"></script>
   <script src="js/shared/repository.js"></script>
-  <script src="js/shared/account.js"></script>
-  <link rel="stylesheet" href="css/trainer.css" />
+  <script src="js/shared/account.js?v=3"></script>
+  <link rel="stylesheet" href="css/trainer.css?v=3" />
 </head>
 <body class="p-3 sm:p-6">
   <!-- Экран стартовой загрузки -->
@@ -229,6 +229,15 @@
         <div id="voice-hint" class="text-xs" style="color: var(--text-muted);"></div>
       </section>
 
+      <section id="account-panel" hidden class="soft-surface rounded-2xl p-4 text-xs">
+        <div class="account-header">
+          <h3 class="m-0 text-xs font-semibold" style="color: var(--text-muted);">Аккаунт - <span id="mu-name"></span></h3>
+          <button type="button" class="chip-btn" id="mu-logout">Выйти</button>
+        </div>
+        <div id="mu-status" role="status"></div>
+        <button type="button" class="chip-btn" id="mu-retry">Сохранить вручную</button>
+      </section>
+
       <!-- Настройки FSRS-6 и Firebase (свёрнуты по умолчанию) -->
       <section id="settings-sec-fsrs" class="soft-surface rounded-2xl p-4 flex flex-col gap-3">
         <button id="btn-toggle-fsrs-panel" type="button"
@@ -252,7 +261,6 @@
           <div class="pt-2 border-t flex flex-col gap-2" style="border-color: var(--border-subtle);">
             <button type="button" class="chip-btn rounded-xl p-2" id="btn-fb-pull">Обновить данные</button>
             <button type="button" class="chip-btn rounded-xl p-2" id="btn-fb-push">Повторить отправку полных пакетов</button>
-            <div id="fb-sync-status" class="text-xs" style="color: var(--text-muted);"></div>
           </div>
         </div>
       </section>
@@ -277,7 +285,6 @@
       </button>
     </div>
 
-    <div id="account-panel" class="text-xs mt-3"></div>
     <div id="drawer-sections-container" class="mt-5 flex flex-col gap-6">
       <!-- Выбор языка -->
       <section id="drawer-sec-lang">

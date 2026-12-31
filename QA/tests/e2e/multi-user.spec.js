@@ -10,7 +10,7 @@ test('MU-12/13: 19 answers survive logout; five atomic writes for 100 answers',a
   })),Buffer.byteLength(JSON.stringify(mockBackend.dataset.users.learner.learning))];
   const before=await bytes();
   await page.locator('#btn-dont-know').click();
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
   async function answer(n) {
     await page.evaluate(async n=>{
       for(let i=0;i<n;i++) {
@@ -24,14 +24,22 @@ test('MU-12/13: 19 answers survive logout; five atomic writes for 100 answers',a
   }
   await answer(18);
   await page.locator('#btn-open-drawer').click();
+  await expect(page.locator('#nav-drawer #account-panel')).toHaveCount(0);
+  await page.locator('#btn-open-settings').click();
+  const account=page.locator('#settings-screen #account-panel');
+  await expect(account.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 19');
+  await expect(account.getByRole('heading')).toHaveText('Аккаунт - learner');
+  await expect(account.locator('#mu-status')).not.toContainText('learner');
+  await expect(account.getByRole('button',{name:'Сохранить вручную'})).toBeVisible();
+  await expect(account.locator('#mu-clear')).toHaveCount(0);
   await page.locator('#mu-logout').click();
   await login(page,'other');
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 0');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 0');
   mockBackend.requests.length=0;
   await openApp(page);
   const warm=mockBackend.requests.splice(0);
   expect(warm.filter(r=>r.path.includes('/catalog/lexemes'))).toHaveLength(0);
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 19');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 19');
   expect(writes()).toHaveLength(0);
   await answer(81);
   await expect.poll(()=>writes().length).toBe(5);
@@ -180,7 +188,7 @@ test('MU-07: control ignores difficult-only filter, includes future and overdue 
   for(let i=0;i<3;i++) {
     shown.push(await page.locator('#prompt-main').innerText());
     await page.locator('#btn-dont-know').click();
-    await expect(page.locator('#mu-status')).toContainText('Ожидают: '+(i+1));
+    await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: '+(i+1));
     await page.locator('#btn-next').click();
   }
   expect(shown.sort()).toEqual(['woord 0','woord 1','woord 2']);
@@ -215,6 +223,6 @@ test('MU-17: owner-confirmed browser transfer, no credentials, no repeated impor
   await upload();
   await expect(page.locator('#conn-status')).toContainText('уже завершён');
   await openApp(page,'/trainer.html');
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
   expect(await page.evaluate(()=>Account.repo.queue.events[0].eventId)).toBe('E_local');
 });

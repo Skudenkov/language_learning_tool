@@ -21,12 +21,12 @@ for (const [mode, collection, after] of [['en-ru', 'words', false], ['irregular'
     await expect(flag).toHaveText('🏳️');
     if (after) {
       await page.locator('#btn-dont-know').click();
-      await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+      await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
     }
     await flag.click();
     await expect(flag).toHaveText('🚩');
     if(!after)await page.locator('#btn-dont-know').click();
-    await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+    await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
     const writes=mockBackend.requests.filter(r=>r.path.includes('/flags/') && r.method==='PUT');
     expect(writes).toHaveLength(1);
     expect(writes[0].body).toMatchObject({value:true,version:1});

@@ -280,7 +280,7 @@
         }
         try {await this.request(url,{method:'PUT',body:local,etag});}
         catch(e) {
-          if(e.status===412)throw Error('Конфликт версий. Копия сохранена. Нажмите «Повторить» для сравнения.');
+          if(e.status===412)throw Error('Конфликт версий. Копия сохранена. Повторите сохранение вручную, чтобы сравнить версии.');
           throw e;
         }
       }
@@ -311,7 +311,7 @@
         const intent={id:id('W'),body:{...fields,version:(expected?.version || 0)+1,updatedAt:Date.now()}};
         await transact(this.db,'outbox',box=>{
           box ||= {};
-          check(!box[path],'Есть неотправленная версия. Нажмите «Повторить» для сравнения.');
+          check(!box[path],'Есть неотправленная версия. Повторите сохранение вручную, чтобы сравнить версии.');
           box[path]=intent;
           return box;
         });

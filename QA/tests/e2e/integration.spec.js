@@ -28,7 +28,7 @@ test.describe('интеграционный цикл словарь → трен
     await page.locator('#btn-close-drawer').click();
     await expect(page.locator('#prompt-main')).toHaveText(record.ru);
     await page.locator('#choices-container').getByText('integration-word').click();
-    await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+    await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
     const fsrs=await page.evaluate(()=>Account.repo.view('en').vocab[0].fsrs);
     expect(fsrs.recognition).toMatchObject({reps:1,lapses:0});
     expect(fsrs.spelling).toBeUndefined();

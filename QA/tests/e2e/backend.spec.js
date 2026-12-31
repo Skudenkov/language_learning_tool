@@ -27,7 +27,7 @@ test('MU-01: no membership, no fallback to root or cached credentials',async({pa
 test('MU-03: disabling access hides loaded data; same UID regains local answers',async({page,mockBackend})=>{
   await openApp(page,'/trainer.html');
   await page.locator('#btn-dont-know').click();
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
   mockBackend.tree.members.learner.active=false;
   await page.route('**/flags.json*',r=>r.fulfill({status:403,json:{}}),{times:1});
   await page.locator('#btn-fb-pull').dispatchEvent('click');
@@ -35,7 +35,7 @@ test('MU-03: disabling access hides loaded data; same UID regains local answers'
   await expect(page.locator('#prompt-main')).not.toContainText('apple');
   mockBackend.tree.members.learner.active=true;
   await login(page);
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
 });
 
 test('MU-13: lost HTTP confirmation; offline 45; no double review',async({page,mockBackend})=>{
@@ -47,13 +47,13 @@ test('MU-13: lost HTTP confirmation; offline 45; no double review',async({page,m
       entityVersion:1,occurredAt:Date.now()+i,schedulerVersion:1,requestRetention:0.9,effects:{[c.targets.recognition]:{rating:3,correct:true}}});
     await r.flush();
   });
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 45');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 45');
   mockBackend.offline=false;
   mockBackend.loseConfirmation=true;
   await page.evaluate(()=>Account.repo.flush());
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 45');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 45');
   await openApp(page);
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 5');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 5');
   const h=mockBackend.dataset.users.learner.learning;
   expect(Object.keys(h.batches)).toHaveLength(2);
   expect(Object.keys(h.eventIds)).toHaveLength(40);

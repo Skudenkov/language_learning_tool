@@ -294,6 +294,10 @@ body {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
+#account-panel { overflow-wrap: anywhere; }
+.account-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+#account-panel #mu-logout { flex: none; background: #b91c1c; border-color: #b91c1c; color: white; }
+#account-panel #mu-logout:hover { background: #991b1b; }
 #account-panel button, #course-selector select, #exam-lesson, #exam-result button {
   background: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border-subtle);
   padding: .5rem; border-radius: .75rem; margin: .25rem 0;

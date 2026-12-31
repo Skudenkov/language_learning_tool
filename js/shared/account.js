@@ -19,19 +19,25 @@
     location.reload();
   }
   function status(error='',pending=repo?.queue?.events.length || 0,last=repo?.queue?.lastSync) {
-    const message=[repo?.member?.displayName || repo?.uid,navigator.onLine?'В сети':'Нет сети',
-      'Ожидают: '+pending,last?'Синхронизация: '+new Date(last).toLocaleString():'',error].filter(Boolean).join(' · ');
+    const name=repo?.member?.displayName || repo?.uid;
+    const heading=el('mu-name');
+    if(heading) heading.textContent=name || '';
+    const message=[heading?'':name,navigator.onLine?'':'Нет сети',
+      'Ответы, сохраненные локально и не загруженные в Облако: '+pending,last?'Синхронизация: '+new Date(last).toLocaleString():'',error].filter(Boolean).join(' · ');
     for(const k of ['mu-status','fb-sync-status']) if(el(k)) el(k).textContent=message;
   }
   function mount(node) {
-    node.innerHTML='<span id="mu-status" role="status"></span> <button type="button" class="chip-btn" id="mu-logout">Выйти</button> <button type="button" class="chip-btn" id="mu-retry">Повторить</button> <button type="button" class="chip-btn" id="mu-clear">Очистить кэш</button>';
+    if(!node.querySelector('#mu-status')) {
+      node.innerHTML='<span id="mu-status" role="status"></span> <button type="button" class="chip-btn" id="mu-logout">Выйти</button> <button type="button" class="chip-btn" id="mu-retry">Повторить</button> <button type="button" class="chip-btn" id="mu-clear">Очистить кэш</button>';
+    }
     el('mu-logout').onclick=logout;
     el('mu-retry').onclick=async()=>{
       try {await repo.retryWrites(true);await repo.flush();}catch(e){status(e.message);}
     };
-    el('mu-clear').onclick=async()=>{
+    if(el('mu-clear')) el('mu-clear').onclick=async()=>{
       try {await repo.clearCache();logout();} catch(e) {status(e.message);}
     };
+    node.hidden=false;
     repo.notify();
   }
   async function login(email,password) {

@@ -192,7 +192,7 @@ for (const [result, past] of [['wrong', 'kwam'], ['correct', 'kwamen']]) {
     await expect(next).toBeHidden();
     await expect(page.locator('#irr-input-ovt')).toHaveValue('');
     await expect(page.locator('#irr-result-ovt')).toBeEmpty();
-    await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+    await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
     const forms = await page.evaluate(()=>Account.repo.view('nl').verbs[0].fsrs.forms);
     expect(forms['ovt:sg'].spelling).toBeUndefined();
     expect(forms['ovt:pl'].spelling).toMatchObject({ reps: 1, lapses: correct ? 0 : 1 });
@@ -342,7 +342,7 @@ test('NL verb review: singular imperfectum and no perfectum update only the subm
   await page.locator('#irr-input-ovt').fill('kon');
 
   await page.locator('#irr-input-ovt').press('Enter');
-  await expect(page.locator('#mu-status')).toContainText('Ожидают: 1');
+  await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
     const forms = await page.evaluate(()=>Account.repo.view('nl').verbs[0].fsrs.forms);
   expect(forms['ovt:sg'].spelling.reps).toBe(1);
   expect(forms['ovt:pl'].spelling).toBeUndefined();

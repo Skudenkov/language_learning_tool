@@ -12,7 +12,8 @@ export async function login(page,uid='learner') {
   await page.locator('#auth-password').fill('mock-credentials');
   await page.locator('#btn-auth-submit').click();
   await expect(page.locator('#auth-screen, dialog:has(#auth-form)')).toBeHidden();
-  await expect(page.locator('#mu-status')).toContainText(uid);
+  const identity=await page.locator('#mu-name').count()?'#mu-name':'#mu-status';
+  await expect(page.locator(identity)).toContainText(uid);
 }
 export async function openApp(page,url,uid) {
   if(url)await page.goto(url);else await page.reload();
