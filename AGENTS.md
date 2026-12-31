@@ -1,19 +1,21 @@
 # Карта проекта для Codex
 
-Тренажёр — одна страница [trainer.html](trainer.html). Начинай с нужной строки таблицы, а не с чтения всего проекта. Пути ниже относительно корня. Ищи вызовы по имени функции или DOM id через `rg -n`.
+Тренажёр — одна страница [trainer.html](trainer.html). Поведение трёх приложений и схема данных описаны в [spec.md](spec.md). Начинай с нужной строки таблицы, а не с чтения всего проекта. Пути ниже относительно корня. Ищи вызовы по имени функции или DOM id через `rg -n`.
 
 ## Где менять тренажёр
 
 | Задача | Файлы и точки входа |
 | --- | --- |
-| Разметка, кнопки, контейнеры | `trainer.html`; порядок подключения скриптов — в конце страницы |
+| Разметка, кнопки, контейнеры | `trainer.html`: общие скрипты в `head`, модули тренажёра и разбор предложений в конце страницы |
 | Оформление, тёмная тема, мобильная вёрстка | `css/trainer.css`, классы Tailwind в разметке и динамических шаблонах |
 | Запуск и кнопки карточки | `js/core/app.js` → `initApp`, `bindEvents` |
 | Языки, категории, формы, начальные значения | `js/core/state.js` → `state`, `LANG_META` |
-| Настройки и обработчики | `js/core/settings.js`; персональные записи с ETag — `js/shared/repository.js` |
+| Настройки и последняя сессия | `js/core/settings.js` → `saveTrainerPreferences`, `loadTrainerPreferences`, `readLastSession`, `writeLastSession`; личные записи с ETag — `js/shared/repository.js` |
 | Выбор языка и режима, стартовые экраны | `js/core/router.js` → `launchTrainingWithMode`, `bindNavigationEvents`, `renderAll` |
 | Очередь, переход дальше, «Не знаю» | `js/core/session.js` → `rebuildQueueAndNext`, `goToNextCard`, `handleDontKnow` |
-| Выбор позиции, контрольная и фиксация ответа | `js/core/dictionary.js` → `hydrateTraining`, `renderCourse`, `commitAnswer` |
+| Курс NL и контрольная | `js/core/dictionary.js` → `renderCourse`, `finishExam`, `exitExam`; `#course-selector` в настройках, `#drawer-sec-exam` под режимами в меню |
+| Загрузка карточек и фиксация ответа | `js/core/dictionary.js` → `pullFromBackend`, `hydrateTraining`, `gradeSingle`, `commitAnswer` → `CourseRepository.record` |
+| Аккаунт в настройках тренажёра | `#settings-screen #account-panel`: `#mu-name`, `#mu-status`, `#mu-retry`, `#mu-logout`; привязка и статус — `js/shared/account.js` → `mount`, `status` |
 | Общий вход, членство, HTTP и выход | `js/shared/account.js`, `js/shared/firebase-client.js`, `js/shared/repository.js` |
 | ID, доступность уроков, личные версии и представления | `js/shared/catalog.js` → `CourseCatalog`; заявки и решения в редакторе — `js/shared/editor.js` |
 | IndexedDB, синхронизация, перенаправления и пакеты по 20 | `js/shared/repository.js` → `CourseRepository`, `js/shared/learning.js` → `Learning` |
@@ -25,8 +27,17 @@
 | Собери предложение · NL | `js/modes/sentence-trainer.js`; разбор — `js/shared/sentence-grammar-nl.js`; данные — `languages/nl/catalog/tasks` внутри активного набора; тестовый набор — `QA/fixtures/sentence-tasks-nl.json` |
 | Общая часть карточки, пустое состояние, значки | `js/ui/prompt.js` → `renderPromptAndOptions` передаёт DOM-элементы в рендерер режима |
 | Ошибки ввода и флаги | `js/ui/feedback.js` |
-| Меню, фильтры, словари в меню, статистика | `js/ui/drawer.js`, `js/ui/dictionaries.js`, `js/ui/stats.js` |
+| Меню, фильтры, словари в меню | `js/ui/drawer.js`, `js/ui/dictionaries.js` |
+| «Верно», «Точность» и счётчики базы | `js/ui/stats.js` → `renderStats`; `js/shared/learning.js` → `countAnswers`, `score`; `js/shared/repository.js` → `syncBase`, `ack` |
 | Клавиши | `js/ui/keyboard.js` — Escape и Enter общего поля; специальные поля — в соответствующем режиме |
+
+## Сессия, ответы и статистика
+
+- На старте `trainer_last_session` задаёт язык и режим на экране входа (без cookie для `file://`). После входа применяются `settings/trainer` с сохранением выбранного языка. Не сохраняй пароль и токены в настройках. Временные фильтры контрольной не записывай как предпочтения.
+- Не путай `state.queue` (очередь упражнений) и `Account.repo.queue.events` (принятые, ещё не подтверждённые ответы в IndexedDB). Один `presentationId` даёт не более одного зачётного события. Пропуск без оценки и записи `notes` не засчитываются. «Не знаю» — ошибка.
+- Статистика накопительная по `lang/mode`, включая контрольные. Одно событие — одна попытка, верная только при `correct` у всех `effects`. Не считай формы по отдельности, не суммируй `reps`, не сбрасывай результат при смене фильтра или разборе очереди. Отдельный итог контрольной — `state.exam`.
+- Источник — личные `learning/batches`. В IndexedDB `queue.stats` соответствует подтверждённой `queue.rev`; `Learning.score` добавляет локальные события только для отображения. Без кэша счётчиков `syncBase` читает историю с первой ревизии, далее — только новые пакеты. Отдельных полей для процента и счётчиков в Firebase нет.
+- `Learning.reserve` формирует ровно 20 ответов. «Сохранить вручную» повторяет личные записи из `outbox` и отправку полных пакетов; остаток 1–19 остаётся локально. При потере подтверждения сверяй пакет по `batchId`, не создавай новый для тех же ответов.
 
 ## Как размечать словарь NL и данные Firebase
 
@@ -56,8 +67,8 @@
 ## Проверка
 
 - `npm run rules:build` генерирует правила из `scripts/build-rules.mjs`. `npm run test:rules` и `npm run test:migration` запускай последовательно с Java и свободными портами 9000/9099. Они используют локальные эмуляторы проекта `demo-learning`, а не рабочую БД.
-- `QA/tests/multi-user.test.js` — отбор, проверки ссылок и порядок событий. `QA/tests/e2e/backend-v2.js` — синтетические аккаунты и HTTP; `QA/tests/e2e/multi-user.spec.js` — пакетная запись, очереди, контрольная и модерация. HTTP-подмена не проверяет правила доступа.
-
+- `QA/tests/multi-user.test.js` — отбор, ссылки, порядок событий и подсчёт по языку/режиму. `QA/tests/e2e/backend-v2.js` — синтетические аккаунты и HTTP; `QA/tests/e2e/multi-user.spec.js` — аккаунт, пакеты, контрольная и модерация. HTTP-подмена не проверяет правила доступа.
+- Для статистики проверь переход 19 → 20, восстановление без кэша, несколько устройств и потерю подтверждения: `npm run test:e2e -- QA/tests/e2e/multi-user.spec.js QA/tests/e2e/backend.spec.js`.
 - `npm test` — Vitest (`QA/vitest.config.js`, `QA/tests/`): FSRS, Firebase, логика тренажёра, разметка и миграция NL.
 - `npm run test:e2e` — Playwright, Chromium и локальный сервер Python (`QA/server.py`, настройки в `QA/playwright.config.js`). Данные для браузерных тестов — `QA/tests/e2e/fixtures.js`.
 - Для одной области: `npm run test:e2e -- QA/tests/e2e/trainer-local.spec.js` (запуск через file:// с заблокированной сетью) или подставь нужный файл из `QA/tests/e2e/`.
