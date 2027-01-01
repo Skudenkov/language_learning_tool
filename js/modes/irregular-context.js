@@ -73,7 +73,7 @@ const {
       const formKey = getVerbFormKeyFromTenseSlot(tense, slot && slot !== 'all' ? slot : inferredSlot, 'nl');
 
       const maskedInfo = buildMaskedPhraseAndAnswer(rawText, {
-        segments,
+        segments, activeGroup: ex.activeGroup,
         maskMode: easy ? 'verb' : state.maskTargetMode,
         tense,
         pronoun,
@@ -82,6 +82,7 @@ const {
 
       return {
         broken: broken || !rawText,
+        fragments: maskedInfo.fragments, group: maskedInfo.group,
         rawText,
         translation,
         tense,
@@ -174,7 +175,7 @@ const {
           slot: info.slot,
           pronoun: info.pronoun,
           auxiliary: info.auxiliary,
-          answer: info.answer,
+          answer: info.answer, fragments: info.fragments, group: info.group,
           targetType: info.targetType
         });
       });
@@ -407,6 +408,7 @@ const {
   }
 
   function revealVerbPhrase(task, chosenOption = '', isCorrect = false) {
+    document.querySelectorAll('#choices-container input').forEach(input => input.disabled = true);
     const highlightedPhrase = renderVerbPhraseHtml(task);
     const answer = state.lang === 'nl' ? NlMarkup.verbFormatter(task.verb.lemma)(task.answer) : escapeHtml(task.answer);
     document.getElementById('prompt-main').innerHTML = highlightedPhrase;
@@ -429,7 +431,9 @@ const {
 
 
     const task = state.currentTask;
-    const isCorrect = normalizeAnswer(chosenOption) === normalizeAnswer(task.answer);
+    const isCorrect = Array.isArray(chosenOption) ? checkFragments(chosenOption, task.fragments)
+      : normalizeAnswer(chosenOption) === normalizeAnswer(task.answer);
+    if (Array.isArray(chosenOption)) chosenOption = chosenOption.join(' … ');
     state.lastAnswerCorrect = isCorrect;
 
     const verbs = getActiveIrregularVerbs();
@@ -439,6 +443,7 @@ const {
 
     if(!await gradeSingle(targetVerb,isCorrect,formKey))return;
     state.answered=true;
+    document.getElementById('context-type')?.remove();
 
     document.querySelectorAll('#choices-container button').forEach((btn) => {
       btn.disabled = true;
@@ -513,7 +518,12 @@ const {
 
     if (choicesEl) {
       choicesEl.classList.remove('hidden');
-      const options = buildIrregularContextOptions(task);
+      const options = task.fragments?.length > 1
+        ? shuffleArray([task.answer, ...new Set(collectIrregularContextTasks()
+          .filter(t => t.formKey === task.formKey && t.verb !== task.verb && t.fragments?.length === task.fragments.length &&
+            normalizeAnswer(t.answer) !== normalizeAnswer(task.answer))
+          .map(t => t.answer).slice(0,3))])
+        : buildIrregularContextOptions(task);
       options.forEach((opt) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -523,6 +533,7 @@ const {
         btn.addEventListener('click', () => handleIrregularContextAnswer(opt, btn));
         choicesEl.appendChild(btn);
       });
+      offerFragmentInput(choicesEl, task.fragments, handleIrregularContextAnswer);
     }
   }
 

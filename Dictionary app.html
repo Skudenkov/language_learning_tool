@@ -19,7 +19,13 @@
   <script src="js/shared/account.js"></script>
   <link rel="stylesheet" href="css/dictionary-review.css" />
   <script src="js/shared/review.js"></script>
+  <script src="js/shared/review-notes.js"></script>
+  <script src="js/shared/exchange-prompts.js"></script>
+  <script src="js/shared/exchange.js"></script>
+  <script src="js/shared/exchange-import.js"></script>
+  <script src="js/shared/workbench.js"></script>
   <script src="js/shared/editor.js"></script>
+  <script src="js/shared/record-editor.js"></script>
   <script src="js/shared/sentence-grammar-nl.js"></script>
   <style>
     :root {
@@ -156,7 +162,7 @@
             Утилита управления словарём · Firebase RTDB
           </h1>
           <p class="text-xs sm:text-sm m-0 mt-1" style="color: var(--text-muted);">
-            Поформенный FSRS-6 (👁 / ✍️) · NL: роль в <code>{Subject:Ik}</code>, действие в <code>[aux:{IrregularVerb:heb}]</code>. Старая разметка также поддерживается.
+            Поформенный FSRS-6 (👁 / ✍️) · NL: роль в <code>{Subject:Ik}</code>, действие в <code>[aux:{IrregularVerb:heb}]</code>. Версия разметки — NL-2.
           </p>
         </div>
 
@@ -168,16 +174,6 @@
         </div>
       </div>
       <div id="conn-status" role="status"></div>
-      <details class="review-panel soft-surface rounded-2xl p-3">
-        <summary>Мои заявки и черновики</summary>
-        <p class="review-note">Откройте запись, чтобы изменить черновик, отправить его на проверку или узнать решение модератора.</p>
-        <div id="my-items"></div>
-      </details>
-      <details class="review-panel soft-surface rounded-2xl p-3" id="inbox" hidden>
-        <summary>На проверке · <span id="inbox-count">0</span></summary>
-        <p class="review-note">Сравните запись с публикацией. После одобрения изменения увидят все участники.</p>
-        <div id="inbox-items"></div>
-      </details>
       <details class="soft-surface rounded-2xl p-3" id="legacy-transfer" hidden>
         <summary>Перенос с прежнего устройства</summary>
         <label>Проверенный файл владельца (.json) <input type="file" id="legacy-owner-file" accept=".json"></label>
@@ -187,6 +183,11 @@
       <div class="flex flex-col gap-2">
         <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
           Разделы базы данных (верхний уровень)
+          <button type="button" class="tab-btn" id="btn-work-mine">Пополнить (<span id="mine-count">…</span>)</button>
+          <button type="button" class="tab-btn" id="inbox" hidden>Ревью (<span id="inbox-count">…</span>)</button>
+          <a id="work-fallback" href="#work-inline" hidden>Открыть здесь</a>
+        </div>
+        <div id="work-inline" class="workbench" hidden>
         </div>
         <div id="tabs-bar" class="flex flex-wrap gap-2" role="tablist">
           <button type="button" data-tab="en-ru" class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
@@ -226,6 +227,7 @@
             <option value="all">Все записи</option>
           </select>
 
+          <select id="lesson-filter" hidden aria-label="Урок словаря NL" class="input-field rounded-2xl px-3 py-2 text-xs"></select>
           <select id="sort-select" class="input-field rounded-2xl px-3 py-2 text-xs sm:text-sm">
             <option value="default">Сортировка: по порядку</option>
             <option value="alpha-asc">По алфавиту (A → Z)</option>
@@ -240,24 +242,10 @@
                   class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
             + Добавить запись
           </button>
-          <button id="btn-export-csv" type="button"
-                  class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
-            📤 CSV
-          </button>
-          <button id="btn-export-json" type="button"
-                  class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
-            📤 JSON
-          </button>
-          <label title="Заменить записи текущего раздела данными из файла"
-                 class="tab-btn rounded-2xl px-3 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1">
-            📥 Импорт CSV/JSON
-            <input id="file-import" type="file" accept=".csv,.json" class="hidden" />
+          <button id="btn-export-json" type="button" class="tab-btn rounded-2xl px-3 py-2 text-xs">Экспорт JSON</button>
+          <label class="tab-btn rounded-2xl px-3 py-2 text-xs cursor-pointer">Импортировать
+            <input id="file-import" type="file" accept=".json,application/json" hidden />
           </label>
-          <button id="btn-append-json" type="button" title="Добавить только новые записи в текущий раздел, не изменяя существующие"
-                  class="tab-btn rounded-2xl px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50">
-            ＋ Пополнить JSON
-          </button>
-          <input id="file-append-json" type="file" accept=".json,application/json" hidden />
         </div>
       </div>
 
@@ -302,6 +290,7 @@
         <label class="text-sm cursor-pointer"><input type="checkbox" id="f-flagged" /> 🚩 Отмечено флагом</label>
         <div id="modal-fields" class="flex flex-col gap-3"></div>
         <div class="flex items-center justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
+          <button id="btn-save-draft" type="button" class="tab-btn rounded-2xl px-4 py-2 text-xs font-semibold">Сохранить черновик</button>
           <button id="btn-cancel-modal" type="button"
                   class="tab-btn rounded-2xl px-4 py-2 text-xs font-semibold cursor-pointer">
             Отмена
@@ -375,13 +364,13 @@
     // Стандартная 7-слотовая сетка примеров для нидерландских неправильных глаголов:
     // 4 ott + 2 ovt + 1 perfectum
     const NL_EXAMPLE_SLOTS = [
-      { key: 'ott-ik', formKey: 'ott:ik', tense: 'ott', person: 'ik', label: 'OTT · ik', hint: 'Ik [[...]] ...' },
-      { key: 'ott-jij', formKey: 'ott:jij_u', tense: 'ott', person: 'jij/u', label: 'OTT · jij / u', hint: 'Jij [[...]] ... / [[...]] jij ...?' },
-      { key: 'ott-hij', formKey: 'ott:hij_zij_het', tense: 'ott', person: 'hij/zij/het', label: 'OTT · hij / zij / het', hint: 'Hij [[...]] ...' },
-      { key: 'ott-wij', formKey: 'ott:wij_jullie_zij', tense: 'ott', person: 'wij/jullie/zij', label: 'OTT · wij / jullie / zij', hint: 'Wij [[...]] ...' },
-      { key: 'ovt-sg', formKey: 'ovt:sg', tense: 'ovt', person: 'sg', label: 'OVT · ед. число (sg)', hint: 'Gisteren [[...]] ik ...' },
-      { key: 'ovt-pl', formKey: 'ovt:pl', tense: 'ovt', person: 'pl', label: 'OVT · мн. число (pl)', hint: 'Gisteren [[...]] wij ...' },
-      { key: 'perfectum', formKey: 'perfectum:perfectum', tense: 'perfectum', person: 'all', label: 'Perfectum (+ {{hebben/zijn}})', hint: 'Ik {{heb/ben}} ... [[ge...]].' }
+      { key: 'ott-ik', formKey: 'ott:ik', tense: 'ott', person: 'ik', label: 'OTT · ik', hint: 'Ik [verb:…] ...' },
+      { key: 'ott-jij', formKey: 'ott:jij_u', tense: 'ott', person: 'jij/u', label: 'OTT · jij / u', hint: 'Jij [verb:…] ... / [verb:…] jij ...?' },
+      { key: 'ott-hij', formKey: 'ott:hij_zij_het', tense: 'ott', person: 'hij/zij/het', label: 'OTT · hij / zij / het', hint: 'Hij [verb:…] ...' },
+      { key: 'ott-wij', formKey: 'ott:wij_jullie_zij', tense: 'ott', person: 'wij/jullie/zij', label: 'OTT · wij / jullie / zij', hint: 'Wij [verb:…] ...' },
+      { key: 'ovt-sg', formKey: 'ovt:sg', tense: 'ovt', person: 'sg', label: 'OVT · ед. число (sg)', hint: 'Gisteren [verb:…] ik ...' },
+      { key: 'ovt-pl', formKey: 'ovt:pl', tense: 'ovt', person: 'pl', label: 'OVT · мн. число (pl)', hint: 'Gisteren [verb:…] wij ...' },
+      { key: 'perfectum', formKey: 'perfectum:perfectum', tense: 'perfectum', person: 'all', label: 'Perfectum (+ hebben/zijn)', hint: '{Subject:Ik} [aux#2:{IrregularVerb:heb}] … [verb#1:{IrregularVerb:geschreven}].' }
     ];
 
     // Only an explicit opt-out (e.g. zullen) changes the standard seven slots.
@@ -442,7 +431,12 @@
     // Validate only the record being edited (or the entire incoming file).
     // An unrelated legacy entry from Firebase must remain editable as-is.
     function validateNlMarkup(item, meta, index) {
+      if (meta.lang === 'en' && meta.kind==='vocab') {
+        if(item.example)NlMarkup.parse(item.example);
+        return;
+      }
       if (meta.lang !== 'nl') return;
+      if(item.markup !== 'NL-2')throw new Error('Запись '+(index+1)+': ожидается markup: NL-2');
       const check = (field, raw, options, plain = false) => {
         try {
           const segments = NlMarkup.parse(raw || '', options);
@@ -455,17 +449,18 @@
         }
       };
       if (meta.kind === 'vocab') {
-        check('word', item.word);
+        check('word', item.word, { rolesOnly: true });
         check('example', item.example, { vocab: true, word: item.word });
       } else if (meta.kind === 'verbs') {
-        check('lemma', item.lemma);
+        check('lemma', item.lemma, { rolesOnly: true });
         item.examples.forEach((ex, i) => {
           const key = ex.text ? 'text' : 'nl';
           check(`examples[${i}].${key}`, ex[key]);
         });
       } else {
-        check('build.prompt', getSentencePromptParts(item.build)[0]);
-        item.build.answers.forEach((answer, i) => check(`build.answers[${i}]`, answer, undefined, i > 0));
+        if(!item.build)return;
+        check('build.prompt', getSentencePromptParts(item.build)[0], { rolesOnly: true });
+        item.build.answers.forEach((answer, i) => check(`build.answers[${i}]`, answer, { rolesOnly: true }, i > 0));
       }
     }
 
@@ -488,19 +483,11 @@
     }
 
     function formatMarkedSentenceHtml(rawText, meta, context = {}) {
+      if(meta.lang==='en' && meta.kind==='vocab')return escapeHtml(NlMarkup.clean(rawText));
       if (meta.lang === 'nl') {
         const segments = NlMarkup.read(rawText, { vocab: meta.kind === 'vocab' });
         if (!segments) return '<span style="color:var(--err-text)">Ошибка разметки</span>';
-        return segments.map(segment => segment.variants.map(variant => {
-          // Keep the legacy exercise badges, but never color a whole action
-          // when it contains independently marked fragments.
-          if (variant.length === 1 && !variant[0].role && !variant[0].noHighlight) {
-            if (segment.type === 'aux' || (segment.type === 'verb' && rawText.startsWith('[[', segment.start))) {
-              variant = [{ ...variant[0], role: 'IrregularVerb' }];
-            }
-          }
-          return NlMarkup.html(NlMarkup.displayParts(variant, context));
-        }).join(' / ')).join('');
+        return NlMarkup.preview(segments, context);
       }
       let html = escapeHtml(String(rawText || ''));
       html = html.replace(/\[\[([^\[\]]+)\]\]/g, '<span class="mark-main">[[$1]]</span>');
@@ -719,6 +706,9 @@
         flagged: obj.flagged === true,
         id: obj.id || `${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         ...obj.senseId && {senseId:obj.senseId},...obj.cue && {cue:obj.cue},
+        ...obj.markup && {markup:obj.markup},
+        ...obj.exampleForm && {exampleForm:obj.exampleForm},
+        ...obj.exampleTargets && {exampleTargets:obj.exampleTargets},
         word: sourceText(obj.word, lang),
         ru: String(obj.ru || '').trim(),
         category: String(obj.category || 'Текст и структура').trim(),
@@ -738,7 +728,7 @@
       if (typeof rawAux === 'string' && rawAux.trim()) {
         return rawAux.split(/[,/]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
       }
-      return lang === 'nl' ? ['hebben'] : undefined;
+      return lang === 'nl' ? (Array.isArray(rawAux) ? [] : ['hebben']) : undefined;
     }
 
     function normalizeVerbItem(raw, lang = 'en') {
@@ -777,6 +767,7 @@
     }
 
     function setStatus(text, isError = false) {
+      Workbench.status(text);
       const el = document.getElementById('conn-status');
       if (!el) return;
       el.textContent = text;
@@ -845,6 +836,8 @@
 
       const filtered = indexed.filter(({ item }) => {
         if (state.flaggedOnly && !item?.flagged) return false;
+        if(meta.lang==='nl' && meta.kind!=='sentences' && state.lessonFilter &&
+          (item.lesson || 'Без урока')!==state.lessonFilter)return false;
         if (meta.kind === 'sentences') {
           if (!item) return false;
           const source = item.source || LessonCatalog.basic;
@@ -853,7 +846,7 @@
         }
         if (meta.kind === 'vocab') {
           if (meta.lang === 'nl' && state.filter === 'lesson:') {
-            if (!item.lessonPending) return false;
+            if (!item.lessonPending && !item.outsideCourse) return false;
           } else if (state.filter !== 'all' && item.category !== state.filter) return false;
           if (!q) return true;
           return (
@@ -861,7 +854,7 @@
             item.ru.toLowerCase().includes(q) ||
             (item.category || '').toLowerCase().includes(q) ||
             (item.lesson || '').toLowerCase().includes(q) ||
-            plain(item.example).toLowerCase().includes(q) ||
+            (meta.lang==='en'?NlMarkup.clean(item.example):plain(item.example)).toLowerCase().includes(q) ||
             (item.exampleRu || '').toLowerCase().includes(q)
           );
         } else {
@@ -937,6 +930,13 @@
       const sel = document.getElementById('filter-select');
       if (!sel) return;
       const meta = TAB_META[state.activeTab];
+      const lessonFilter=document.getElementById('lesson-filter');
+      lessonFilter.hidden=meta.lang!=='nl' || meta.kind==='sentences';
+      if(!lessonFilter.hidden){
+        lessonFilter.replaceChildren(new Option('Все уроки',''),new Option('Без урока','Без урока'));
+        for(const label of LessonCatalog.lessons)lessonFilter.add(new Option(label,label));
+        lessonFilter.value=state.lessonFilter || '';
+      }
       const currentVal = state.filter;
       sel.innerHTML = '';
 
@@ -1056,7 +1056,7 @@
                 ${escapeHtml(item.category)}
               </span>
             </td>
-            <td class="py-2.5 px-3 text-xs whitespace-nowrap">${escapeHtml(item.lesson || (item.lessonPending ? 'Без урока' : '—'))}</td>
+            <td class="py-2.5 px-3 text-xs whitespace-nowrap">${escapeHtml(item.lesson || (item.outsideCourse ? 'Вне курса' : item.lessonPending ? 'Без урока' : '—'))}</td>
             <td class="py-2.5 px-3 text-xs max-w-xs">
               ${item.example ? `<div>${formatMarkedSentenceHtml(item.example, meta)}</div>` : '<span style="color: var(--text-muted);">—</span>'}
               ${item.exampleRu ? `<div style="color: var(--text-muted);">${escapeHtml(item.exampleRu)}</div>` : ''}
@@ -1138,7 +1138,7 @@
               <td class="py-2.5 px-3 align-top">
                 <div class="font-semibold">${isNl ? formatMarkedSentenceHtml(item.lemma, meta) : escapeHtml(item.lemma)}</div>
                 ${auxBadgesHtml}
-                ${isNl ? `<div class="mt-1 text-xs whitespace-nowrap">${escapeHtml(item.lesson || 'Без урока')}</div>` : ''}
+                ${isNl ? `<div class="mt-1 text-xs whitespace-nowrap">${escapeHtml(item.lesson || (item.outsideCourse?'Вне курса':'Без урока'))}</div>` : ''}
                 ${statusBadgeHtml}
               </td>
               <td class="py-2.5 px-3 align-top">${escapeHtml(item.ru)}</td>
@@ -1236,15 +1236,15 @@
     }
 
     function renderSentenceEditor(fields, lesson) {
+      const document=Workbench.editorDoc();
       const sections = Object.entries(SENTENCE_STAGES).map(([key, title]) => {
         const task = lesson[key] || {};
         const isRule = key === 'rule';
         const [prompt, instruction] = getSentencePromptParts(task);
         const [tense, forms, order] = getSentenceGrammar(task, isRule) || [];
         const field = (name, label, value, rows, required) => sentenceField(`${key}-${name}`, label, value, rows, required);
-        const heading = isRule
-          ? `<label><input id="f-rule-enabled" type="checkbox" ${lesson.rule ? 'checked' : ''}> ${title}</label>`
-          : title;
+        const active=lesson[key] || (!lesson.entityId && !isRule);
+        const heading=`<label><input id="f-${key}-enabled" type="checkbox" ${active?'checked':''}> ${title}</label>`;
         return `<section class="rounded-2xl p-3" style="border:1px solid var(--border-subtle)">
           <h3 class="font-semibold">${heading}</h3>
           <fieldset id="f-${key}-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
@@ -1323,24 +1323,26 @@
         applySelectValue('f-topic', newTopic);
         closeMetaModal();
       };
-      const enabled = fields.querySelector('#f-rule-enabled');
-      const ruleFields = fields.querySelector('#f-rule-fields');
-      const updateRuleFields = () => {
-        ruleFields.disabled = !enabled.checked;
-        ruleFields.style.display = enabled.checked ? '' : 'none';
-      };
-      enabled.onchange = updateRuleFields;
-      updateRuleFields();
+      for(const key of Object.keys(SENTENCE_STAGES)) {
+        const enabled=fields.querySelector('#f-'+key+'-enabled');
+        const group=fields.querySelector('#f-'+key+'-fields');
+        enabled.onchange=()=>{
+          group.disabled=!enabled.checked;
+          group.style.display=enabled.checked?'':'none';
+        };
+        enabled.onchange();
+      }
     }
 
     function readSentenceEditor(existing) {
+      const document=Workbench.editorDoc();
       const value = id => document.getElementById(`f-${id}`).value.trim();
       const lesson = { ...existing };
       if ((value('source') || LessonCatalog.basic) !== (existing?.source || LessonCatalog.basic)) lesson.source = value('source');
       if (!existing || value('topic') !== String(existing.topic ?? '').trim()) lesson.topic = value('topic');
       for (const key of Object.keys(SENTENCE_STAGES)) {
-        if (key === 'rule' && !document.getElementById('f-rule-enabled').checked) {
-          delete lesson.rule;
+        if (!document.getElementById('f-'+key+'-enabled').checked) {
+          delete lesson[key];
           continue;
         }
         const markedField = name => key === 'build' && (name === 'prompt' || name === 'answers');
@@ -1384,16 +1386,36 @@
       openEditModal(index);
     }
 
-    function openEditModal(index = null) {
+    function openSubmissionEditor(lang,entry) {
+      const catalog=entry.catalogEdit?structuredClone(Account.repo.catalog[lang]):CourseCatalog.overlay(Account.repo.catalog[lang],{review:entry},{});
+      const item=entry.proposed[entry.kind][entry.entityId];
+      const kind=item.stages?'sentences':item.grammar.irregular?'verbs':'vocab';
+      const meta=Object.values(TAB_META).find(m=>m.lang===lang && m.kind===kind);
+      const existing=CourseCatalog.views(catalog,lang,{editor:true})[kind].find(row=>row.entityId===entry.entityId);
+      if(!existing)return setStatus('Заявка ссылается на архивную запись.',true);
+      openEditModal(null,{entry,catalog,existing,meta,noteVersion:ReviewNotes.stateFor(lang,entry)?.saved.version || 0});
+    }
+
+    function openEditModal(index = null, review = null) {
+      const document=Workbench.editorDoc();
+      state.review=review;
       state.editingIndex = index;
       const modal = document.getElementById('edit-modal');
       const titleEl = document.getElementById('modal-title');
       const fieldsEl = document.getElementById('modal-fields');
       if (!modal || !fieldsEl) return;
 
-      const meta = TAB_META[state.activeTab];
-      const existing = index !== null ? state.data[state.activeTab][index] : null;
+      const meta = review?.meta || TAB_META[state.activeTab];
+      const existing = review?.existing || (index !== null ? state.data[state.activeTab][index] : null);
+      document.getElementById('f-flagged').parentElement.hidden=!!review;
       document.getElementById('f-flagged').checked = existing?.flagged === true;
+      modal.querySelector('[type=submit]').textContent=review && !review.entry.retry?'Сохранить и опубликовать':CourseEditor.moderator()?'Опубликовать':'Сохранить и отправить';
+      const draftButton=document.getElementById('btn-save-draft');
+      draftButton.hidden=!!review;
+      draftButton.onclick=()=>{
+        const form=document.getElementById('btn-save-draft').form;
+        if(form.reportValidity())handleModalSubmit({preventDefault(){},target:form,draftOnly:true});
+      };
       titleEl.textContent = existing
         ? `Редактирование (${meta.label})`
         : `Новая запись (${meta.label})`;
@@ -1429,7 +1451,7 @@
             <select id="f-lesson" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm">${lessonOptions(item.lesson)}</select>
           </div>
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-medium" style="color: var(--text-muted);">Пример предложения (${meta.lang.toUpperCase()}) — выделите целевое слово как <code>${meta.lang === 'nl' ? '[target:слово]' : '[[слово]]'}</code></label>
+            <label class="text-xs font-medium" style="color: var(--text-muted);">Пример предложения (${meta.lang.toUpperCase()}) — выделите целевое слово как <code>${meta.lang === 'fr' ? 'обычный текст' : '[target:слово]'}</code></label>
             ${meta.lang === 'nl'
               ? `<textarea id="f-example" rows="2" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm">${escapeHtml(item.example)}</textarea>`
               : `<input id="f-example" type="text" value="${escapeHtml(item.example)}" class="input-field rounded-xl px-3 py-2 text-xs sm:text-sm" />`}
@@ -1503,7 +1525,7 @@
 
           <div class="soft-surface rounded-2xl p-3 flex flex-col gap-2.5">
             <div class="text-xs font-semibold">
-              4 OTT + 2 OVT${hasPerfectum ? ' + 1 Perfectum · <code>[pronoun:{Subject:Ik}] [aux:{IrregularVerb:heb}] [verb:{RegularVerb:gewerkt}].</code>' : ''}
+              4 OTT + 2 OVT${hasPerfectum ? ' + 1 Perfectum · <code>[pronoun:{Subject:Ik}] [aux#2:{IrregularVerb:heb}] [verb#1:{RegularVerb:gewerkt}].</code>' : ''}
             </div>
             ${slots.map((slot) => `
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
@@ -1571,7 +1593,7 @@
         cue.id='f-cue';cue.className='input-field rounded-xl p-2';cue.placeholder='Контекст значения (например, в парке)';
         cue.value=existing?.cue || '';
         fieldsEl.append(cue);
-        if(existing) {
+        if(existing && !review) {
           const add=document.createElement('button');
           add.type='button';add.className='tab-btn';add.textContent='Добавить значение этой лексеме';
           add.onclick=()=>{
@@ -1588,7 +1610,7 @@
       const select=fieldsEl.querySelector('#f-lesson');
       if(select) {
         if(meta.lang!=='nl')select.parentElement.hidden=true;
-        else {select.required=!!existing?.lesson;fieldsEl.prepend(select.parentElement);}
+        else {select.required=false;select.options[0].text='Вне курса';fieldsEl.prepend(select.parentElement);}
       }
       const term=fieldsEl.querySelector('#f-word,#f-lemma');
       if(term) {
@@ -1596,18 +1618,38 @@
         term.after(warning);
         term.oninput=()=>{warning.textContent=CourseEditor.candidates(CourseEditor.working(meta.lang),term.value,existing?.entityId).join(' · ');};
       }
+      state.applyRecordEdits=RecordEditor.mount(fieldsEl,meta,existing,review?.catalog || CourseEditor.working(meta.lang));
       fieldsEl.dataset.original=JSON.stringify([...fieldsEl.querySelectorAll('input:not(#f-flagged),select,textarea')].map(e=>[e.value,e.checked]));
+      if (meta.lang === 'nl') {
+        const fields = document.getElementById('modal-fields');
+        for (const field of fields.querySelectorAll('#f-example, #f-lemma, #f-word, [data-slot-nl], #f-build-prompt, #f-build-answers, [data-preview]')) {
+          const preview = document.createElement('div');
+          preview.className = 'nl-preview text-sm';
+          field.after(preview);
+          const update = () => {
+            try {
+              const source = field.id === 'f-build-answers' ? field.value.split('\n')[0] : field.value;
+              preview.innerHTML = NlMarkup.preview(NlMarkup.parse(source), {lemma:NlMarkup.clean(fields.querySelector('#f-lemma')?.value)});
+            } catch (error) { preview.textContent = error.message; }
+          };
+          field.addEventListener('input', update);
+          update();
+        }
+      }
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
 
     function closeEditModal() {
+      Workbench.returnModal();
       const modal = document.getElementById('edit-modal');
       if (modal) {
         modal.classList.add('hidden');
         modal.classList.remove('flex');
       }
       state.editingIndex = null;
+      state.review=null;
+      state.applyRecordEdits=null;
       state.pendingMetaEdits = [];
     }
 
@@ -1630,14 +1672,21 @@
     }
 
     async function handleModalSubmit(e) {
+      const document=Workbench.editorDoc();
       e.preventDefault();
-      const meta = TAB_META[state.activeTab];
+      const review=state.review;
+      const meta = review?.meta || TAB_META[state.activeTab];
       const list = state.data[state.activeTab];
-      const existing = state.editingIndex !== null ? list[state.editingIndex] : null;
+      const existing = review?.existing || (state.editingIndex !== null ? list[state.editingIndex] : null);
 
       try {
         const updated = readModalItem(meta, existing);
-        if(meta.lang==='nl' && meta.kind!=='sentences')updated.lessonPending=!updated.lesson;
+        if(meta.lang==='nl')updated.markup='NL-2';
+        if(meta.lang==='nl' && meta.kind!=='sentences'){
+          updated.lessonPending=!!e.draftOnly && !updated.lesson;
+          updated.outsideCourse=!e.draftOnly && !updated.lesson;
+        }
+        const origin=e.draftOnly?'manualDraft':'editor';
         if(meta.kind==='vocab') {
           updated.cue=document.getElementById('f-cue').value;
           if(document.getElementById('modal-fields').dataset.newSense)updated.addSense=true;
@@ -1647,25 +1696,26 @@
         const submit=e.target.querySelector('[type=submit]');
         if(submit.disabled)return;
         submit.disabled=true;
-        if(meta.kind==='sentences')for(const [field,from,to] of state.pendingMetaEdits) {
+        if(!review && meta.kind==='sentences')for(const [field,from,to] of state.pendingMetaEdits) {
           for(const item of list)if(item!==existing && String(item[field] ?? '').trim()===from)
-            await CourseEditor.draft(meta,{...item,[field]:to},item);
+            await CourseEditor.draft(meta,{...item,[field]:to},item,origin);
         }
         const fields=document.getElementById('modal-fields');
-        const flagOnly=existing && !updated.addSense && !state.pendingMetaEdits.length &&
+        const flagOnly=!review && existing && !updated.addSense && !state.pendingMetaEdits.length &&
           fields.dataset.original===JSON.stringify([...fields.querySelectorAll('input:not(#f-flagged),select,textarea')].map(e=>[e.value,e.checked]));
-        const key=flagOnly?existing.entityId:await CourseEditor.draft(meta,updated,existing);
-        if(updated.flagged !== Boolean(existing?.flagged))await Account.repo.flag(meta.lang,key,updated.flagged);
+        const key=flagOnly?existing.entityId:await CourseEditor.draft(meta,updated,existing,origin,state.applyRecordEdits,review);
+        if(!review && updated.flagged !== Boolean(existing?.flagged))await Account.repo.flag(meta.lang,key,updated.flagged);
         closeEditModal();
         await pullAllFromFirebase(true);
-        setStatus(flagOnly?'Сохранено.':updated.lessonPending?'Сохранено без урока. Назначьте урок в словаре, чтобы начать тренировку.':
-          'Черновик сохранён. Отправьте его из раздела «Мои заявки и черновики».');
+        setStatus(flagOnly?'Сохранено.':e.draftOnly?(updated.lessonPending?'Сохранено без урока · личный черновик.':'Черновик сохранён.'):
+          CourseEditor.moderator()?'Опубликовано.':'Сохранено и отправлено на проверку.');
       } catch(error) {
-        alert(error.message);
+        Workbench.editorDoc().defaultView.alert(error.message);
       } finally {e.target.querySelector('[type=submit]').disabled=false;}
     }
 
     function readModalItem(meta, existing) {
+      const document=Workbench.editorDoc();
       if (meta.kind === 'sentences') return readSentenceEditor(existing);
       if (meta.kind === 'vocab') {
         return normalizeVocabCard({
@@ -1773,148 +1823,18 @@
       URL.revokeObjectURL(url);
     }
 
-    function exportRows() {
-      return state.data[state.activeTab].map(({targets,version,entityId,...item})=>CourseCatalog.content({...item,id:entityId}));
-    }
-    function exportCurrentTabCsv() {
-      const meta = TAB_META[state.activeTab];
-      const list = exportRows();
-      const escCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-
-      let lines = [];
-      if (meta.kind === 'sentences') {
-        lines.push('source,topic,build,write,rule,extra');
-        for (const { source, topic, build, write, rule, ...extra } of list.filter(Boolean)) {
-          // Distinguish an explicitly empty label from a missing optional field.
-          if (source === '') extra.source = '';
-          if (topic === '') extra.topic = '';
-          lines.push([source, topic, JSON.stringify(build), JSON.stringify(write), JSON.stringify(rule), JSON.stringify(extra)].map(escCsv).join(','));
-        }
-      } else if (meta.kind === 'vocab') {
-        const columns = ['id', 'word', 'ru', 'category', 'lesson', 'emoji', 'example', 'exampleRu', 'senseId', 'cue'];
-
-        lines.push(columns.join(','));
-        list.forEach((c) => {
-          lines.push(columns.map(key => escCsv(key === 'fsrsJson' ? JSON.stringify(c.fsrs) : c[key])).join(','));
-        });
-      } else if (meta.lang === 'nl') {
-        lines.push(['id', 'lemma', 'ru', 'auxiliary', 'presIk', 'presJij', 'presWij', 'pastSg', 'pastPl', 'participle', 'examplesJson', 'extraJson'].join(','));
-        for (const { id, lemma, ru, auxiliary, forms, examples, fsrs, ...extra } of list) {
-          const { presIk, presJij, presWij, pastSg, pastPl, participle, ...otherForms } = forms;
-
-          lines.push([
-            id, lemma, ru, auxiliary?.join('/'), presIk, presJij, presWij, pastSg, pastPl, participle,
-            JSON.stringify(examples),
-            JSON.stringify({ ...extra, forms: otherForms })
-          ].map(escCsv).join(','));
-        }
-      } else {
-        lines.push(['id', 'lemma', 'ru', 'v1', 'v2', 'v3', 'examplesJson', 'extraJson'].join(','));
-        list.forEach((v) => {
-          const f = v.forms || {};
-          lines.push([
-            v.id, v.lemma, v.ru, f.v1, f.v2, f.v3,
-            JSON.stringify(v.examples || []),
-            JSON.stringify(Object.fromEntries(Object.entries(v).filter(([k])=>!['examples','id','lemma','ru'].includes(k))))
-          ].map(escCsv).join(','));
-        });
-      }
-
-      downloadFile(`${meta.node}.csv`, '\uFEFF' + lines.join('\n'), 'text/csv;charset=utf-8;');
-    }
-
-    function exportCurrentTabJson() {
-      const meta = TAB_META[state.activeTab];
-      const payload = meta.kind === 'sentences' ? exportRows() : {
-        exportedAt: new Date().toISOString(),
-        node: meta.node,
-        [meta.arrayKey]: exportRows()
-      };
-      downloadFile(`${meta.node}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;');
-    }
-
-    function parseCsvRows(text) {
-      const rows = [];
-      let row = [];
-      let cell = '';
-      let inQuotes = false;
-      const clean = text.replace(/^\uFEFF/, '');
-
-      for (let i = 0; i < clean.length; i++) {
-        const ch = clean[i];
-        const next = clean[i + 1];
-        if (inQuotes) {
-          if (ch === '"' && next === '"') {
-            cell += '"';
-            i++;
-          } else if (ch === '"') {
-            inQuotes = false;
-          } else {
-            cell += ch;
-          }
-        } else if (ch === '"') {
-          inQuotes = true;
-        } else if (ch === ',') {
-          row.push(cell);
-          cell = '';
-        } else if (ch === '\n' || (ch === '\r' && next === '\n')) {
-          if (ch === '\r') i++;
-          row.push(cell);
-          if (row.some((c) => c.trim() !== '')) rows.push(row);
-          row = [];
-          cell = '';
-        } else {
-          cell += ch;
-        }
-      }
-      if (cell.length > 0 || row.length > 0) {
-        row.push(cell);
-        if (row.some((c) => c.trim() !== '')) rows.push(row);
-      }
-      return rows;
-    }
-
-    function readCsvJson(row, key, index, fallback) {
-      if (!row[key]) return fallback;
+    async function exportCurrentTabJson() {
+      const meta=TAB_META[state.activeTab],lang=meta.lang;
+      const kind=meta.kind==='sentences'?'tasks':'lexemes';
+      const selection=[...new Set(getFilteredAndSortedRows().map(({item})=>item.entityId))];
       try {
-        return JSON.parse(row[key]);
-      } catch (error) {
-        throw new Error(`Запись ${index + 1}, ${key}: ${error.message}`);
-      }
-    }
-
-    function selectNewItems(existing, incoming, meta) {
-      const { kind } = meta;
-      const ids = new Set();
-      const contents = new Set();
-      const clean = value => String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-      function contentKey(item) {
-        if (kind !== 'sentences') {
-          const term = kind === 'vocab' ? item.word : item.lemma;
-          return JSON.stringify([clean(meta.lang === 'nl' ? NlMarkup.clean(term) : term), clean(item.ru)]);
-        }
-        return JSON.stringify(Object.keys(SENTENCE_STAGES).map(key => {
-          const task = key === 'build' ? cleanBuild(item.build) : item[key];
-          if (!task) return null;
-          const [prompt, instruction] = getSentencePromptParts(task);
-          const answers = Array.isArray(task.answers) ? task.answers.map(clean).sort() : [];
-          return [clean(prompt), clean(instruction), answers];
-        }));
-      }
-
-      for (const item of existing) {
-        if (!item) continue;
-        if (item.id != null) ids.add(String(item.id).trim());
-        contents.add(contentKey(item));
-      }
-      return incoming.filter(item => {
-        const id = String(item.id ?? '').trim();
-        const key = contentKey(item);
-        if ((id && ids.has(id)) || contents.has(key)) return false;
-        if (id) ids.add(id);
-        contents.add(key);
-        return true;
-      });
+        const catalog=await Account.repo.readCatalog(lang);
+        const roots=selection.filter(id=>catalog[kind]?.[id]?.state==='active').map(id=>({kind,id}));
+        const errors=[];
+        const packets=Exchange.split(catalog,lang,'remark',Exchange.components(catalog,roots),errors);
+        for(const packet of packets)await Exchange.issue(packet,'remark',meta.node+(packets.length>1?'-'+packet.file.batch:'')+'.json');
+        setImportStatus(['Выгружено записей: '+packets.reduce((n,p)=>n+p.file.entries.length,0)+' · файлов: '+packets.length,...errors].join(' · '),!!errors.length);
+      } catch(error){setImportStatus(error.message,true);}
     }
 
     function setImportStatus(message, isError = false) {
@@ -1924,155 +1844,18 @@
       setStatus(message, isError);
     }
 
-    function handleFileImport(e, append = false) {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const meta = TAB_META[state.activeTab];
-      const tabKey = state.activeTab;
-      const reader = new FileReader();
-
-      reader.onload = async () => {
-        try {
-          const text = String(reader.result || '');
-          let importedItems = [];
-
-          if (file.name.toLowerCase().endsWith('.json')) {
-            const parsed = JSON.parse(text);
-            if (append && ((parsed?.node && parsed.node !== meta.node) || (parsed?.lang && parsed.lang !== meta.lang))) {
-              throw new Error(`Файл не соответствует разделу «${meta.label}».`);
-            }
-            let rawList;
-            if (Array.isArray(parsed)) rawList = parsed;
-            else if (Array.isArray(parsed?.[meta.arrayKey])) rawList = parsed[meta.arrayKey];
-            else if (append && (parsed?.word || parsed?.lemma || parsed?.forms?.v1 || parsed?.build)) rawList = [parsed];
-            else rawList = Object.values(parsed || {});
-            if (append && meta.kind !== 'sentences') {
-              for (const [index, item] of rawList.entries()) {
-                const term = meta.kind === 'vocab' ? item?.word : item?.lemma || item?.forms?.v1;
-                if (typeof term !== 'string' || !term.trim() || typeof item.ru !== 'string' || !item.ru.trim()) {
-                  throw new Error(`Запись ${index + 1}: проверьте поля «${meta.kind === 'vocab' ? 'word' : 'lemma'}» и «ru».`);
-                }
-              }
-            }
-            if (meta.kind === 'sentences') importedItems = rawList;
-            else importedItems = meta.kind === 'vocab'
-              ? rawList.filter((x) => x && (x.word || x.ru)).map((x) => normalizeVocabCard(x, meta.lang))
-              : rawList.filter((x) => x && (x.lemma || x.ru)).map((x) => normalizeVerbItem(x, meta.lang));
-          } else {
-            if (append) throw new Error('Для пополнения выберите файл JSON.');
-            const rows = parseCsvRows(text);
-            if (rows.length < 2) throw new Error('Файл CSV пуст.');
-            const headers = rows[0].map((h) => h.trim());
-            const objs = rows.slice(1).map((r) => {
-              const obj = {};
-              headers.forEach((h, idx) => { obj[h] = sourceText(r[idx], meta.lang); });
-              return obj;
-            });
-
-            if (meta.kind === 'sentences') {
-              importedItems = objs.map(({ source, topic, build, write, rule, extra }) => ({
-                ...JSON.parse(extra || '{}'), ...(source && { source }), ...(topic && { topic }),
-                build: JSON.parse(build), write: JSON.parse(write),
-                ...(rule ? { rule: JSON.parse(rule) } : {})
-              }));
-            } else if (meta.kind === 'vocab') {
-              importedItems = objs
-                .filter((o) => o.word || o.ru)
-                .map((o, index) => normalizeVocabCard({
-                  ...o, flagged: o.flagged === 'true', fsrs: meta.lang === 'nl' ? readCsvJson(o, 'fsrsJson', index) : undefined
-                }, meta.lang));
-            } else if (meta.lang === 'nl') {
-              importedItems = objs
-                .filter((o) => o.lemma || o.ru)
-                .map((o, index) => {
-                  const parsedExamples = readCsvJson(o, 'examplesJson', index, []);
-                  if (!Array.isArray(parsedExamples)) throw new Error(`Запись ${index + 1}, examplesJson: ожидался массив примеров.`);
-                  const parsedFormsFsrs = readCsvJson(o, 'fsrsFormsJson', index);
-                  const extra = readCsvJson(o, 'extraJson', index, {});
-                  return normalizeVerbItem({
-                    ...extra, id: o.id, lesson:o.lesson || extra.lesson,
-                    lemma: o.lemma,
-                    ru: o.ru,
-                    auxiliary: o.auxiliary,
-                    forms: {
-                      // Older files only had six form columns. For new files do
-                      // not synthesize missing forms or replace 'hij is' by 'hij bent'.
-                      ...(extra.forms ?? {
-                        presU: o.presJij || '', presHij: o.presJij || '',
-                        presZijPl: o.presWij || NlMarkup.clean(o.lemma)
-                      }),
-                      presIk: o.presIk || undefined,
-                      presJij: o.presJij || undefined,
-                      presWij: o.presWij || (extra.forms ? undefined : NlMarkup.clean(o.lemma)),
-                      pastSg: o.pastSg || undefined,
-                      pastPl: o.pastPl || undefined,
-                      participle: o.participle || undefined
-                    },
-                    examples: parsedExamples,
-                    fsrs: parsedFormsFsrs ? { ...extra.fsrs, forms: parsedFormsFsrs } : undefined
-                  }, 'nl');
-                });
-            } else {
-              importedItems = objs
-                .filter((o) => o.lemma || o.ru)
-                .map((o) => {
-                  let parsedExamples = [];
-                  let parsedFormsFsrs = undefined;
-                  if (o.examplesJson) {
-                    try { parsedExamples = JSON.parse(o.examplesJson); } catch (err) {}
-                  }
-                  if (o.fsrsFormsJson) {
-                    try { parsedFormsFsrs = JSON.parse(o.fsrsFormsJson); } catch (err) {}
-                  }
-                  return normalizeVerbItem({
-                    ...JSON.parse(o.extraJson || '{}'),
-                    id: o.id, flagged: o.flagged === 'true',
-                    lemma: o.lemma,
-                    ru: o.ru,
-                    forms: { ...JSON.parse(o.extraJson || '{}').forms, v1: o.v1 || o.lemma, v2: o.v2 || '', v3: o.v3 || '' },
-                    examples: parsedExamples,
-                    fsrs: parsedFormsFsrs ? { forms: parsedFormsFsrs } : undefined
-                  }, meta.lang);
-                });
-            }
-          }
-
-          if (importedItems.length === 0) {
-            throw new Error('Не удалось распознать записи в файле.');
-          }
-
-          if (meta.kind === 'sentences') {
-            importedItems = importedItems.map(normalizeSentenceSource);
-            for (const [index, lesson] of importedItems.entries()) {
-              for (const key of ['build', 'write', ...(lesson?.rule ? ['rule'] : [])]) {
-                const task = lesson?.[key];
-                if (!task || typeof task.prompt !== 'string' || !task.prompt.trim() || typeof task.hint !== 'string' ||
-                    !Array.isArray(task.answers) || !task.answers.length || !task.answers.every(a => typeof a === 'string' && a.trim())) {
-                  throw new Error(`Запись ${index + 1}: проверьте поля задания «${SENTENCE_STAGES[key]}».`);
-                }
-              }
-            }
-          }
-          importedItems.forEach((item, index) => validateNlMarkup(item, meta, index));
-          const rows=append?selectNewItems(state.data[tabKey],importedItems,meta):importedItems;
-          for(const row of rows) {
-            const existing=state.data[tabKey].find(item=>item.entityId===row.id && (!row.senseId || row.senseId===item.senseId));
-            await CourseEditor.draft(meta,CourseCatalog.content(row),existing,'import');
-          }
-          await pullAllFromFirebase(true);
-          setImportStatus(append?'Добавлено: '+rows.length+'. Пропущено дублей: '+(importedItems.length-rows.length):'Импортировано записей: '+rows.length+' (личные черновики)');
-        } catch (err) {
-          setImportStatus(`Ошибка импорта: ${err.message || err}`, true);
-        } finally {
-          e.target.value = '';
-        }
-      };
-
-      reader.onerror = () => {
-        setImportStatus('Ошибка импорта: не удалось прочитать файл.', true);
-        e.target.value = '';
-      };
-      reader.readAsText(file, 'utf-8');
+    async function handleFileImport(e) {
+      const file=e.target.files[0];
+      if(!file)return;
+      const lang=TAB_META[state.activeTab].lang;
+      try {
+        if(!/\.json$/i.test(file.name))throw Error('Нужен JSON нового формата');
+        const result=await ExchangeImport.run(await Exchange.read(file),lang);
+        await pullAllFromFirebase();
+        setImportStatus('Обновлено: '+result.updated+' · Пропущено: '+result.skipped+' · Ошибок: '+result.errors.length+
+          (result.errors.length?' · '+result.errors.join('; '):''),!!result.errors.length);
+      } catch(error){setImportStatus('Ошибка импорта: '+error.message,true);}
+      finally {e.target.value='';}
     }
 
     function bindEvents() {
@@ -2095,15 +1878,15 @@
         } catch(error) {setStatus(error.message,true);}
         finally {e.target.value='';e.target.disabled=false;}
       };
-      document.getElementById('inbox').ontoggle=event=>{
-        if(event.target.open)CourseEditor.refreshInbox().catch(e=>setStatus(e.message,true));
-      };
+      document.getElementById('inbox').onclick=()=>Workbench.open('review');
+      document.getElementById('btn-work-mine').onclick=()=>Workbench.open('mine');
 
       document.querySelectorAll('#tabs-bar button[data-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const tab = btn.getAttribute('data-tab');
           if (!TAB_META[tab]) return;
           state.activeTab = tab;
+          state.lessonFilter='';
           state.filter = 'all';
 
           renderAll();
@@ -2125,6 +1908,7 @@
         renderTable();
       });
 
+      document.getElementById('lesson-filter').onchange=e=>{state.lessonFilter=e.target.value;renderTable();};
       document.getElementById('sort-select').addEventListener('change', (e) => {
         state.sort = e.target.value;
         renderTable();
@@ -2135,12 +1919,8 @@
       document.getElementById('btn-cancel-modal').addEventListener('click', () => closeEditModal());
       document.getElementById('edit-form').addEventListener('submit', handleModalSubmit);
 
-      document.getElementById('btn-export-csv').addEventListener('click', () => exportCurrentTabCsv());
       document.getElementById('btn-export-json').addEventListener('click', () => exportCurrentTabJson());
       document.getElementById('file-import').addEventListener('change', handleFileImport);
-      const appendInput = document.getElementById('file-append-json');
-      document.getElementById('btn-append-json').addEventListener('click', () => appendInput.click());
-      appendInput.addEventListener('change', e => handleFileImport(e, true));
 
       document.getElementById('table-body').addEventListener('click', async (e) => {
         const btn = e.target.closest('button[data-action]');

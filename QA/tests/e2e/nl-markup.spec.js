@@ -2,7 +2,7 @@ import {seed,openApp} from './fixtures.js';
 import { expect, nlVerbs, test } from './fixtures.js';
 
 const example = 'Op het werk [target:{RegularVerb:werk}] {Subject:ik} en {IrregularVerb:heb} plezier.';
-const perfect = '[pronoun:{Subject:Ik}] [aux:{IrregularVerb:heb}] gisteren [verb:{RegularVerb:gewerkt}].';
+const perfect = '[pronoun:{Subject:Ik}] [aux#2:{IrregularVerb:heb}] {Time:gisteren} [verb#1:{RegularVerb:gewerkt}].';
 const verb = {
   ...nlVerbs.verbs[0], lemma: '{RegularVerb:werken}', ru: 'работать', auxiliary: ['hebben'],
   forms: { presJij: 'werkt', presU: 'werkt', presWij: 'werken', presZijPl: 'werken',
@@ -17,7 +17,7 @@ async function openNl(page, mode, { sentence = example, verbs = [verb] } = {}) {
     { id: '1', word: '{RegularVerb:werk}', ru: 'работаю', example: sentence,
       fsrs: { recognition: due, spelling: due } },
     { id: '2', word: '{Subject:ik}', ru: 'я' },
-    { id: '3', word: '{IrregularVerb:heb}', ru: 'имею' },
+    { id: '3', word: '{IrregularVerb:heb}', ru: 'имею', example: 'Ik [target:{IrregularVerb:heb}] tijd.' },
     { id: '4', word: 'nu', ru: 'сейчас' }
   ];
   seed(page,'Nl_vocab_trainer',{ words });
@@ -104,24 +104,20 @@ test('NL context: an explicit target hides only the second occurrence; feedback 
   await expect(main.locator('.nl-Subject')).toHaveText('ik');
   const options = page.locator('#choices-container');
   const option = text => options.getByRole('button', { name: text, exact: true });
-  for (const [text, role] of [['werk', 'RegularVerb'], ['ik', 'Subject'], ['heb', 'HebbenZijn']]) {
-    await expect(option(text).locator(`.nl-${role}`)).toHaveText(text);
-  }
-  await expect(option('nu').locator('.nl-Time')).toHaveText('nu');
+  await expect(options.locator('[data-option] span')).toHaveCount(0);
+  await expect(option('ik')).toHaveCount(0);
   expect(await speak(page)).toBe('Op het werk werk ik en heb plezier.');
-  await option('ik').click();
+  await option('heb').click();
   await expect(page.locator('#status-banner')).toHaveText('Неверно. Правильно: werk');
-  await expect(option('werk').locator('.nl-RegularVerb')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(option('werk').locator('.nl-RegularVerb')).toHaveCSS('color', await color(option('werk')));
-  await expect(option('ik').locator('.nl-Subject')).toHaveCSS('color', await color(option('ik')));
+  await expect(main.locator('.nl-RegularVerb')).toHaveText('werk');
+  await expect(option('werk')).toHaveClass(/is-correct/);
+  await expect(option('heb')).toHaveClass(/is-wrong/);
 });
 
-test('NL context: without target the old first-match mask works across role boundaries', async ({ page, mockBackend }) => {
-  await openNl(page, 'context', { sentence: 'Op het {Subject:werk} {RegularVerb:werk} ik.' });
-  await settings(page, '#nlGrammarHighlight');
-  await expect(page.locator('#prompt-main')).toHaveText('Op het ______ werk ik.');
-  await expect(page.locator('#prompt-main .nl-Subject')).toHaveCount(0);
-  await expect(page.locator('#prompt-main .nl-RegularVerb')).toHaveText('werk');
+test('NL context: no implicit or appended gap without a target', async ({page,mockBackend}) => {
+  await openNl(page,'context',{sentence:'Op het {Subject:werk} {RegularVerb:werk} ik.'});
+  await expect(page.locator('#choices-container [data-option]')).toHaveCount(0);
+  expect(await page.evaluate(()=>Account.repo.queue.events.length)).toBe(0);
 });
 
 test('NL irregular: toggling grammar and changing theme preserve the exercise, input and focus', async ({ page, mockBackend }) => {
@@ -236,10 +232,10 @@ test('NL verb practice: an inverted phrase binds the selected pronoun to its pre
   }
 });
 
-test('NL verb practice: equivalent legacy and marked reviews produce identical FSRS patches', async ({ page, mockBackend }) => {
+test('NL verb practice: equivalent neutral and marked reviews produce identical FSRS patches', async ({ page, mockBackend }) => {
   await page.clock.setFixedTime(new Date('2026-09-10T12:00:00Z'));
   const reviews = [];
-  for (const text of ['((Ik)) {{heb}} gisteren [[gewerkt]].', perfect]) {
+  for (const text of ['[pronoun:Ik] [aux#2:heb] gisteren [verb#1:gewerkt].', perfect]) {
     const entry = { ...verb, examples: [{ tense: 'perfectum', person: 'all', text }] };
     await openNl(page, 'irregular-context', { verbs: [entry] });
     await expect(page.locator('#prompt-main')).toHaveText('Ik ______ gisteren gewerkt.');
@@ -266,12 +262,11 @@ test('NL spelling: grading and feedback use the plain word, without role colors'
   expect(await page.evaluate(() => window.lastSpeech)).toBe('werk');
 });
 
-test('NL context: a damaged role disables field colors but leaves the target and speech intact', async ({ page, mockBackend }) => {
-  await openNl(page, 'context', { sentence: '{Unknown:Ik} [target:{RegularVerb:werk}] om 10:30.' });
-  await settings(page, '#nlGrammarHighlight');
-  await expect(page.locator('#prompt-main')).toHaveText('Ik ______ om 10:30.');
-  await expect(page.locator('#prompt-main span')).toHaveCount(0);
-  expect(await speak(page)).toBe('Ik werk om 10:30.');
+test('NL context: a damaged role excludes the example, not the word', async ({page,mockBackend}) => {
+  await openNl(page,'context',{sentence:'{Unknown:Ik} [target:{RegularVerb:werk}] om 10:30.'});
+  await expect(page.locator('#choices-container [data-option]')).toHaveCount(0);
+  await pickNl(page,'en-ru');
+  await expect(page.locator('#prompt-main')).toHaveText('werk');
 });
 
 test('NL practice: skip invalid lists and resolve a verb without pronoun by number', async ({ page, mockBackend }) => {
@@ -311,4 +306,61 @@ test('EN and FR keep local pronoun lists; write/rule speech is not parsed as NL 
     sanitizeTextForSpeech('Ik gebruik A | B en het [lidwoord] hier.', { lang: 'nl', legacy: true })
   ]);
   expect(results).toEqual(['am are', 'suis sont', 'Ik gebruik A | B en het lidwoord hier.']);
+});
+
+test('NL-2: plural options follow the actual answer, not the lemma',async({page,mockBackend})=>{
+  seed(page,'Nl_vocab_trainer',{words:[
+    {word:'de fiets',ru:'велосипед',example:'[target:{Subject:De fietsen}] staan hier.'},
+    {word:'het boek',ru:'книга',example:'Hier staan [target:{Subject:de boeken}].'},
+    {word:'het huis',ru:'дом',example:'[target:{Subject:Het huis}] is mooi.'}
+  ]});
+  await openApp(page,'/trainer.html');
+  await pickNl(page,'context');
+  expect((await page.locator('#choices-container [data-option]').allTextContents()).map(s=>s.toLowerCase()).sort())
+    .toEqual(['de boeken','de fietsen']);
+  const first=(await page.locator('#prompt-main').innerText()).startsWith('______');
+  for(const label of await page.locator('#choices-container [data-option]').allTextContents())
+    expect(label.startsWith('De ')).toBe(first);
+});
+
+test('NL-2: split verb input grades the whole group once',async({page,mockBackend})=>{
+  await openNl(page,'irregular-context',{verbs:[{...verb,lemma:'{RegularVerb:opbellen}',examples:[
+    {tense:'ott',slot:'ik',text:'{Subject:Ik} [verb#1:{RegularVerb:bel}] mijn moeder [verb#1:{RegularVerb:op}].'}
+  ]}]});
+  await expect(page.locator('#prompt-main')).toHaveText('Ik ______ mijn moeder ______.');
+  await page.getByLabel('Пропуск 1').fill('bel');
+  await page.getByLabel('Пропуск 2').fill('aan');
+  await page.getByRole('button',{name:'Проверить',exact:true}).filter({visible:true}).click();
+  await expect(page.locator('#status-banner')).toContainText('bel … op');
+  const events=await page.evaluate(()=>Account.repo.queue.events);
+  expect(events).toHaveLength(1);
+  expect(Object.values(events[0].effects)).toMatchObject([{correct:false}]);
+});
+
+test('NL-2: one configured joint task, two skills, no fragment schedules', async({page,mockBackend})=>{
+  seed(page,'Nl_vocab_trainer',{words:[{id:'L1',word:'aandoen',ru:'включать'},{id:'L2',word:'het licht',ru:'свет'}]});
+  const catalog=mockBackend.dataset.languages.nl.catalog;
+  const targets={};
+  for (const i of [1,2]) {
+    const lexemeId='L'+i, lex=catalog.lexemes[lexemeId];
+    const senseId=Object.keys(lex.senses)[0];
+    targets[i]={lexemeId,senseId};
+    lex.examples={['X'+i]:{sentenceId:'N1',senseId,order:0}};
+  }
+  catalog.sentences.N1={markup:'NL-2',version:1,state:'active',targets,
+    text:'[verb#1:{IrregularVerb:Doe}] {Subject:jij} [target#2:het licht] [verb#1:{IrregularVerb:aan}]?'};
+  seed(page,'Sentence_tasks_nl',[{id:'T1',build:{prompt:'Вставьте слова',answers:['Doe jij het licht aan?'],sentenceId:'N1',targets:[1,2]}}]);
+  await openApp(page,'/trainer.html');
+  await pickNl(page,'sentences');
+  await expect(page.locator('#sentence-phrase')).toHaveText('______ jij ______ ______?');
+  await page.getByLabel('Пропуск 1').fill('Doe');
+  await page.getByLabel('Пропуск 2').fill('het licht');
+  await page.getByLabel('Пропуск 3').fill('uit');
+  await page.locator('#sentence-action').click();
+  await expect(page.locator('#sentence-action')).toContainText('Далее');
+  const events=await page.evaluate(()=>Account.repo.queue.events);
+  expect(events).toHaveLength(1);
+  expect(events[0].entityId).toBe('T1');
+  expect(Object.keys(events[0].effects)).toHaveLength(2);
+  for(const i of [1,2])expect(events[0].effects['sense:'+targets[i].senseId+':recognition'].correct).toBe(i===2);
 });

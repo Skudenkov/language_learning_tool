@@ -61,11 +61,21 @@ await deny(H.slice(0,-1),a.token,patch,'PATCH');
 await deny(H+'batches/'+batch.batchId+'/answers/a00/mode',a.token,'other');
 await deny(H+'seeds/en/test',a.token,true);
 console.log('Atomic 20 answers: OK');
+const manifest={mode:'remark',lang:'en',promptType:'remark.en.2',createdAt:5,items:{R1:{kind:'lexemes',id:'L_demo',revision:1}}};
+await ok(U+'exports/B1',a.token,manifest);
+await deny(U+'exports/B1',a.token,manifest);
+await deny(U+'exports/B1',b.token);
+const receipt={operationId:'O1',appliedAt:10,result:'{}',resultVersions:{lexemes:{L_demo:1}}};
+await deny(U+'importResults/B1/R2',a.token,receipt);
+await ok(U+'importResults/B1/R1',a.token,receipt);
+await deny(U+'importResults/B1/R1',a.token,receipt);
+await deny(U+'importResults/B1/R1',b.token);
 const proposal = {authorUid:a.uid,createdAt:1,entityId:'L_demo',kind:'lexemes',origin:'demo',status:'pending',
   draftVersion:1,baseVersions:{lexemes:{L_demo:0}},proposed:{lexemes:{L_demo:{
-    kind:'word',lemmaFormId:'F_demo',grammar:{pos:'noun'},forms:{F_demo:{text:'house'}},senses:{S_demo:{ru:['дом']}}
+    markup:'EN-2',kind:'word',lemmaFormId:'F_demo',grammar:{pos:'noun'},forms:{F_demo:{text:'house'}},senses:{S_demo:{ru:['дом']}}
   }}}};
 const {authorUid,status,createdAt,draftVersion,...draft}=proposal;
+await deny(U+'drafts/en/L_demo',a.token,{...draft,privatePractice:true,version:1,updatedAt:2});
 await ok(U+'drafts/en/L_demo',a.token,{...draft,version:1,updatedAt:2});
 await deny(U+'drafts',b.token);
 const later=structuredClone(draft);
@@ -73,23 +83,37 @@ const sense=later.proposed.lexemes.L_demo.senses.S_demo;
 const nlDraft=U+'drafts/nl/L_demo';
 await deny(nlDraft,a.token,{...later,version:1,updatedAt:2});
 sense.lessonPending=true;
+await deny(nlDraft,a.token,{...later,version:1,updatedAt:2});
+later.proposed.lexemes.L_demo.markup='NL-2';
 await ok(nlDraft,a.token,{...later,version:1,updatedAt:2});
 await deny(root+'languages/nl/submissions/'+a.uid+'/S_later',a.token,{...proposal,...later});
 sense.lessonId='M21_03';
 await deny(nlDraft,a.token,{...later,version:2,updatedAt:3});
 delete sense.lessonPending;
 await ok(nlDraft,a.token,{...later,version:2,updatedAt:3});
+delete sense.lessonId;
+sense.outsideCourse=true;
+await ok(nlDraft,a.token,{...later,version:3,updatedAt:4});
+sense.lessonId='M21_03';
+await deny(nlDraft,a.token,{...later,version:4,updatedAt:5});
 const corrupt=structuredClone(proposal);
 corrupt.proposed.lexemes.L_demo.forms.F_demo.fsrs={reps:12};
 await deny(L+'submissions/'+a.uid+'/S_corrupt',a.token,corrupt);
 const path = 'submissions/'+a.uid+'/S_demo';
 await deny(L+path,a.token,{...proposal,authorUid:b.uid});
-await ok(L+path,a.token,proposal);
+await deny(L+path,a.token,{...proposal,authorName:'чужое имя'});
+await ok('members/'+a.uid+'/displayName','owner','Анна');
+await ok(L+path,a.token,{...proposal,authorName:'Анна'});
 await deny(L+path+'/origin',a.token,'edit');
+const notePath='reviewNotes/submission/'+a.uid+'/S_demo';
+const savedNote={text:'сначала проверить',version:1,moderatorUid:b.uid,updatedAt:1};
+await ok(L+notePath,b.token,savedNote);
+await deny(L+notePath,a.token);
 const pub = {
+  [notePath]:{...savedNote,version:2,text:''},
   [path+'/status']:'approved',[path+'/decision']:{operationId:'O_demo',status:'approved',moderatorUid:b.uid,decidedAt:1},
   'catalog/head':{rev:1,operationId:'O_demo',updatedAt:1},
-  'catalog/changes/O_demo':{rev:1,action:'publish',paths:{lexemes:{L_demo:true}},authorUid:a.uid,submissionId:'S_demo'},
+  'catalog/changes/O_demo':{rev:1,action:'publish',moderatorUid:b.uid,origin:'demo',updatedAt:1,resultVersions:{lexemes:{L_demo:1}},paths:{lexemes:{L_demo:true}},authorUid:a.uid,submissionId:'S_demo'},
   'catalog/lexemes/L_demo':{...proposal.proposed.lexemes.L_demo,version:1,authorUid:a.uid,state:'active',updatedAt:1}
 };
 await deny(L.slice(0,-1),a.token,pub,'PATCH');
@@ -102,18 +126,60 @@ const unrelated=structuredClone(pub);
 unrelated['catalog/changes/O_demo'].paths.lexemes.L_other=true;
 unrelated['catalog/lexemes/L_other']=pub['catalog/lexemes/L_demo'];
 await deny(L.slice(0,-1),b.token,unrelated,'PATCH');
+const staleNote=structuredClone(pub);
+staleNote[notePath].version=1;
+await deny(L.slice(0,-1),b.token,staleNote,'PATCH');
+delete staleNote[notePath];
+await deny(L.slice(0,-1),b.token,staleNote,'PATCH');
 await ok(L.slice(0,-1),b.token,pub,'PATCH');
 await deny(L.slice(0,-1),b.token,pub,'PATCH');
 console.log('Atomic approval: OK');
 
 await ok('members/'+c.uid,'owner',{active:true,role:'moderator'});
-const archive=id=>({
+const archive=(id,uid)=>({
   'catalog/head':{rev:2,operationId:id,updatedAt:2},
-  ['catalog/changes/'+id]:{rev:2,action:'archive',paths:{lexemes:{L_demo:true}}},
+  ['catalog/changes/'+id]:{rev:2,action:'archive',authorUid:uid,moderatorUid:uid,origin:'editor',updatedAt:2,resultVersions:{lexemes:{L_demo:2}},paths:{lexemes:{L_demo:true}}},
   'catalog/lexemes/L_demo':{...pub['catalog/lexemes/L_demo'],state:'archived',version:2,updatedAt:2}
 });
-const race=await Promise.all([db(L.slice(0,-1),b.token,archive('O1'),'PATCH'),db(L.slice(0,-1),c.token,archive('O2'),'PATCH')]);
+const race=await Promise.all([db(L.slice(0,-1),b.token,archive('O1',b.uid),'PATCH'),db(L.slice(0,-1),c.token,archive('O2',c.uid),'PATCH')]);
 assert.equal(race.filter(status=>status===200).length,1);
+const direct = {
+  'catalog/head':{rev:3,operationId:'O_direct',updatedAt:3},
+  'catalog/changes/O_direct':{rev:3,action:'directPublish',origin:'editor',authorUid:b.uid,moderatorUid:b.uid,updatedAt:3,
+    resultVersions:{lexemes:{L_new:1}},paths:{lexemes:{L_new:true}}},
+  'catalog/lexemes/L_new':{...pub['catalog/lexemes/L_demo'],authorUid:b.uid}
+};
+await deny(L.slice(0,-1),a.token,direct,'PATCH');
+const forged=structuredClone(direct);
+forged['catalog/lexemes/L_new'].authorUid=a.uid;
+await deny(L.slice(0,-1),b.token,forged,'PATCH');
+const oldFormat=structuredClone(direct);
+delete oldFormat['catalog/lexemes/L_new'].markup;
+await deny(L.slice(0,-1),b.token,oldFormat,'PATCH');
+await ok(L.slice(0,-1),b.token,direct,'PATCH');
+await deny(L.slice(0,-1),b.token,direct,'PATCH');
+const note=L+'reviewNotes/catalog/lexemes/L_new';
+const value={text:'проверить',version:1,moderatorUid:b.uid,updatedAt:4};
+await deny(note,a.token,value);
+await ok(note,b.token,value);
+await deny(note,a.token);
+await deny(note,b.token,value);
+await ok(note,b.token,{...value,text:'',version:2});
+// Import spans a language and the moderator's private receipt. No broad
+// grant is needed at dataset level; either both writes commit or neither does.
+const moderatorRoot=root+'users/'+b.uid+'/';
+await ok(moderatorRoot+'exports/B2',b.token,manifest);
+const importPatch={
+  'languages/en/catalog/head':{rev:4,operationId:'O_import',updatedAt:6},
+  'languages/en/catalog/changes/O_import':{...direct['catalog/changes/O_direct'],rev:4,updatedAt:6,origin:'import',
+    resultVersions:{lexemes:{L_new:2}}},
+  'languages/en/catalog/lexemes/L_new':{...direct['catalog/lexemes/L_new'],version:2,updatedAt:6},
+  ['users/'+b.uid+'/importResults/B2/R1']:{...receipt,operationId:'O_import',resultVersions:{lexemes:{L_new:2}}}
+};
+await deny(root.slice(0,-1),b.token,importPatch,'PATCH');
+importPatch['languages/en/reviewNotes/catalog/lexemes/L_new']={...value,version:3,text:''};
+await ok(root.slice(0,-1),b.token,importPatch,'PATCH');
+await deny(root.slice(0,-1),b.token,importPatch,'PATCH');
 await deny(L+'catalog/lexemes/L_demo/state',c.token,'active');
 await ok('control/mode','owner','maintenance');
 await deny(L+'catalog',b.token);

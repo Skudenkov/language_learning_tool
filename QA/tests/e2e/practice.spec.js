@@ -236,15 +236,15 @@ test('EN marked examples: wrong choice shows submitted and expected forms, next 
 
 test('easy NL choices follow person, inversion, tense and auxiliary across filters', async ({ page, mockBackend }) => {
   const cases = [
-    ['ik', 'ott', 'Ik [[kom]].', 'werk'],
-    ['jij', 'ott', 'Jij [[komt]].', 'werkt'],
-    ['jij', 'ott', '[[Kom]] jij?', 'werk'],
-    ['u', 'ott', 'U [[komt]].', 'werkt'],
-    ['hij', 'ott', 'Hij [[komt]].', 'werkt'],
-    ['wij', 'ott', 'Wij [[komen]].', 'werken'],
-    ['ik', 'ovt', 'Ik [[kwam]].', 'werkte'],
-    ['wij', 'ovt', 'Wij [[kwamen]].', 'werkten'],
-    ['ik', 'perfectum', 'Ik {{ben}} [[gekomen]].', 'vertrokken']
+    ['ik', 'ott', 'Ik [verb:kom].', 'werk'],
+    ['jij', 'ott', 'Jij [verb:komt].', 'werkt'],
+    ['jij', 'ott', '[verb:Kom] jij?', 'werk'],
+    ['u', 'ott', 'U [verb:komt].', 'werkt'],
+    ['hij', 'ott', 'Hij [verb:komt].', 'werkt'],
+    ['wij', 'ott', 'Wij [verb:komen].', 'werken'],
+    ['ik', 'ovt', 'Ik [verb:kwam].', 'werkte'],
+    ['wij', 'ovt', 'Wij [verb:kwamen].', 'werkten'],
+    ['ik', 'perfectum', 'Ik [aux#2:ben] [verb#1:gekomen].', 'vertrokken']
   ];
   await start(page, 'irregular-context', 'nl');
   await page.locator('#btn-open-drawer').click();
@@ -261,8 +261,8 @@ test('easy NL choices follow person, inversion, tense and auxiliary across filte
           imperfectum: { ik: 'werkte', wij_jullie_zij: 'werkten' } } }];
       rebuildQueueAndNext();
     }, { person, tense, nl });
-    const answer = nl.match(/\[\[(.*?)\]\]/)[1];
-    await expect(page.locator('#prompt-main')).toHaveText(nl.replace(/\[\[.*?\]\]/, '______').replace(/[{}]/g, ''));
+    const answer = nl.match(/\[verb(?:#1)?:(.*?)\]/)[1];
+    await expect(page.locator('#prompt-main')).toHaveText(nl.replace(/\[verb(?:#1)?:.*?\]/, '______').replace(/\[aux#2:(.*?)\]/, '$1'));
     expect((await page.locator('#choices-container button').allTextContents()).sort()).toEqual([answer, expected].sort());
   }
 });

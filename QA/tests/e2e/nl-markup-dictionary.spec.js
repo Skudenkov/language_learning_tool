@@ -1,8 +1,7 @@
 import {seed,openApp} from './fixtures.js';
-import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures.js';
 
-const json = data => ({ name: 'items.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+const json = data => ({ name: 'items.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(Array.isArray(data) ? data.map(item=>({markup:'NL-2',...item})) : {markup:'NL-2',...data})) });
 const cached = (page, tab) => page.evaluate(key => state.data[key], tab);
 
 async function openDictionary(page, tab) {
@@ -14,22 +13,19 @@ async function openDictionary(page, tab) {
   await page.locator(`[data-tab="${tab}"]`).click();
 }
 
-async function exportFile(page, format) {
-  const [file] = await Promise.all([
-    page.waitForEvent('download'),
-    page.locator(`#btn-export-${format}`).click()
-  ]);
-  return { name: file.suggestedFilename(), buffer: await readFile(await file.path()), mimeType: format === 'csv' ? 'text/csv' : 'application/json' };
+async function load(page,name,rows){
+  seed(page,name,rows);
+  await page.evaluate(()=>pullAllFromFirebase());
 }
 
-test('NL: словарная разметка сохраняется в JSON, CSV, кэше и Firebase, но не участвует в поиске и дублях', async ({ page, mockBackend }) => {
+test('NL: словарная разметка сохраняется в кэше и Firebase, но не участвует в поиске', async ({ page, mockBackend }) => {
   await openDictionary(page, 'nl-ru');
   const item = { word: '{Subject:leraar}', example: '{Subject:Onze} [target:{Subject:leraar}] {IrregularVerb:is} "goed", toch?', ru: 'учитель', lesson: '1 Mond (2.1)' };
   await page.locator('#btn-add-row').click();
   await expect(page.locator('#f-lesson')).toHaveValue('');
   for (const field of ['word', 'example', 'ru']) await page.locator('#f-' + field).fill(item[field]);
   await page.locator('#f-lesson').selectOption(item.lesson);
-  await page.locator('#edit-form button[type=submit]').click();
+  await page.locator('#btn-save-draft').click();
   await expect(page.locator('#table-body')).toContainText('Onze leraar is "goed", toch?');
   await expect(page.getByRole('columnheader', { name: 'Урок', exact: true })).toBeVisible();
   await page.locator('#search-input').fill('mond (2.1)');
@@ -38,34 +34,22 @@ test('NL: словарная разметка сохраняется в JSON, CS
   await expect(page.locator('#visible-count')).toHaveText('0');
   await page.locator('#search-input').fill('leraar is');
   await expect(page.locator('#visible-count')).toHaveText('1');
-  await page.setInputFiles('#file-append-json', json({ ...item, word: 'leraar' }));
-  await expect(page.locator('#import-status')).toContainText('Пропущено дублей: 1');
-  const files = [await exportFile(page, 'csv'), await exportFile(page, 'json')];
-  for (const file of files) {
-    await page.setInputFiles('#file-import', file);
-    await expect(page.locator('#visible-count')).toHaveText('1');
-    expect(await cached(page, 'nl-ru')).toMatchObject([item]);
-  }
   expect(Object.keys(mockBackend.dataset.users.learner.drafts.nl)).toHaveLength(1);
   await openApp(page);
   await page.locator('[data-tab=nl-ru]').click();
   await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   expect(await cached(page, 'nl-ru')).toMatchObject([item]);
-  await page.setInputFiles('#file-import', json([item, { ...item, example: '[target:ander]' }]));
-  await expect(page.locator('#import-status')).toHaveText(/Ошибка.*Запись 2.*example.*позици/i);
-  expect(await cached(page, 'nl-ru')).toMatchObject([item]);
 });
 
-test('NL: формы проверяются при импорте и редактировании, text и nl сохраняют исходные ключи', async ({ page, mockBackend }) => {
+test('NL: формы проверяются при редактировании, text и nl сохраняют исходные ключи', async ({ page, mockBackend }) => {
   await openDictionary(page, 'irr-nl');
   const shared = '[pronoun:{Subject:Jij}|{Subject:U}] [verb:{IrregularVerb:komt}] vandaag.';
   const invalid = '[pronoun:Jij|U] [verb:komt|komt|komen] vandaag.';
   const verb = { lesson:'1 Mond (2.1)',lemma: '{IrregularVerb:komen}', ru: 'приходить', forms: { presJij: 'komt', presU: 'komt' }, examples: [
     { tense: 'ott', slot: 'jij_u', text: shared },
-    { tense: 'perfectum', nl: '((Ik)) {{ben}} [[gekomen]].' }
+    { tense: 'perfectum', nl: '[pronoun:Ik] [aux#2:ben] [verb#1:gekomen].' }
   ] };
-  await page.setInputFiles('#file-import', json([verb]));
-  await expect(page.locator('#import-status')).toContainText('Импортировано записей: 1');
+  await load(page,'Irregular_verbs_nl',[verb]);
   await page.locator('#search-input').fill('u komt');
   await expect(page.locator('#visible-count')).toHaveText('1');
   await page.locator('#table-body [data-action=edit]').click();
@@ -77,36 +61,32 @@ test('NL: формы проверяются при импорте и редак�
     resolve(dialog.message());
     await dialog.accept();
   }));
-  await page.locator('#edit-form button[type=submit]').click();
+  await page.locator('#btn-save-draft').click();
   expect(await dialogMessage).toMatch(error);
   await expect(field).toHaveValue(invalid);
   await field.fill(shared.replace('vandaag', 'morgen'));
-  await page.locator('#edit-form button[type=submit]').click();
+  await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
   const [edited] = await cached(page, 'irr-nl');
   expect(edited.examples).toMatchObject([{ ...verb.examples[0], text: shared.replace('vandaag', 'morgen') }, verb.examples[1]]);
-  await page.setInputFiles('#file-import', json([{ ...verb, examples: [{ text: invalid }] }]));
-  await expect(page.locator('#import-status')).toHaveText(error);
-  expect(await cached(page, 'irr-nl')).toEqual([edited]);
-  const csv = await exportFile(page, 'csv');
-  await page.setInputFiles('#file-import', csv);
-  await expect(page.locator('#import-status')).toContainText('Импортировано записей: 1');
-  expect(await cached(page, 'irr-nl')).toMatchObject([{ lemma: verb.lemma, forms: verb.forms, examples: edited.examples }]);
+  await openApp(page);
+  await page.locator('[data-tab=irr-nl]').click();
+  expect((await cached(page,'irr-nl'))[0].examples).toEqual(edited.examples);
 });
 
 test('NL: у zullen после редактирования остаются шесть форм без вспомогательного глагола', async ({ page, mockBackend }) => {
-  const examples = ['Ik [[zal]] gaan.', 'Jij [[zult]] gaan.', 'Hij [[zal]] gaan.', 'Wij [[zullen]] gaan.',
-    'Ik [[zou]] gaan.', 'Wij [[zouden]] gaan.'].map((nl, i) => ({
+  const examples = ['Ik [verb:zal] gaan.', 'Jij [verb:zult] gaan.', 'Hij [verb:zal] gaan.', 'Wij [verb:zullen] gaan.',
+    'Ik [verb:zou] gaan.', 'Wij [verb:zouden] gaan.'].map((nl, i) => ({
     nl, tense: i < 4 ? 'ott' : 'ovt', person: ['ik', 'jij/u', 'hij/zij/het', 'wij/jullie/zij', 'sg', 'pl'][i]
   }));
   await openDictionary(page, 'irr-nl');
-  await page.setInputFiles('#file-import', json([{ lesson:'1 Mond (2.1)',lemma: 'zullen', ru: 'буду', hasPerfectum: false, examples }]));
+  await load(page,'Irregular_verbs_nl',[{lemma:'zullen',ru:'буду',hasPerfectum:false,examples}]);
   await expect(page.locator('#table-body')).toContainText('6/6 размечено');
   await page.locator('#table-body [data-action=edit]').click();
   await expect(page.locator('[data-slot-nl]')).toHaveCount(6);
   await expect(page.locator('#f-participle, #f-aux-hebben')).toHaveCount(0);
   await page.locator('#f-ru').fill('вспомогательный глагол будущего времени');
-  await page.locator('#edit-form button[type=submit]').click();
+  await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
   const [verb] = await cached(page, 'irr-nl');
   expect(verb).toMatchObject({ hasPerfectum: false, examples });
@@ -118,13 +98,13 @@ test('NL: разметка build не меняет дубли и допуска�
   await openDictionary(page, 'sentences-nl');
   const task = { prompt: 'Я работаю.', answers: ['Ik werk.', 'Werk ik.'], hint: '' };
   const build = { ...task, prompt: '{Subject:Ik} werk. Начни с Ik.', answers: ['{Subject:Ik} {RegularVerb:werk}.', task.answers[1]] };
-  await page.setInputFiles('#file-import', json([{ build, write: task }]));
+  await load(page,'Sentence_tasks_nl',[{build,write:task}]);
   await expect(page.locator('#table-body')).toContainText('Ik werk.');
-  const plain = { ...task, prompt: 'Ik werk.', instruction: 'Начни с Ik.' };
-  await page.setInputFiles('#file-append-json', json([{ build: plain, write: task }]));
-  await expect(page.locator('#import-status')).toContainText('Пропущено дублей: 1');
-  await page.setInputFiles('#file-import', json([{ build: { ...task, answers: ['Ik werk.', '{RegularVerb:Werk} ik.'] }, write: task }]));
-  await expect(page.locator('#import-status')).toHaveText(/Ошибка.*build\.answers\[1\].*позици/i);
+  await page.locator('#table-body [data-action=edit]').click();
+  await page.locator('#f-build-answers').fill('Ik werk.\n{RegularVerb:Werk} ik.');
+  const error=page.waitForEvent('dialog').then(async d=>{const message=d.message();await d.accept();return message;});
+  await page.locator('#btn-save-draft').click();
+  expect(await error).toMatch(/build\.answers\[1\].*позици/i);
   expect((await cached(page, 'sentences-nl'))[0].build).toEqual(build);
 });
 
@@ -135,31 +115,24 @@ test('NL: таблица глаголов сортирует и отобража
   await expect(page.locator('#rows strong')).toHaveText(['ademen', 'komen', 'zijn']);
 });
 
-test('NL: импорт и экспорт CSV не переносят метрики и не меняют разные формы',async({page,mockBackend})=>{
-  await openDictionary(page,'irr-nl');
-  const forms={presJij:'bent',presU:'bent',presHij:'is',presWij:'zijn'};
-  const verb={lemma:'zijn',ru:'быть',lesson:'1 Mond (2.1)',forms,fsrs:{recognition:{reps:17}}};
-  await page.setInputFiles('#file-import',json([verb]));
-  await expect(page.locator('#import-status')).toContainText('Импортировано');
-  const csv=await exportFile(page,'csv');
-  expect(csv.buffer.toString()).not.toMatch(/fsrs|flagged|reps|authorUid/i);
-  await page.setInputFiles('#file-import',csv);
-  await expect.poll(()=>Object.values(mockBackend.dataset.users.learner.drafts.nl)[0].version).toBe(2);
-  expect((await cached(page,'irr-nl'))[0].forms).toMatchObject(forms);
-  expect(mockBackend.dataset.users.learner.learning.progress.nl).toEqual({});
-});
-
 test('NL: только роли эталона меняются, встроенная инструкция и другие этапы сохраняются', async ({page, mockBackend}) => {
   await openDictionary(page, 'sentences-nl');
   const task = { prompt: 'Я работал дома. Начни с Ik.', answers: ['Ik werkte thuis.', 'Thuis werkte ik.'], hint: '' };
   const lesson = { build: task, write: task, rule: { ...task, prompt: 'Вспомни правило.' } };
-  await page.setInputFiles('#file-import', json([lesson]));
+  await load(page,'Sentence_tasks_nl',[lesson]);
   await expect(page.locator('#table-body')).toContainText('Ik werkte thuis.');
   await page.locator('#table-body [data-action=edit]').click();
   const answer = '{Subject:Ik} {RegularVerb:werkte} thuis.';
   await page.locator('#f-build-answers').fill([answer, task.answers[1]].join('\n'));
-  await page.locator('#edit-form button[type=submit]').click();
+  await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
   const expected = [{ ...lesson, flagged: false, build: { ...task, answers: [answer, task.answers[1]] } }];
   expect(await cached(page, 'sentences-nl')).toMatchObject(expected);
+});
+
+test('NL-2: reject unversioned imports before creating drafts',async({page,mockBackend})=>{
+  await openDictionary(page,'nl-ru');
+  await page.setInputFiles('#file-import',json([{markup:null,word:'boek',ru:'книга',lesson:'1 Mond (2.1)'}]));
+  await expect(page.locator('#import-status')).toContainText('Нужен JSON нового формата');
+  expect(mockBackend.dataset.users.learner.drafts?.nl).toBeUndefined();
 });

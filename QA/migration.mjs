@@ -77,6 +77,9 @@ try {
   assert.equal((await db('control')).activeDatasetId,'old');
   await db('users',source.users);
   run('activate',env);
+  const control=await db('control');
+  assert.equal(control.minClientVersion,3);
+  assert.equal(control.schemaVersion,2);
   for(const a of [first,second])assert.equal(await a.status(D+'/languages/nl/catalog'),200);
   assert.equal(await first.status(D+'/users/'+first.uid+'/learning'),200);
   assert.ok([401,403].includes(await second.status(D+'/users/'+first.uid+'/learning')));

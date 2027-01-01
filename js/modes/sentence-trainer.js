@@ -14,9 +14,9 @@
     } catch(e) {status.textContent=e.message;}
   };
   let graded=false, revealed=false;
-  async function grade(correct) {
+  async function grade(correct, effects) {
     const item=lessons[index], key=CourseCatalog.target('task',item.id,currentStage());
-    const ok=await commitAnswer(item,{[key]:{correct,rating:correct?3:1}},state.presentation,graded || (correct && revealed));
+    const ok=await commitAnswer(item,effects || {[key]:{correct,rating:correct?3:1}},state.presentation,graded || (correct && revealed));
     if(ok)graded=true;
     return ok;
   }
@@ -66,8 +66,8 @@
 
   function readBuild(task) {
     const [phrase] = getSentencePromptParts(task);
-    const prompt = NlMarkup.read(phrase);
-    const answer = NlMarkup.read(task.answers[0]);
+    const prompt = NlMarkup.read(phrase, { rolesOnly: true });
+    const answer = task.joint?.segments || NlMarkup.read(task.answers[0], { rolesOnly: true });
     if (!prompt || !answer) return null;
     const forms = getSentenceGrammar(task, false)?.[1];
     const answerParts = NlMarkup.displayParts(NlMarkup.parts(answer), { forms });
@@ -248,8 +248,8 @@
     input.disabled = false;
     input.value = '';
     selected = [];
-    bank = typing ? [] : shuffleArray(splitWords(task.answerParts));
-    if (!typing && joinWords(bank) === task.plainAnswers[0]) bank.push(bank.shift());
+    bank = typing || task.joint ? [] : shuffleArray(splitWords(task.answerParts));
+    if (!typing && !task.joint && joinWords(bank) === task.plainAnswers[0]) bank.push(bank.shift());
     passed = false;
     mistakes = 0;
     feedback.replaceChildren();
@@ -259,6 +259,22 @@
     action.hidden = false;
     action.textContent = 'Проверить';
     drawWords();
+    if (task.joint) {
+      el('sentence-phrase').innerHTML = NlMarkup.html(NlMarkup.displayParts(task.joint.masked));
+      const fields = el('sentence-answer');
+      let n = 0;
+      for (const part of task.joint.masked) {
+        if (!part.group) continue;
+        const field = document.createElement('input');
+        field.dataset.group = part.group;
+        field.placeholder = 'Пропуск ' + (++n);
+        field.setAttribute('aria-label',field.placeholder);
+        field.className = 'soft-surface rounded-xl p-2 m-1';
+        field.autocomplete = 'off';
+        field.onkeydown = e => { if(e.key==='Enter' && !e.isComposing)check(); };
+        fields.insertBefore(field,speak);
+      }
+    }
     if (typing) input.focus();
   }
 
@@ -313,8 +329,21 @@
     drawWords();
   }
 
+  function jointEffects(joint, skipAll) {
+    const effects = {};
+    for (const [group,skill] of Object.entries(joint.skills)) {
+      const fields = el('sentence-answer').querySelectorAll('input[data-group="' + group + '"]');
+      const values = Array.from(fields,field=>field.value);
+      const correct = !skipAll && effects[skill]?.correct !== false &&
+        checkFragments(values,joint.groups.get(Number(group)).fragments);
+      effects[skill] = { correct, rating:correct ? 3 : 1 };
+    }
+    return effects;
+  }
+
   skip.onclick = async () => {
-    if(!await grade(false))return;
+    const joint=currentTask().joint;
+    if(!await grade(false,joint && jointEffects(joint,true)))return;
     showResult();
     feedback.replaceChildren();
     const task = currentTask();
@@ -345,6 +374,21 @@
       return;
     }
     const task = currentTask();
+    if (task.joint) {
+      const effects = jointEffects(task.joint,false);
+      const correct = Object.values(effects).every(effect=>effect.correct);
+      if (!await grade(correct,effects)) return;
+      status.textContent = correct ? 'Верно!' : 'Проверь пропуски.';
+      el('sentence-phrase').innerHTML = NlMarkup.html(task.answerParts);
+      for (const [group,skill] of Object.entries(task.joint.skills)) {
+        const label=document.createElement('span');
+        label.textContent=task.joint.groups.get(Number(group)).answer;
+        label.className=effects[skill].correct ? 'is-correct' : 'is-wrong';
+        feedback.append(label,' ');
+      }
+      finishTask();
+      return;
+    }
     const answer = normalize(typing ? input.value : joinWords(selected));
     const answers = typing ? task.answers : task.plainAnswers;
     if(!answer)return;

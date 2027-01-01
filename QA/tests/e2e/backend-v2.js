@@ -40,8 +40,13 @@ export function seed(page,name,payload) {
     try { proposed=C.proposal(input,kind,lang,catalog); }
     catch(e) {
       if(e.name!=='SyntaxError')throw e;
-      proposed=C.proposal(input,kind,'en',catalog);
+      proposed=C.proposal({...input,example:'placeholder'},kind,'en',catalog);
+      if(kind==='vocab')Object.values(proposed.sentences)[0].text=input.example;
       const lex=proposed.lexemes[entityId];
+      if(lang==='nl'){
+        lex.markup='NL-2';
+        for(const sentence of Object.values(proposed.sentences || {}))sentence.markup='NL-2';
+      }
       Object.values(lex.senses)[0].lessonId=lessonId;
       if(kind==='verbs')lex.groups=Object.fromEntries(Object.entries(C.groups).map(([code,slots])=>[C.id('G'),{code,slots}]));
     }
@@ -68,7 +73,7 @@ export async function backend(page,{vocab,verbs,nlVerbs}) {
     learner:{flags:{},positions:{nl:{Mond:{lessonId:'M21_12',version:1},Schrif:{lessonId:'S21_12',version:1}}},learning:{progress:{nl:{},en:{},fr:{}}}},
     teacher:{},other:{}
   }};
-  const tree={control:{mode:'live',schemaVersion:2,minClientVersion:2,activeDatasetId:'test'},members:{},datasets:{test:dataset}};
+  const tree={control:{mode:'live',schemaVersion:2,minClientVersion:3,activeDatasetId:'test'},members:{},datasets:{test:dataset}};
   for(const uid of Object.keys(dataset.users))tree.members[uid]={displayName:uid,active:true,role:uid==='teacher'?'moderator':'member'};
   const mock={tree,dataset,requests:[],page};
   mocks.set(page,mock);

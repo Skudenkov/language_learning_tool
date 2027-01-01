@@ -111,9 +111,11 @@ const {
     const vocab = getFilteredCards(now,track,'Все слова');
     container.innerHTML = '';
 
-    CATEGORIES.forEach((cat) => {
+    const categories=state.lang==='nl'?[...CATEGORIES,'Вне курса']:CATEGORIES;
+    categories.forEach((cat) => {
       let count = 0;
-      if (cat === 'Все слова') count = vocab.length;
+      if (cat === 'Вне курса') count=vocab.filter(c=>c.outsideCourse).length;
+      else if (cat === 'Все слова') count = vocab.length;
       else if (cat === 'К повтору сейчас') count = vocab.filter((c) => isCardDue(c, now, track)).length;
       else if (cat === 'Сложные (FSRS)') count = vocab.filter((c) => isCardDifficult(c, track)).length;
       else count = vocab.filter((c) => c.category === cat).length;

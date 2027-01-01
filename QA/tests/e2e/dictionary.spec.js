@@ -1,3 +1,4 @@
+import {inlineWork} from './fixtures.js';
 import {seed,openApp} from './fixtures.js';
 import { test, expect } from './fixtures.js';
 
@@ -32,7 +33,7 @@ test.describe('dictionary UI/E2E', () => {
     await expect(page.locator('#f-word')).toBeVisible();
     await page.locator('#f-word').fill('tree');
     await page.locator('#f-ru').fill('дерево');
-    const save = page.locator('#edit-form button[type=submit]');
+    const save = page.locator('#btn-save-draft');
     await save.click();
     const row = page.locator('#table-body tr').filter({ hasText: 'tree' });
     await expect(row).toContainText('дерево');
@@ -52,7 +53,7 @@ test.describe('dictionary UI/E2E', () => {
       await page.locator('#btn-add-row').click();
       await page.locator('#f-'+field).fill(word);
       await page.locator('#f-ru').fill('перевод');
-      const save=page.locator('#edit-form button[type=submit]');
+      const save=page.locator('#btn-save-draft');
       await save.click();
       await expect(page.locator('#conn-status')).toContainText('Сохранено без урока');
       await page.locator('#filter-select').selectOption({label:'Без урока'});
@@ -60,20 +61,20 @@ test.describe('dictionary UI/E2E', () => {
       await expect(row).toContainText('Без урока');
       const draft=page.locator('#my-items details').filter({hasText:word});
       await expect(draft.locator('button').filter({hasText:'Отправить на проверку'})).toHaveCount(0);
-      await page.getByText('Мои заявки и черновики',{exact:true}).click();
+      await inlineWork(page);
       await draft.locator('summary').click();
       await expect(draft).toContainText('Укажите урок');
       await draft.getByText('Изменить',{exact:true}).click();
       await page.locator('#f-lesson').selectOption('1 Mond (2.1)');
       await save.click();
       await expect(row).toHaveCount(0);
-      await expect(draft.locator('button').filter({hasText:'Отправить на проверку'})).toHaveCount(1);
+      await expect(draft.locator('button').filter({hasText:'Отправить на проверку'})).toHaveCount(0);
       await page.locator('#filter-select').selectOption('all');
       await expect(row).toContainText('1 Mond (2.1)');
     });
   }
 
-  test('урок 274 слов NL загружается из БД, его нельзя очистить', async ({ page }) => {
+  test('урок 274 слов NL загружается из БД, снятие затрагивает одно значение', async ({ page }) => {
     const words = Array.from({ length: 274 }, (_, i) => ({
       id: 'nl-' + i, word: 'woord ' + i, ru: 'слово ' + i, lesson: '1 Mond (2.1)',
       fsrs: { recognition: { reps: i }, spelling: { reps: 2 } }
@@ -87,9 +88,9 @@ test.describe('dictionary UI/E2E', () => {
     await expect(page.locator('#f-lesson')).toHaveValue('1 Mond (2.1)');
     await page.locator('#f-lesson').selectOption('');
     await page.locator('#edit-form button[type=submit]').click();
-    await expect(page.locator('#f-lesson:invalid')).toBeVisible();
-    await page.locator('#btn-cancel-modal').click();
-    await expect(page.getByRole('cell',{name:'1 Mond (2.1)',exact:true})).toHaveCount(274);
+    await expect(page.locator('#edit-modal')).toBeHidden();
+    await expect(page.getByRole('cell',{name:'1 Mond (2.1)',exact:true})).toHaveCount(273);
+    await expect(page.getByRole('cell',{name:'Вне курса',exact:true})).toHaveCount(1);
     await page.locator('#btn-add-row').click();
     await expect(page.locator('#f-lesson')).toHaveValue('');
   });
@@ -100,7 +101,7 @@ test.describe('dictionary UI/E2E', () => {
     await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
     await page.locator('[data-tab="nl-ru"]').click();
     await page.locator('#table-body [data-action="edit"]').first().click();
-    await expect(page.locator('select#f-lesson option')).toHaveText(['Без урока', ...titles]);
+    await expect(page.locator('select#f-lesson option')).toHaveText(['Вне курса', ...titles]);
     await page.locator('#f-lesson').selectOption('12 Schrif (2.1)');
     await page.locator('#edit-form button[type=submit]').click();
     await expect(page.locator('#table-body tr').first()).toContainText('12 Schrif (2.1)');
@@ -110,9 +111,10 @@ test.describe('dictionary UI/E2E', () => {
       'M4 · Helemaal zen', 'M6 · Artiesten in beeld', 'Hoofdstuk 7 · De dag van een vrijwilliger'];
     const tasks = sources.map((source, i) => {
       const task = { prompt: 'Я читаю ' + i, answers: ['Ik lees.'], hint: '' };
-      return { source, build: task, write: task, topic: 'Тема ' + i };
+      return { markup:'NL-2', source, build: task, write: task, topic: 'Тема ' + i };
     });
-    await page.setInputFiles('#file-import', jsonFile(tasks));
+  seed(page,'Sentence_tasks_nl',tasks);
+    await page.evaluate(()=>pullAllFromFirebase());
     await expect(page.locator('#filter-select option')).toHaveText([
       'Все уроки', '4 Mond (2.1)', '6 Mond (2.1)', '3 Schrif (2.1)', '4 Schrif (2.1)', 'Базовые конструкции'
     ]);
@@ -137,64 +139,12 @@ test.describe('dictionary UI/E2E', () => {
     ]);
   });
 
-  test('кнопка пополнения: чужой раздел и одни дубли не меняют вкладку', async ({ page }) => {
-    await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
-    await page.locator('[data-tab="en-ru"]').click();
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: /Пополнить JSON/ }).click()
-    ]);
-    await chooser.setFiles(jsonFile({ node: 'Fr_vocab_trainer', words: [{ word: 'arbre', ru: 'дерево' }] }));
-    await expect(page.locator('#import-status')).toContainText('Ошибка');
-    await page.setInputFiles('#file-append-json', jsonFile({ word: ' Apple ', ru: 'Яблоко' }));
-    await expect(page.locator('#import-status')).toContainText('Добавлено: 0');
-    await expect(page.locator('#dirty-indicator')).toBeHidden();
-    await expect(page.locator('#total-count')).toHaveText('4');
-  });
-
-  test('пополнение слов и глаголов сохраняет записи и FSRS, пропускает повторы', async ({ page }) => {
-    await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
-    for (const tab of ['en-ru', 'nl-ru', 'fr-ru', 'irr-en', 'irr-nl', 'irr-fr']) {
-      await page.locator(`[data-tab="${tab}"]`).click();
-      const readTab = () => page.evaluate(key => state.data[key], tab);
-      const before = await readTab();
-      const field = tab.startsWith('irr-') ? 'lemma' : 'word';
-      const addition = { [field]: field==='lemma'?'speak':'read', ru: 'читать',lesson:'1 Mond (2.1)' };
-      const items = [
-        { ...before[0], ru: 'другой перевод', fsrs: { recognition: { reps: 20 } } },
-        { [field]: before[0][field], ru: before[0].ru },
-        addition, addition
-      ];
-      const file = jsonFile(field === 'lemma' ? { verbs: items } : { words: items });
-      await page.setInputFiles('#file-append-json', file);
-      await expect(page.locator('#total-count')).toHaveText(String(before.length + 1));
-      await expect(page.locator('#import-status')).toContainText('Добавлено: 1');
-      await expect(page.locator('#dirty-indicator')).toBeHidden();
-      const after = await readTab();
-      expect(after.slice(0, -1)).toEqual(before);
-      expect(after.at(-1)).toMatchObject({[field]:addition[field],ru:'читать'});
-      await page.setInputFiles('#file-append-json', file);
-      await expect(page.locator('#import-status')).toContainText('Добавлено: 0');
-      expect(await readTab()).toEqual(after);
+  test('старый обмен отклоняется без записи',async({page,mockBackend})=>{
+    for(const data of [[{word:'x'}],{words:[{word:'x'}]},{build:{}}]){
+      await page.setInputFiles('#file-import',jsonFile(data));
+      await expect(page.locator('#import-status')).toContainText('Нужен JSON нового формата');
     }
-  });
-
-  test('пополнение предложений проверяет весь файл, обычный импорт не удаляет другие записи', async ({ page }) => {
-    await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
-    await page.locator('[data-tab="sentences-nl"]').click();
-    const task = { prompt: 'Я читаю.', answers: ['Ik lees.'], hint: '' };
-    const first = { build: task, write: task };
-    const second = { build: { prompt: 'Он читает.', answers: ['Hij leest.'], hint: '' }, write: task };
-    await page.setInputFiles('#file-import', jsonFile([first]));
-    await expect(page.locator('#total-count')).toHaveText('1');
-    await page.setInputFiles('#file-append-json', jsonFile([second, { build: task }]));
-    await expect(page.locator('#import-status')).toContainText('Ошибка');
-    await expect(page.locator('#total-count')).toHaveText('1');
-    await page.setInputFiles('#file-append-json', jsonFile([first, second]));
-    await expect(page.locator('#import-status')).toContainText('Добавлено: 1');
-    await expect(page.locator('#table-body tr')).toHaveText([/Я читаю/, /Он читает/]);
-    await page.setInputFiles('#file-import', jsonFile([second]));
-    await expect(page.locator('#table-body tr')).toHaveCount(3);
+    expect(mockBackend.dataset.users.learner.drafts).toBeUndefined();
   });
 
   test('локальный кэш и pull/push backend', async ({ page }) => {

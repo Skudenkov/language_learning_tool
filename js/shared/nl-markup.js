@@ -2,27 +2,14 @@
 // a field; each action owns one or more variants made of plain/role fragments.
 (function (global) {
   'use strict';
-  const roles = ['Subject', 'RegularVerb', 'IrregularVerb'];
+  const roles = ['Subject', 'RegularVerb', 'IrregularVerb', 'Time'];
   // These are display categories, not new requirements for stored strings.
   const labels = {
     Subject: 'Подлежащее', RegularVerb: 'Правильный глагол',
     IrregularVerb: 'Неправильный глагол', HebbenZijn: 'hebben / zijn', Time: 'Время'
   };
   const hebbenZijn = /^(?:hebben|heb|hebt|heeft|had|hadden|gehad|zijn|ben|bent|is|was|waren|geweest|wees|weest|zijt)$/iu;
-  const timeWords = [
-    'vroeger', 'eerst', 'toen', 'tijdens', 'terwijl', 'daarna', 'ondertussen', 'vervolgens', 'later', '^dan',
-    'straks', 'nu', 'vandaag', 'gisteren', 'eergisteren', 'morgen', 'overmorgen', 'vanmorgen',
-    'vanochtend', 'vanmiddag', 'vanavond', 'vannacht', 'binnenkort', 'onlangs', 'toentertijd',
-    'gister(?:en)?(?:ochtend|middag|avond|nacht)', 'morgen(?:ochtend|middag|avond|nacht)',
-    "['’]s\\s+(?:morgens|ochtends|middags|avonds|nachts)", 'ten\\s+slotte',
-    '(?:vorig|volgend|dit|elk)\\s+(?:jaar|weekend)', '(?:vorige|volgende|deze)\\s+(?:week|maand)',
-    '(?:elke\\s+)?(?:maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)',
-    'elke\\s+(?:dag|week|maand|ochtend|middag|avond|nacht)', 'om\\s+\\d{1,2}(?::\\d\\d)?\\s+uur'
-  ];
-  const boundary = '[\\p{L}\\p{M}\\p{N}_-]';
-  const timePattern = new RegExp('(?<!' + boundary + ')(?:' + timeWords.join('|') + ')(?!' + boundary + ')', 'giu');
-  const actions = ['verb', 'aux', 'pronoun', 'target'];
-  const legacy = { '[[': ['verb', ']]'], '{{': ['aux', '}}'], '((': ['pronoun', '))'] };
+  const isGoal = s => ['verb', 'aux', 'target'].includes(s.type);
   const literal = '{}[]|\\';
   const join = fragments => fragments.map(part => part.text).join('');
   const parts = (segments, index = 0) => segments.flatMap(s => s.variants[index] || s.variants[0]);
@@ -37,11 +24,11 @@
     throw error;
   }
 
-  function parse(value, { vocab = false, word } = {}, recoverRoles = false) {
+  // The parser handles individual fields. Check the version on the owning record.
+  function parse(value, { rolesOnly = false } = {}) {
     const source = String(value ?? '');
     const segments = [];
     let pos = 0;
-    let damagedRole = false;
 
     function nameAtStart() {
       const start = pos++;
@@ -51,10 +38,9 @@
       return name[0].slice(0, -1);
     }
 
-    function readText(close) {
+    function readText() {
       let text = '';
-      while (pos < source.length && !source.startsWith('((', pos) &&
-             !(close === '))' && source.startsWith(close, pos))) {
+      while (pos < source.length && !source.startsWith('((', pos)) {
         const c = source[pos];
         if (c === '\\') {
           if (!literal.includes(source[pos + 1])) fail(pos, 'неверное экранирование');
@@ -65,43 +51,20 @@
       return text;
     }
 
-    function roleFragment(close) {
+    function roleFragment() {
       const start = pos;
       const role = nameAtStart();
-      if (!roles.includes(role)) {
-        if (!recoverRoles) fail(start, 'неизвестная роль ' + role);
-        damagedRole = true;
-      }
-      let text = readText(close);
-      // Nested roles are invalid, but their text is still unambiguous. Never
-      // cross an action boundary to recover them, or infer a missing action.
-      if (recoverRoles && source[pos] === '{') {
-        damagedRole = true;
-        let depth = 0;
-        while (true) {
-          if (source[pos] === '{' && !source.startsWith('{{', pos)) {
-            nameAtStart();
-            depth++;
-          } else if (depth && source[pos] === '}') {
-            pos++;
-            depth--;
-          } else break;
-          text += readText(close);
-        }
-      }
-      if (source[pos] === '}') pos++;
-      else if (recoverRoles && (pos === source.length || (close && (source.startsWith(close, pos) || source[pos] === '|')))) damagedRole = true;
-      else fail(pos, 'ожидается «}» для ' + role + '; внутри роли допустим только текст');
-      if (!text.trim()) {
-        if (!recoverRoles) fail(start, 'пустая роль ' + role);
-        damagedRole = true;
-      }
+      if (!roles.includes(role)) fail(start, 'неизвестная роль ' + role);
+      const text = readText();
+      if (source[pos] !== '}') fail(pos, 'ожидается «}» для ' + role + '; внутри роли допустим только текст');
+      pos++;
+      if (!text.trim()) fail(start, 'пустая роль ' + role);
       return { text, role };
     }
 
-    function fragment(close) {
-      if (source[pos] === '{' && !source.startsWith('{{', pos)) return roleFragment(close);
-      const text = readText(close);
+    function fragment() {
+      if (source[pos] === '{' && !source.startsWith('{{', pos)) return roleFragment();
+      const text = readText();
       if (!text) fail(pos, 'неверная вложенность или неожиданный символ «' + source[pos] + '»');
       return { text, role: null };
     }
@@ -112,15 +75,10 @@
         const offset = pos;
         const variant = [];
         while (pos < source.length && !source.startsWith(close, pos) && source[pos] !== '|') {
-          variant.push(fragment(close));
+          variant.push(fragment());
         }
         if (pos === source.length) fail(start, 'не закрыт маркер ' + type + ' (ожидается «' + close + '»)');
         if (!join(variant).trim()) fail(offset, 'пустое значение или вариант ' + type);
-        // The original ((...)), [[...]] and {{...}} reader trimmed options.
-        if (close.length === 2) {
-          variant[0].text = variant[0].text.trimStart();
-          variant.at(-1).text = variant.at(-1).text.trimEnd();
-        }
         variants.push(variant);
         if (source.startsWith(close, pos)) {
           pos += close.length;
@@ -131,29 +89,27 @@
       }
     }
 
-    let target, linked;
+    let linked;
     while (pos < source.length) {
       const start = pos;
-      const old = legacy[source.slice(pos, pos + 2)];
-      let type = 'text', variants;
-      if (old || source[pos] === '[') {
-        if (old) {
-          type = vocab && old[0] === 'verb' ? 'target' : old[0];
-          pos += 2;
-        } else {
-          type = nameAtStart();
-          if (!actions.includes(type)) fail(start, 'неизвестное действие ' + type);
+      let type = 'text', variants, group;
+      if (source[pos] === '[') {
+        if (rolesOnly) fail(start, 'в этом поле допустимы только роли');
+        const name = nameAtStart();
+        const match = /^(verb|aux|target|pronoun)(?:#([1-9][0-9]*))?$/.exec(name);
+        if (!match) fail(start, 'неизвестное действие или неверный номер: ' + name);
+        type = match[1];
+        if (match[2]) {
+          group = Number(match[2]);
+          if (type === 'pronoun' || !Number.isSafeInteger(group)) fail(start, 'недопустимый номер ' + name);
         }
-        variants = actionVariants(type, old ? old[1] : ']', start);
+        variants = actionVariants(type, ']', start);
       } else {
         variants = [[fragment()]];
       }
       const options = variants.map(join);
       const segment = { type, start, value: options[0], options, variants };
-      if (type === 'target') {
-        if (target) fail(start, 'допустим только один target');
-        target = segment;
-      }
+      if (group) segment.group = group;
       if (options.length > 1) {
         if (linked && linked.options.length !== options.length) {
           fail(start, 'разное число вариантов: ' + linked.type + ' — ' + linked.options.length +
@@ -163,23 +119,67 @@
       }
       segments.push(segment);
     }
-    if (target && word !== undefined && normalizeAnswer(target.value) !== normalizeAnswer(clean(word))) {
-      fail(target.start, 'текст target не совпадает с word');
+    const goals = segments.filter(isGoal);
+    const types = new Map();
+    for (const goal of goals) {
+      if ((goals.length > 1) !== !!goal.group) fail(goal.start, goals.length > 1
+        ? 'нужен номер каждой цели' : 'одиночная цель без номера');
+      goal.group ??= 1;
+      if (types.has(goal.group) && types.get(goal.group) !== goal.type)
+        fail(goal.start, 'разные действия в группе ' + goal.group);
+      types.set(goal.group, goal.type);
     }
-    if (damagedRole) {
-      for (const segment of segments) {
-        for (const variant of segment.variants) for (const part of variant) {
-          part.role = null;
-          part.noHighlight = true;
+    for (const goal of goals) {
+      if (goal.group > types.size) fail(goal.start, 'номера групп должны идти без пропусков от 1');
+    }
+    if (types.get(1) === 'aux' && types.get(2) === 'verb' && types.size === 2)
+      fail(goals[0].start, 'используйте verb#1 и aux#2');
+    return segments;
+  }
+
+  // Resolve all linked alternatives before grouping discontiguous fragments.
+  function exercise(segments, index = 0, hidden = []) {
+    const count = segments.find(s => s.options.length > 1)?.options.length || 1;
+    if (!Number.isInteger(index) || index < 0 || index >= count) fail(0, 'нет такого варианта');
+    const groups = new Map(), masked = [];
+    for (const s of segments) {
+      const variant = s.variants[index] || s.variants[0];
+      if (isGoal(s)) {
+        if (!groups.has(s.group)) groups.set(s.group, { type: s.type, fragments: [] });
+        const goal = groups.get(s.group);
+        goal.fragments.push(join(variant));
+        goal.answer = goal.fragments.join(' … ');
+        if (hidden.includes(s.group)) {
+          masked.push({ text: '______', group: s.group });
+          continue;
         }
       }
+      masked.push(...variant);
+    }
+    for (const group of hidden) if (!groups.has(group)) fail(0, 'нет цели ' + group);
+    return { groups, masked, maskedText: join(masked), plainText: join(parts(segments, index)) };
+  }
+
+  function parseRecord(record, field = 'text', options = {}) {
+    if (record?.markup !== 'NL-2') fail(0, 'ожидается markup: NL-2');
+    const segments = parse(record[field], options);
+    const lexical = new Set(segments.filter(s => isGoal(s) && s.type !== 'aux').map(s => s.group));
+    const links = record.targets;
+    if (links != null || lexical.size > 1) {
+      if (!Array.isArray(links)) fail(0, 'нужны targets для словарных целей');
+      for (const link of links) {
+        if (!lexical.delete(link?.group)) fail(0, 'лишняя или повторная связь targets');
+        const { entryRef, senseRef } = link;
+        if (!entryRef || !senseRef || (options.hasSense && !options.hasSense(entryRef, senseRef, link.form)))
+          fail(0, 'неверная связь entryRef / senseRef для группы ' + link.group);
+      }
+      if (lexical.size) fail(0, 'нет связи для группы ' + [...lexical][0]);
     }
     return segments;
   }
 
-  // Never guess a damaged action or select from inconsistent option lists.
   function read(value, options) {
-    try { return parse(value, options, true); }
+    try { return parse(value, options); }
     catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
       console.warn('Пропущено поле NL:', error.message, value);
@@ -195,27 +195,16 @@
 
   // Decorate before splitting or shuffling. Never classify possessive "zijn"
   // as a verb, or "was" from (af)wassen as a past tense of zijn.
-  function displayParts(fragments, { lemma = '', forms = [] } = {}) {
+  function displayParts(fragments, { lemma = '', forms = [], sentence = fragments } = {}) {
     const result = [];
     for (const part of fragments) {
       const { text, role } = part;
-      if (part.noHighlight) {
-        result.push(part);
-      } else if ((role === 'IrregularVerb' || role === 'RegularVerb') && hebbenZijn.test(text)) {
+      if (role === 'IrregularVerb' && hebbenZijn.test(text)) {
         const washing = /^was$/i.test(text) && (/wassen$/i.test(lemma) ||
+          sentence.slice(sentence.indexOf(part) + 1).find(p => /Verb$/.test(p.role))?.text.toLowerCase() === 'af' ||
           forms.some(form => /wassen\s*→\s*was\b/i.test(form)));
         result.push(washing ? part : { text, role: 'HebbenZijn' });
-      } else if (role) {
-        result.push(part);
-      } else {
-        let last = 0;
-        for (const match of text.matchAll(timePattern)) {
-          if (match.index > last) result.push({ text: text.slice(last, match.index) });
-          result.push({ text: match[0], role: 'Time' });
-          last = match.index + match[0].length;
-        }
-        if (last < text.length) result.push({ text: text.slice(last) });
-      }
+      } else result.push(part);
     }
     return result;
   }
@@ -239,15 +228,24 @@
       const words = String(value).split(/([\s/]+)/).map((text, index) => {
         if (!text || /[\s/]/.test(text) || (verbRole && fixed.has(text))) return { text };
         if (index === 0 && /^(ik|jij|je|u|hij|zij|ze|het|wij|we|jullie)$/i.test(text)) return { text, role: 'Subject' };
-        return { text, role: verbRole || 'IrregularVerb' };
+        return { text, role: hebbenZijn.test(text) ? 'IrregularVerb' : verbRole || 'IrregularVerb' };
       });
       return html(displayParts(words, { lemma }));
     };
+  }
+
+  function preview(segments, context = {}) {
+    const all = parts(segments);
+    return segments.map(segment => segment.variants.map(variant => {
+      const decorated = displayParts(variant, { ...context, sentence: all });
+      const value = html(decorated);
+      return isGoal(segment) ? '<u class="nl-goal" data-group="' + segment.group + '">' + value + '</u>' : value;
+    }).join(' / ')).join('');
   }
 
   function legendHtml() {
     return html(Object.entries(labels).map(([role, text]) => ({ role, text })));
   }
 
-  global.NlMarkup = Object.freeze({ parse, read, clean, parts, displayParts, html, verbFormatter, legendHtml, normalizeAnswer });
+  global.NlMarkup = Object.freeze({ parse, parseRecord, exercise, read, clean, parts, displayParts, html, preview, verbFormatter, legendHtml, normalizeAnswer });
 })(window);

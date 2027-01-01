@@ -20,7 +20,7 @@ const paint = locator => locator.evaluate(el => {
 for (const { meaning, marked, plain, roles } of [
   {
     meaning: 'zijn',
-    marked: 'Toen {Subject:Marie} jong {IrregularVerb:was}, {RegularVerb:studeerde} {Subject:ze} hard.',
+    marked: '{Time:Toen} {Subject:Marie} jong {IrregularVerb:was}, {RegularVerb:studeerde} {Subject:ze} hard.',
     plain: 'Toen Marie jong was, studeerde ze hard.',
     roles: { Time: ['Toen'], Subject: ['Marie', 'ze'], HebbenZijn: ['was'], RegularVerb: ['studeerde'] }
   },

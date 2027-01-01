@@ -121,6 +121,8 @@ async function handleDontKnow() {
 
     if(!await gradeSingle(targetVerb,false,formKey))return;
     state.answered=true;
+    document.getElementById('context-type')?.remove();
+    revealContext();
 
     document.querySelectorAll('#choices-container button').forEach((btn) => {
       btn.disabled = true;
@@ -155,6 +157,8 @@ async function handleDontKnow() {
     state.lastAnswerCorrect = false;
     if(!await gradeSingle(state.currentItem,false))return;
     state.answered=true;
+    document.getElementById('context-type')?.remove();
+    revealContext();
 
     document.querySelectorAll('#choices-container button').forEach((btn) => {
       btn.disabled = true;

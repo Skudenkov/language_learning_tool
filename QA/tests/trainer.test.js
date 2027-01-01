@@ -77,8 +77,8 @@ test('legacy forms: prefer tense-specific matches and keep future reviews ordere
 test('NL: explicit person filters disambiguate fixed subjects, inversion and slots', () => {
   const { state, collectIrregularContextTasks } = api;
   state.lang = 'nl';
-  const examples = [['Vandaag [[kom]] ik.', 'ik'], ['[[Kom]] je?', 'jij'], ['Sam [[komt]].', 'hij'],
-    ['Ze [[komen]].', 'pl'], ['U [[komt]].', 'u'], ['Zij [[komt]].', 'sg'], ['Sam [[komt]].', 'jij/u']];
+  const examples = [['Vandaag [verb:kom] ik.', 'ik'], ['[verb:Kom] je?', 'jij'], ['Sam [verb:komt].', 'hij'],
+    ['Ze [verb:komen].', 'pl'], ['U [verb:komt].', 'u'], ['Zij [verb:komt].', 'sg'], ['Sam [verb:komt].', 'jij/u']];
   state.irregularByLang.nl = [{ id: 'k', lemma: 'komen', examples: examples.map(([nl, slot]) => ({ nl, slot, tense: 'ott' })) }];
   for (const [person, indices] of Object.entries({ ik: [0], jij: [1], hij: [2, 5], wij: [3], u: [4] })) {
     state.nlContextPerson = person;
@@ -218,10 +218,11 @@ test('missing saved voice falls back to NL; manual navigation cancels pending de
 
 test('context gaps span formatted fragments and preserve the surrounding letters', () => {
   const mask = (text, word, segments) => api.maskVocabExample(text, word, segments).map(p => p.text).join('');
-  expect(mask('', 'test')).toBe('______');
-  expect(mask('word', '')).toBe('word');
-  expect(mask('sword', 'word')).toBe('sword (______)');
-  expect(mask('A word!', 'word', api.window.NlMarkup.parse('A {Subject:wo}rd!'))).toBe('A ______!');
+  expect(mask('', 'test')).toBe('');
+  expect(mask('word', '')).toBe('');
+  expect(mask('sword', 'word')).toBe('');
+  expect(mask('Elle lit un livre.', 'livre')).toBe('Elle lit un ______.');
+  expect(mask('A word!', 'word', api.window.NlMarkup.parse('A [target:{Subject:wo}rd]!'))).toBe('A ______!');
 });
 
 test('NL practice ahead only includes future forms in order of due time', () => {
@@ -287,7 +288,7 @@ test('legacy records: missing due dates are due, and difficulty is independent o
   expect(api.getFilteredCards()).toHaveLength(2);
   api.state.practiceAhead = true;
   expect(api.buildVocabQueue()).toEqual([]);
-  expect(api.buildVocabTask(card, 'context')).toMatchObject({ maskedParts: [{ text: '______' }], exampleRu: 'книга', speechText: 'book' });
+  expect(api.buildVocabTask(card, 'context')).toBeNull();
 });
 
 test('absent markers, unknown languages and missing variants have safe defaults', () => {

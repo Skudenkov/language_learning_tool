@@ -4,7 +4,7 @@ import { test, expect, openApp,seed } from './fixtures.js';
 test.describe('интеграционный цикл словарь → тренажёр → FSRS → backend', () => {
   test('создать слово, экспортировать, открыть тренажёр и восстановить состояние', async ({ page, mockBackend }) => {
     seed(page,'En_vocab_trainer',[]);
-    await openApp(page,'/Dictionary%20app.html');
+    await openApp(page,'/Dictionary%20app.html','teacher');
     await page.addStyleTag({ content: '.hidden { display: none !important; }' });
     await page.locator('[data-tab="en-ru"]').click();
     await page.locator('#btn-add-row').click();
@@ -17,8 +17,8 @@ test.describe('интеграционный цикл словарь → трен
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('En_vocab_trainer.json');
     const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
-    const record = exported.words.find(w => w.word === 'integration-word');
-    expect(record).toMatchObject({ ru: 'интеграционное слово' });
+    const record = exported.entries.find(w => w.word === 'integration-word');
+    expect(record.senses[0].ru).toEqual(['интеграционное слово']);
 
     expect(record).not.toHaveProperty('fsrs');
     await openApp(page,'/trainer.html');
@@ -26,7 +26,7 @@ test.describe('интеграционный цикл словарь → трен
     await page.locator('#btn-open-drawer').click();
     await page.locator('[data-mode=ru-en]').click();
     await page.locator('#btn-close-drawer').click();
-    await expect(page.locator('#prompt-main')).toHaveText(record.ru);
+    await expect(page.locator('#prompt-main')).toHaveText(record.senses[0].ru[0]);
     await page.locator('#choices-container').getByText('integration-word').click();
     await expect(page.locator('#mu-status')).toContainText('Ответы, сохраненные локально и не загруженные в Облако: 1');
     const fsrs=await page.evaluate(()=>Account.repo.view('en').vocab[0].fsrs);

@@ -20,7 +20,7 @@ test('Статистика разделяет языки и режимы и сч
   expect(A.score(queue,'fr','irregular')).toEqual({correct:0,total:0});
   expect(stats['en/irregular']).toEqual({correct:1,total:1});
 });
-const bank=()=>({lessons:C.lessons(),lexemes:{L_bank:{grammar:{pos:'noun'},lemmaFormId:'F_bank',forms:{F_bank:{text:'de bank'}},
+const bank=()=>({lessons:C.lessons(),lexemes:{L_bank:{markup:'NL-2',grammar:{pos:'noun'},lemmaFormId:'F_bank',forms:{F_bank:{text:'de bank'}},
   senses:{S_seat:{ru:['скамья','скамейка'],lessonId:'M21_03',cue:'парк'},S_money:{ru:['банк'],lessonId:'S21_05',cue:'деньги'}}}}});
 test('MU-04: independent levels, shared spelling, independent recognition',()=>{
   const catalog=bank(),positions={Mond:{lessonId:'M21_03'},Schrif:{lessonId:'S21_02'}};
@@ -104,4 +104,47 @@ test('MU-11: shared data never include personal profiles, nested flags or creden
   expect(C.content({fsrs:{reps:4},examples:[{text:'Zin',flagged:true,settings:{},idToken:'demo'}]})).toEqual({examples:[{text:'Zin'}]});
   expect(C.target('sense','x:y','recognition')).not.toBe(C.target('sense','x%3Ay','recognition'));
   for(const k of ['0','a/b','a.b','__proto__','a#'])expect(C.valid(k)).toBe(false);
+});
+
+test('Full duplicates ignore local IDs but keep markup and example boundaries',()=>{
+  const catalog={lessons:C.lessons(),lexemes:{},sentences:{}};
+  const make=example=>C.proposal({word:'de bank',ru:'банк',example,exampleRu:'Я вижу банк.',lessonId:'M21_01'},'vocab','nl',catalog);
+  const a=make('Ik zie [target:de bank].');
+  const [id,lex]=Object.entries(a.lexemes)[0];
+  catalog.lexemes[id]={...lex,state:'active',version:7,authorUid:'author'};
+  catalog.sentences=a.sentences;
+  const match=other=>C.matches(catalog,'lexemes',Object.keys(other.lexemes)[0],Object.values(other.lexemes)[0],other);
+  expect(match(a)).toBe('Нет совпадений');
+  expect(match(make('Ik zie [target:de bank].'))).toBe('Полные дубли');
+  expect(match(make('{Subject:Ik} zie [target:de bank].'))).toBe('Кандидаты');
+});
+
+test('Frozen initial review includes only pending submissions at transition',async()=>{
+  const {initialReview}=await import('../../scripts/initial-review.mjs');
+  const languages={en:{},fr:{},nl:{submissions:{u:{one:{status:'pending'},two:{status:'changes'}}}}};
+  const tree={control:{mode:'maintenance',activeDatasetId:'ds',schemaVersion:2},datasets:{ds:{meta:{state:'ready'},languages}}};
+  const snapshot=initialReview(tree)['datasets/ds/languages/nl/initialReview'];
+  languages.nl.submissions.u.three={status:'pending'};
+  expect(snapshot.u).toEqual({one:true});
+  languages.nl.initialReview=snapshot;
+  expect(()=>initialReview(tree)).toThrow(/уже создан/);
+});
+
+test('Exchange exports the graph once, verifies templates, and partitions by size',()=>{
+  for(const name of ['exchange-prompts','exchange'])vm.runInContext(readFileSync('js/shared/'+name+'.js','utf8'),scope);
+  scope.TextEncoder=TextEncoder;
+  const E=scope.Exchange;
+  const catalog={lessons:C.lessons(),lexemes:{},sentences:{}};
+  const selection=[];
+  for(let i=0;i<101;i++){
+    const proposed=C.proposal({word:'woord '+i,ru:'слово',example:'{Subject:Ik} zie [target:woord '+i+'].',lessonId:'M21_01'},'vocab','nl',catalog);
+    Object.assign(catalog.lexemes,proposed.lexemes);Object.assign(catalog.sentences,proposed.sentences);
+    selection.push({id:Object.keys(proposed.lexemes)[0],kind:'lexemes'});
+  }
+  const packets=E.split(catalog,'nl','remark',E.components(catalog,selection));
+  expect(packets.map(p=>p.file.entries.length)).toEqual([50,50,1]);
+  expect(packets[0].file.prompt).toBe(scope.ExchangePrompts['remark.nl.2']);
+  expect(packets[0].file.sentences).toHaveLength(50);
+  expect(JSON.stringify(packets[0].file)).not.toContain(selection[0].id);
+  expect(()=>E.prompt('bad','nl')).toThrow();
 });

@@ -12,7 +12,7 @@ export const vocab = { words: [
 ] };
 
 export const verbs = { verbs: [{ id: 'v1', lemma: 'go', ru: 'идти', forms: { v1: 'go', v2: 'went', v3: 'gone', pres3sg: 'goes' }, examples: [{ en: 'I [[go]] home.', ru: 'Я иду домой.', tense: 'present' }], fsrs: { forms: {} } }] };
-export const nlVerbs = { verbs: [{ id: 'nl1', lemma: 'komen', ru: 'приходить', auxiliary: ['zijn'], forms: { presIk: 'kom', presJij: 'komt', presU: 'komt', presWij: 'komen', presZijPl: 'komen', pastSg: 'kwam', pastPl: 'kwamen', participle: 'gekomen' }, examples: [{ nl: 'Ik [[kom]] vandaag.', ru: 'Я прихожу сегодня.', tense: 'ott', slot: 'ik' }, { nl: 'Ik {{ben}} [[gekomen]].', ru: 'Я пришёл.', tense: 'perfectum', slot: 'perfectum' }], fsrs: { forms: {} } }] };
+export const nlVerbs = { verbs: [{ id: 'nl1', lemma: 'komen', ru: 'приходить', auxiliary: ['zijn'], forms: { presIk: 'kom', presJij: 'komt', presU: 'komt', presWij: 'komen', presZijPl: 'komen', pastSg: 'kwam', pastPl: 'kwamen', participle: 'gekomen' }, examples: [{ nl: 'Ik [verb:kom] vandaag.', ru: 'Я прихожу сегодня.', tense: 'ott', slot: 'ik' }, { nl: 'Ik [aux#2:ben] [verb#1:gekomen].', ru: 'Я пришёл.', tense: 'perfectum', slot: 'perfectum' }], fsrs: { forms: {} } }] };
 
 export async function collectCoverage(page) {
   const dir = process.env.QA_COVERAGE_DIR;
@@ -53,3 +53,11 @@ export const test = base.extend({
 });
 
 export { expect };
+
+// Exercise the same-interface fallback on browsers that block popup creation.
+export async function inlineWork(page,mode='mine',tab=''){
+  await page.evaluate(()=>{window.open=()=>null;});
+  await page.locator(mode==='review'?'#inbox':'#btn-work-mine').click();
+  await page.locator('#work-fallback').click();
+  if(tab)await page.locator('#work-inline').getByRole('button',{name:tab,exact:true}).click();
+}

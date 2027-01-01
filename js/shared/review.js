@@ -62,7 +62,7 @@
       const prefix=senses.length>1?(i+1)+'. ':'';
       put(sid+'/ru',prefix+'Перевод',s.ru.join(' / '));
       put(sid+'/cue',prefix+'Контекст',s.cue);
-      put(sid+'/lesson',prefix+'Урок',s.lessonPending?'Без урока':lesson(s.lessonId) || s.lesson);
+      put(sid+'/lesson',prefix+'Урок',s.lessonPending?'Без урока':s.outsideCourse?'Вне курса':lesson(s.lessonId) || s.lesson);
       put(sid+'/source',prefix+'Источник',s.source);
       put(sid+'/emoji',prefix+'Эмодзи',item.display?.emojiBySense?.[sid]);
     });
@@ -98,14 +98,11 @@
       if(before && (current?.value!==next?.value || current?.label!==next?.label))row.className='review-change';
       for(const field of before?[current,next]:[next]) {
         const cell=add(row,'td',field?.value || '—');
+        if(field?.marked && lang==='en' && !item.grammar?.irregular)cell.textContent=NlMarkup.clean(field.value);
         if(field?.marked && lang==='nl') {
           const segments=NlMarkup.read(field.value,{vocab:!item.stages && !item.grammar.irregular});
           if(!segments)continue;
-          cell.replaceChildren();
-          for(const segment of segments) {
-            const node=add(cell,segment.type==='text'?'span':'mark');
-            node.innerHTML=segment.variants.map(parts=>NlMarkup.html(parts)).join(' / ');
-          }
+          cell.innerHTML=NlMarkup.preview(segments,{lemma:NlMarkup.clean(item.forms?.[item.lemmaFormId]?.text)});
         }
       }
     }
@@ -148,5 +145,5 @@
     };
     return box;
   }
-  g.DictionaryReview={card,title,add};
+  g.DictionaryReview={card,title,add,fields};
 })(window);

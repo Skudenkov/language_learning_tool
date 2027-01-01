@@ -133,7 +133,7 @@ const {
     const segments = options.segments || NlMarkup.read(rawText) || [];
     const index = variantIndex(segments, options);
     return segments.map(s => ({
-      type: s.type,
+      type: s.type, group: s.group,
       text: s.options[index] ?? s.options[0],
       parts: s.variants[index] ?? s.variants[0]
     }));
@@ -164,6 +164,16 @@ const {
     const phrase = resolvePhrase(rawText, options);
     const targetType = resolveMaskTarget(options.maskMode, options.tense,
       phrase.some(s => s.type === 'aux'), phrase.some(s => s.type === 'verb'));
+    if ((options.lang || state.lang) === 'nl') {
+      const group = targetType === 'aux' ? phrase.find(s => s.type === 'aux')?.group
+        : options.activeGroup ?? phrase.find(s => s.type === targetType)?.group;
+      const fragments = phrase.filter(s => s.group === group && s.type === targetType).map(s => s.text);
+      return {
+        plainText: phrase.map(s => s.text).join(''),
+        maskedText: phrase.map(s => s.type === targetType && s.group === group ? '______' : s.text).join(''),
+        answerText: fragments.join(' … '), fragments, group, targetType
+      };
+    }
     const sentence = mask => {
       const text = phrase.map(s => mask && s.type === targetType ? '______' : s.text).join('');
       return (options.lang || state.lang) === 'nl' ? text : text.replace(/\s{2,}/g, ' ').trim();
@@ -181,8 +191,8 @@ const {
     // EN/FR can have a gap inferred from unmarked text, rather than a marker.
     if (masked && state.lang !== 'nl') return escapeHtml(task.maskedSentence);
     const lemma = state.lang === 'nl' ? NlMarkup.clean(task.verb.lemma) : '';
-    return resolvePhrase(task.rawText || task.sentence, task).map(({ type, text, parts }) => {
-      if (masked && type === task.targetType) return '______';
+    return resolvePhrase(task.rawText || task.sentence, task).map(({ type, text, parts, group }) => {
+      if (masked && type === task.targetType && (!task.group || task.group === group)) return '______';
       const value = parts ? NlMarkup.html(NlMarkup.displayParts(parts, { lemma: type === 'verb' ? lemma : '' })) : escapeHtml(text);
       if (masked || (type !== 'verb' && type !== 'aux')) return value;
       const badge = type === 'verb' ? 'target-highlight' : 'aux-highlight';

@@ -83,6 +83,7 @@
       <div id="column-settings" class="column-settings"></div>
       <div id="status">Загрузка...</div>
     </div>
+    <div id="nlGrammarLegend" hidden aria-label="Грамматическая подсветка NL" style="margin:12px 0;font-size:13px"></div>
     <div class="table-wrap">
       <table>
         <thead id="table-head"></thead>
@@ -107,7 +108,10 @@
   };
   const esc = window.escapeHtml;
   const paletteToggle = document.getElementById('nlGrammarHighlight');
+  const legend = document.getElementById('nlGrammarLegend');
+  legend.innerHTML = NlMarkup.legendHtml();
   function applyPalette(enabled) {
+    legend.hidden = !enabled;
     paletteToggle.checked = enabled;
     document.documentElement.classList.toggle('nl-grammar', enabled);
   }

@@ -1,9 +1,9 @@
 /* One palette for NL examples, cards, word chips and their legends. */
 .nl-grammar {
-  --nl-subject: #1d4ed8;
-  --nl-subject-bg: #e1ecff;
-  --nl-regular: #137044;
-  --nl-regular-bg: #d9f8e6;
+  --nl-regular: #1d4ed8;
+  --nl-regular-bg: #e1ecff;
+  --nl-subject: #137044;
+  --nl-subject-bg: #d9f8e6;
   --nl-irregular: #b6273b;
   --nl-irregular-bg: #ffe4e6;
   --nl-aux: #b34800;
@@ -13,10 +13,10 @@
 }
 @media (prefers-color-scheme: dark) {
   .nl-grammar {
-    --nl-subject: #9dcaff;
-    --nl-subject-bg: #193763;
-    --nl-regular: #86efac;
-    --nl-regular-bg: #113f32;
+    --nl-regular: #9dcaff;
+    --nl-regular-bg: #193763;
+    --nl-subject: #86efac;
+    --nl-subject-bg: #113f32;
     --nl-irregular: #ff9f9b;
     --nl-irregular-bg: #542431;
     --nl-aux: #ffb567;
@@ -48,3 +48,9 @@
   align-items: center;
   line-height: 1.5;
 }
+.nl-grammar .nl-goal {
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  text-decoration-thickness: .1em;
+}
+.nl-preview:not(:empty) { margin-top: .45rem; line-height: 1.8; white-space: pre-wrap; }

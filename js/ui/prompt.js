@@ -144,7 +144,9 @@ const {
       detailEl.innerHTML = '';
     }
 
+    document.getElementById('context-type')?.remove();
     if (!state.currentItem || !state.currentTask) {
+      choicesEl?.replaceChildren();
       if (activeView) activeView.classList.add('hidden');
       if (emptyView) {
         emptyView.classList.remove('hidden');

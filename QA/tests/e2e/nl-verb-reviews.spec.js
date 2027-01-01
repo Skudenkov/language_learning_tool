@@ -131,12 +131,12 @@ test('NL context counts and schedules available forms, not individual examples',
   const verb = {
     ...nlVerbs.verbs[0],
     examples: [
-      { tense: 'ott', person: 'ik', nl: 'Ik [[kom]] vandaag.' },
-      { tense: 'ott', person: 'ik', nl: 'Ik [[kom]] morgen.' },
-      { tense: 'ott', person: 'jij/u', nl: 'Jij [[komt]] vandaag.' },
-      { tense: 'ott', person: 'wij/jullie/zij', nl: 'Wij [[komen]] morgen.' },
-      { tense: 'ott', person: 'hij/zij/het', nl: 'Hij [[komt]].', hasError: true },
-      { tense: 'ovt', person: 'sg', nl: 'Ik [[kwam]] gisteren.' }
+      { tense: 'ott', person: 'ik', nl: 'Ik [verb:kom] vandaag.' },
+      { tense: 'ott', person: 'ik', nl: 'Ik [verb:kom] morgen.' },
+      { tense: 'ott', person: 'jij/u', nl: 'Jij [verb:komt] vandaag.' },
+      { tense: 'ott', person: 'wij/jullie/zij', nl: 'Wij [verb:komen] morgen.' },
+      { tense: 'ott', person: 'hij/zij/het', nl: 'Hij [verb:komt].', hasError: true },
+      { tense: 'ovt', person: 'sg', nl: 'Ik [verb:kwam] gisteren.' }
     ],
     fsrs: { forms: {
       'ott:jij_u': { recognition: { ...review, due: now - 1 } },
@@ -173,12 +173,12 @@ test('NL context counts and schedules available forms, not individual examples',
 
 test('NL person selection distinguishes fixed subjects and resolves paired pronoun and verb choices', async ({ page, mockBackend }) => {
   const komen = { ...nlVerbs.verbs[0], examples: [
-    { tense: 'ott', person: 'jij/u', nl: 'Jij [[komt]] thuis.' },
-    { tense: 'ovt', person: 'pl', nl: '((Wij)) [[kwamen]] thuis.' },
-    { tense: 'perfectum', person: 'all', nl: '((Ik)) {{ben}} thuis [[gekomen]].' }
+    { tense: 'ott', person: 'jij/u', nl: 'Jij [verb:komt] thuis.' },
+    { tense: 'ovt', person: 'pl', nl: '[pronoun:Wij] [verb:kwamen] thuis.' },
+    { tense: 'perfectum', person: 'all', nl: '[pronoun:Ik] [aux#2:ben] thuis [verb#1:gekomen].' }
   ] };
   const hebben = { id: 'hebben', lemma: 'hebben', forms: { presJij: 'hebt', presU: 'heeft' }, examples: [
-    { tense: 'ott', person: 'jij/u', nl: '((Jij|U)) [[hebt|heeft]] tijd.' }
+    { tense: 'ott', person: 'jij/u', nl: '[pronoun:Jij|U] [verb:hebt|heeft] tijd.' }
   ] };
   await openNlVerbs(page, [komen, hebben]);
   const prompt = page.locator('#prompt-main');
@@ -207,9 +207,9 @@ test('NL easy uses other verbs in the matching form; hard restores spelling dist
     forms: { presIk: 'werk', pastPl: 'werkten', participle: 'gewerkt' },
     distractors: ['werkk', 'werkteh', 'gewerrkt'],
     examples: [
-      { tense: 'ott', person: 'ik', nl: 'Ik [[werk]] thuis.' },
-      { tense: 'ovt', person: 'pl', nl: 'Wij [[werkten]] thuis.' },
-      { tense: 'perfectum', person: 'all', nl: 'Ik {{heb}} thuis [[gewerkt]].' }
+      { tense: 'ott', person: 'ik', nl: 'Ik [verb:werk] thuis.' },
+      { tense: 'ovt', person: 'pl', nl: 'Wij [verb:werkten] thuis.' },
+      { tense: 'perfectum', person: 'all', nl: 'Ik [aux#2:heb] thuis [verb#1:gewerkt].' }
     ]
   };
   const others = [

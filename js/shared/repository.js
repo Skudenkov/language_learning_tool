@@ -61,7 +61,7 @@
       const control=await readAccess('control','прочитать настройки группы');
       check(control?.activeDatasetId || control?.mode==='maintenance','Учебная база ещё не настроена.');
       check(control?.mode==='live','База на обслуживании');
-      check(control.schemaVersion===2 && control.minClientVersion<=2,'Обновите приложение');
+      check(control.schemaVersion===2 && control.minClientVersion<=3,'Обновите приложение');
       this.root='datasets/'+control.activeDatasetId;
       this.user=this.root+'/users/'+this.uid;
       this.learning=this.user+'/learning';
@@ -82,6 +82,13 @@
       return this;
     }
     async request(path,options) {
+      if (options?.method && options.method !== 'GET' &&
+          (path===this.root || path.startsWith(this.root+'/languages/') || path.startsWith(this.user+'/exports/') || path.startsWith(this.user+'/drafts/'))) {
+        const c=await this.api.request('control');
+        check(c?.mode==='live' && c.schemaVersion===2 && this.root==='datasets/'+c.activeDatasetId,
+          'Учебный набор изменился или на обслуживании. Обновите данные.');
+        check(c.minClientVersion===3,'Редактор требует перехода базы на клиент версии 3.');
+      }
       try {return await this.api.request(path,options);}
       catch(e) {
         if(e.expired) this.denied?.();
@@ -90,7 +97,7 @@
           if(!member?.active) this.denied?.();
           else {
             const c=await this.api.request('control');
-            if(c?.mode!=='live' || this.root!=='datasets/'+c.activeDatasetId || c.minClientVersion>2) this.denied?.();
+            if(c?.mode!=='live' || this.root!=='datasets/'+c.activeDatasetId || c.minClientVersion>3) this.denied?.();
           }
         }
         throw e;
@@ -264,7 +271,14 @@
       }
     }
     view(lang,options={}) {
-      const catalog=C.overlay(this.catalog[lang],this.drafts[lang],this.mine[lang]);
+      // Before client 3 the owner's imported lessons were stored as drafts.
+      // Keep that private library usable without exposing it in the catalog.
+      const published=this.catalog[lang];
+      const drafts=Object.fromEntries(Object.entries(this.drafts[lang] || {}).filter(([key,d])=>{
+        if(!d.privatePractice)return options.editor;
+        return !published[d.kind]?.[key];
+      }));
+      const catalog=C.overlay(published,drafts,this.mine[lang]);
       return C.views(catalog,lang,{flags:this.flags[lang],positions:this.positions,progress:this.queue.local[lang],...options});
     }
     // Commit the intent before going online. Only remove the exact confirmed intent.

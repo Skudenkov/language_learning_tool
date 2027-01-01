@@ -37,13 +37,10 @@ describe('NL: действия и роли независимы', () => {
     const source = '[target:{Subject:Wij} en {Subject:zij}]';
     expect(parts(parse(source, { word: '{Subject:wij en zij}!' })).map(p => p.role))
       .toEqual(['Subject', null, 'Subject']);
-    expect(parse('[[kom]]', { vocab: true })[0].type).toBe('target');
-    expect(parse('[[kom]]')[0].type).toBe('verb');
-    expect(clean('(( Jij | U )) [[ hebt | heeft ]] tijd.')).toBe('Jij hebt tijd.');
   });
 
   it('общая форма применяется к каждому варианту независимо от порядка слов', () => {
-    for (const source of ['[verb:Kom] [pronoun:{Subject:jij}|{Subject:je}]?', '[[Kom]] ((jij|je))?']) {
+    for (const source of ['[verb:Kom] [pronoun:{Subject:jij}|{Subject:je}]?']) {
       const phrase = parse(source);
       expect(parts(phrase, 1).map(p => p.text).join('')).toBe('Kom je?');
     }
@@ -62,40 +59,62 @@ describe('NL: диагностика', () => {
 
   it('локализует несогласованные списки и цель', () => {
     expect(() => parse('[pronoun:Jij|U] [verb:a|b|c]')).toThrow(/Позиция 17:.*pronoun.*2.*verb.*3/);
-    expect(() => parse('Ik [target:loop].', { word: 'werk' })).toThrow(/Позиция 4:.*target.*word/);
+    expect(() => parse('[target:ik]', { rolesOnly: true })).toThrow(/только роли/);
   });
 
-  it('повреждённая роль отключает цвет поля, не уничтожая действие', () => {
-    const phrase = read('{Subject:Ik} [aux:{Unknown:heb}].');
-    expect(html(parts(phrase))).toBe('Ik heb.');
-    expect(phrase[2].type).toBe('aux');
-    expect(clean('[aux:{IrregularVerb:heb]')).toBe('heb');
-    expect(clean('{Subject:Onze {Subject:leraar}}')).toBe('Onze leraar');
-    expect(read('[pronoun:Jij|U] [verb:a|b|c]')).toBeNull();
-    expect(read('[verb:werk')).toBeNull();
+  it.each(['[[kom]]', '{{heb}}', '((Ik))', '{HebbenZijn:heb}', '[target#1:a]', '[verb#0:x]',
+    '[verb#01:a] [verb#1:b]', '[verb#1:a] [verb#3:b]', '[verb:a] [aux#2:b]',
+    '[pronoun#1:Ik]', '[verb#1:a] [aux#1:b]', '[aux#1:a] [verb#2:b]',
+    '[verb#1:a|b] [aux#2:x|y|z]', '[target#1:a|b] [target#2:c]'])('NL-2 отклоняет %s', source => {
+    expect(() => parse(source)).toThrow(/Позиция/);
+    expect(read(source)).toBeNull();
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('проверяет версию, принадлежность значений и полноту описи', () => {
+    const { parseRecord } = context.window.NlMarkup;
+    const record = { text: '[target#1:boek] [target#2:broer]' };
+    expect(() => parseRecord(record)).toThrow(/NL-2/);
+    record.markup = 'NL-2';
+    expect(() => parseRecord(record)).toThrow(/targets/);
+    record.targets = [1,2].map(group => ({group, entryRef:'L'+group, senseRef:'S'+group}));
+    const check = () => parseRecord(record, 'text', {hasSense:(l,s) => l[1] === s[1]});
+    expect(check()).toHaveLength(3);
+    record.targets[1].senseRef = 'S1';
+    expect(check).toThrow(/senseRef/);
   });
 });
 
-it('allows consecutive literal closing parentheses outside a legacy pronoun', () => {
-  expect(clean('Ik (met Tom (en Ben)) kom.')).toBe('Ik (met Tom (en Ben)) kom.');
-  expect(clean('((Jij|U)) [[gaat]] (met hen (en mij)).')).toBe('Jij gaat (met hen (en mij)).');
-  expect(clean('[pronoun:{Subject:Jij|{Subject:U}] [verb:hebt|heeft].')).toBe('Jij hebt.');
+it('собирает разрывную и независимую цели без изменения исходного текста', () => {
+  const segments = parse('[verb#1:{IrregularVerb:Doe}] {Subject:jij} [target#2:het licht] in de keuken [verb#1:{IrregularVerb:aan}]?');
+  const mask = (...groups) => context.window.NlMarkup.exercise(segments, 0, groups);
+  expect(mask(1).maskedText).toBe('______ jij het licht in de keuken ______?');
+  expect(mask(2).maskedText).toBe('Doe jij ______ in de keuken aan?');
+  expect(mask(1,2).maskedText).toBe('______ jij ______ in de keuken ______?');
+  expect(mask().groups.get(1).answer).toBe('Doe … aan');
+  expect(mask().groups.get(2).fragments).toEqual(['het licht']);
+  expect(() => mask(3)).toThrow(/нет цели/);
+});
+
+it('выбирает общий индекс до сборки групп', () => {
+  const segments = parse('[pronoun:{Subject:Ik}|{Subject:Wij}] [aux#2:{IrregularVerb:heb}|{IrregularVerb:hebben}] een brief [verb#1:{IrregularVerb:geschreven}].');
+  for (const [i,text] of ['Ik heb','Wij hebben'].entries()) {
+    const view = context.window.NlMarkup.exercise(segments,i,[2]);
+    expect(view.plainText).toBe(text+' een brief geschreven.');
+    expect(view.maskedText).toBe(text.split(' ')[0]+' ______ een brief geschreven.');
+    expect(view.groups.get(1).answer).toBe('geschreven');
+  }
 });
 
 describe('NL: палитра не меняет исходный текст и структуру упражнений', () => {
   const { displayParts, verbFormatter } = context.window.NlMarkup;
   const display = source => displayParts(parts(parse(source)));
 
-  it('выделяет отдельные маркеры времени без учёта регистра, но не части слов', () => {
-    const source = 'Vroeger, EERST! Toen, tijdens, TerWIjl — toenemen en eersteklas. ’s Avonds om 9 uur.';
-    const output = display(source);
-    expect(output.map(p => p.text).join('')).toBe(source);
-    expect(output.filter(p => p.role === 'Time').map(p => p.text)).toEqual([
-      'Vroeger', 'EERST', 'Toen', 'tijdens', 'TerWIjl', '’s Avonds', 'om 9 uur'
-    ]);
-    expect(display('{Subject:Zijn eerste les}')[0].role).toBe('Subject');
-    expect(html(displayParts(parts(read('{Typo:Ik} werk vandaag.'))))).toBe('Ik werk vandaag.');
+  it('выделяет только явное время и учитывает контекст was', () => {
+    expect(html(display('morgen {Time:in de toekomst}'))).toBe('morgen <span class="nl-Time">in de toekomst</span>');
+    expect(display('{Subject:Zijn ouders} {IrregularVerb:zijn} thuis.').map(p=>p.role))
+      .toEqual(['Subject',null,'HebbenZijn',null]);
+    expect(display('{IrregularVerb:was} de pannen {IrregularVerb:af}')[0].role).toBe('IrregularVerb');
   });
 
   it('распознаёт hebben и zijn только в глагольной роли', () => {

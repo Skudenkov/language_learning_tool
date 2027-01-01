@@ -24,7 +24,7 @@ test.describe('negative and regression scenarios', () => {
     await expect(status).toContainText('Ошибка импорта');
     const before = await page.locator('#table-body').innerText();
     await page.setInputFiles('#file-import', { name: 'broken.csv', mimeType: 'text/csv', buffer: Buffer.from('not,a,valid\n') });
-    await expect(status).toContainText('CSV пуст');
+    await expect(status).toContainText('Нужен JSON нового формата');
     await expect(page.locator('#table-body')).toHaveText(before, { useInnerText: true });
   });
 

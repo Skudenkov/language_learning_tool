@@ -324,7 +324,7 @@ async function operate(command,opt,m,file) {
   check(command==='activate' && ready && control.data?.mode==='maintenance','Нужны ready и maintenance');
   const prior=(await request(log)).data;
   check(prior?.hash===verified.hash && prior.previous?.activeDatasetId===control.data.activeDatasetId,'Изменился исходный набор');
-  await request('control',{activeDatasetId:m.datasetId,mode:'live',schemaVersion:2,minClientVersion:2,switchedAt:Date.now()},control.etag);
+  await request('control',{activeDatasetId:m.datasetId,mode:'live',schemaVersion:2,minClientVersion:3,switchedAt:Date.now()},control.etag);
 }
 async function main() {
   const {positionals:[cmd],values:opt}=parseArgs({allowPositionals:true,options:{

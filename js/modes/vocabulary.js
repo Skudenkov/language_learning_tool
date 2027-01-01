@@ -7,11 +7,37 @@ const {
   handleInputAnswer,
   renderVocabularyPrompt
 } = (() => {
-  function getFilteredCards(nowMs = Date.now(), track = getFsrsTrackForMode(state.mode), category = state.category) {
-    const vocab = state.lang !== 'nl' ? [...getActiveVocab()] : getActiveVocab().filter(card => {
+  function getFilteredCards(nowMs = Date.now(), track = getFsrsTrackForMode(state.mode), category = state.category, chooseExample = false) {
+    let vocab = state.lang !== 'nl' ? [...getActiveVocab()] : getActiveVocab().filter(card => {
       const { text, example } = readNlCard(card);
       return text && (state.mode !== 'context' || example);
     });
+    if (state.mode === 'context' && ['nl','en'].includes(state.lang)) {
+      // Rotate through all examples for one sense without creating extra
+      // schedules, exam entries or attempts for that sense.
+      const forms=vocab.flatMap(contextCards).filter(card=>readNlCard(card).context);
+      const pools=new Map();
+      for(const row of forms){
+        const {key}=readNlCard(row).context;
+        if(!pools.has(key))pools.set(key,[]);
+        pools.get(key).push(row);
+      }
+      const choices=forms.filter(row=>{
+        const form=readNlCard(row).context;
+        return contextAlternatives(row,form,pools.get(form.key)).length;
+      });
+      // If no choice exercise can be formed, allow typing, never show
+      // the correct answer as the only option.
+      vocab=choices.length ? choices : forms;
+      if(chooseExample)vocab=shuffleArray(vocab);
+    } else if (state.mode === 'context') {
+      vocab = vocab.filter(card => maskVocabExample(card.example,card.word).length);
+    }
+    if(state.mode==='context'){
+      const bySense=new Map();
+      for(const row of vocab)if(!bySense.has(row.senseId || row.id))bySense.set(row.senseId || row.id,row);
+      vocab=[...bySense.values()];
+    }
     if(track==='spelling') {
       const seen=new Set();
       for(let i=vocab.length-1;i>=0;i--) {
@@ -21,6 +47,7 @@ const {
       }
     }
     if(state.exam)return [...vocab];
+    if (category === 'Вне курса' && state.lang === 'nl') return vocab.filter(c=>c.outsideCourse);
     if (category === 'К повтору сейчас') {
       return vocab.filter((c) => isCardDue(c, nowMs, track));
     }
@@ -38,8 +65,7 @@ const {
   function buildVocabQueue() {
     const now = Date.now();
     const track = getFsrsTrackForMode(state.mode);
-    const pool = getFilteredCards(now, track);
-
+    const pool = getFilteredCards(now, track, state.category, true);
     if(state.exam)return shuffleArray(pool);
     if (state.practiceAhead) {
       return pool
@@ -68,13 +94,22 @@ const {
   // Backend refreshes replace the cards. Keep derived views off those
   // objects so neither serialization nor FSRS updates can write them back.
   const nlCardViews = new WeakMap();
+  const contextViews=new WeakMap();
+  function contextCards(card) {
+    if(!card.contextExamples?.length)return [card];
+    if(!contextViews.has(card))contextViews.set(card,card.contextExamples.map(ex=>({
+      ...card,example:ex.text || ex.nl,exampleRu:ex.ru,activeGroup:ex.activeGroup,exampleForm:ex.form
+    })));
+    return contextViews.get(card);
+  }
   function readNlCard(card) {
     if (!nlCardViews.has(card)) {
       const parts = NlMarkup.displayParts(NlMarkup.parts(NlMarkup.read(card.word) || []));
+      const example = NlMarkup.read(card.example);
+      const text = parts.map(p => p.text).join('');
       nlCardViews.set(card, {
-        text: parts.map(p => p.text).join(''),
-        parts,
-        example: NlMarkup.read(card.example, { vocab: true, word: card.word })
+        text, parts, example,
+        context: example && contextForm(card, example, text)
       });
     }
     return nlCardViews.get(card);
@@ -88,6 +123,19 @@ const {
       return { kind: 'input', card, mode, expectedText: word, speechText: card.word };
     }
 
+    if ((nl || state.lang==='en') && mode === 'context') {
+      const {example, context} = readNlCard(card);
+      if (!context) return null;
+      const alternatives = contextAlternatives(card, context, shuffleArray(getActiveVocab().flatMap(contextCards)));
+
+      return {
+        kind:'choices', card, speechText:nl ? card.example : context.plainText, exampleRu:card.exampleRu || card.ru,
+        correctText:context.answer, fragments:context.fragments,
+        options:shuffleArray([context.answer,...alternatives]).map(text=>({text})),
+        maskedParts:NlMarkup.displayParts(context.masked),
+        fullParts:NlMarkup.displayParts(NlMarkup.parts(example))
+      };
+    }
     const others = getFilteredCards().filter(c => c.id !== card.id && wordOf(c) !== word && c.ru !== card.ru && (!nl || wordOf(c)));
     const choices = shuffleArray([card, ...shuffleArray(others).slice(0, 3)]);
     const task = {
@@ -95,12 +143,12 @@ const {
       correctText: mode === 'en-ru' ? card.ru : word,
       options: choices.map(c => ({
         text: mode === 'en-ru' ? c.ru : wordOf(c),
-        parts: nl && mode === 'context' ? readNlCard(c).parts : null
+        parts: null
       }))
     };
     if (mode === 'context') {
-      const masked = maskVocabExample(card.example, word, nl ? readNlCard(card).example : null);
-      task.maskedParts = nl ? NlMarkup.displayParts(masked) : masked;
+      const masked = maskVocabExample(card.example, word);
+      task.maskedParts = masked;
       task.exampleRu = card.exampleRu || card.ru;
       task.speechText = card.example || card.word;
     }
@@ -112,11 +160,14 @@ const {
 
 
     const card = state.currentItem;
-    const isCorrect = normalizeAnswer(chosenOption) === normalizeAnswer(state.currentTask.correctText);
+    const isCorrect = Array.isArray(chosenOption) ? checkFragments(chosenOption, state.currentTask.fragments)
+      : normalizeAnswer(chosenOption) === normalizeAnswer(state.currentTask.correctText);
     state.lastAnswerCorrect = isCorrect;
 
     if(!await gradeSingle(card,isCorrect))return;
     state.answered=true;
+    document.getElementById('context-type')?.remove();
+    revealContext();
 
     document.querySelectorAll('#choices-container button').forEach((btn) => {
       btn.disabled = true;
@@ -164,6 +215,7 @@ const {
 
     if(!await gradeSingle(card,isCorrect))return;
     state.answered=true;
+    document.getElementById('context-type')?.remove();
 
     inputEl.disabled = true;
     const statusEl = document.getElementById('status-banner');
@@ -211,14 +263,14 @@ const {
         if (subEl) subEl.innerHTML = NlMarkup.html(NlMarkup.displayParts(NlMarkup.parts(view.example || [])));
       } else {
         if (mainEl) mainEl.textContent = card.word;
-        if (subEl) subEl.textContent = card.example || '';
+        if (subEl) subEl.textContent = state.lang==='en' ? NlMarkup.clean(card.example) : card.example || '';
       }
       if(card.cue && subEl)subEl.append(' · '+card.cue);
     } else if (state.mode === 'ru-en') {
       if (mainEl) mainEl.textContent = card.ru;
       if (subEl) subEl.textContent = card.exampleRu || '';
     } else if (state.mode === 'context') {
-      if (mainEl) mainEl.innerHTML = NlMarkup.html(state.currentTask.maskedParts);
+      if (mainEl) mainEl.innerHTML = NlMarkup.html(state.answered && state.currentTask.fullParts || state.currentTask.maskedParts);
       if (subEl) subEl.textContent = state.currentTask.exampleRu || card.ru;
     } else if (state.mode === 'listen-write') {
       if (mainEl) mainEl.textContent = plainTerm(card.word);
@@ -243,6 +295,7 @@ const {
         btn.addEventListener('click', () => handleChoiceAnswer(text, btn));
         choicesEl.appendChild(btn);
       });
+      offerFragmentInput(choicesEl, state.currentTask.fragments, handleChoiceAnswer);
     } else if (state.currentTask.kind === 'input' && inputWrap) {
       inputWrap.classList.remove('hidden');
       inputWrap.classList.add('flex');
@@ -267,3 +320,9 @@ const {
     renderVocabularyPrompt
   };
 })();
+
+function revealContext() {
+  const task = state.currentTask;
+  if (task?.fullParts) document.getElementById('prompt-main').innerHTML = NlMarkup.html(task.fullParts);
+  document.querySelectorAll('#choices-container input').forEach(input => input.disabled = true);
+}

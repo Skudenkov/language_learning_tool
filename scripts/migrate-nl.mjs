@@ -12,7 +12,7 @@ const browser = vm.createContext({ window: {} });
 for (const name of ['nl-markup.js', 'sentence-grammar-nl.js']) {
   vm.runInContext(readFileSync(new URL('../js/shared/' + name, import.meta.url), 'utf8'), browser, { filename: name });
 }
-const { parse } = browser.window.NlMarkup;
+import { parse } from './nl1-parser.mjs';
 const version = value => createHash('sha256').update(value).digest('hex');
 const sources = ['Nl_vocab_trainer', 'Irregular_verbs_nl', 'Sentence_tasks_nl'];
 const done = ['размечено', 'проверено без выделения'];

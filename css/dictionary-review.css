@@ -26,3 +26,25 @@
   .review-table :is(th,td) { padding:.35rem; font-size:.78rem; }
   .review-card { padding:.55rem; }
 }
+.record-section { border:1px solid var(--border-subtle); border-radius:12px; padding:.7rem; font-size:.85rem; min-width:0; }
+.record-section summary { cursor:pointer; font-weight:600; overflow-wrap:anywhere; }
+.record-fields { display:grid; gap:.65rem; margin-top:.7rem; }
+.record-fields label { display:grid; gap:.25rem; min-width:0; }
+.record-fields :is(input,textarea,select) { width:100%; min-width:0; }
+.workbench { color:var(--text-main); padding:1rem; font:14px/1.45 system-ui,sans-serif; }
+.workbench [hidden],#btn-save-draft[hidden],#inbox[hidden] { display:none!important; }
+.wb-tools { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; margin-bottom:.85rem; }
+.wb-tools h2 { font-size:1.35rem; margin:0 1rem 0 0; }
+.workbench :is(button,input,select,textarea),#btn-work-mine,#inbox { padding:.48rem .7rem; border-radius:.7rem; border:1px solid var(--border-subtle); color:inherit; background:var(--bg-card); max-width:100%; }
+.workbench button,#btn-work-mine,#inbox,.wb-settings summary { cursor:pointer; }
+.workbench .is-active { background:var(--accent); color:white; }
+.wb-scroll { overflow:auto; max-height:65vh; border:1px solid var(--border-subtle); border-radius:1rem; }
+.wb-table { background:var(--bg-card); border-collapse:collapse; width:100%; text-align:left; font-size:.86rem; }
+.wb-table>thead { position:sticky; top:0; z-index:1; background:var(--bg-soft); }
+.wb-table>tbody>tr>td,.wb-table>thead>tr>th { vertical-align:top; border-bottom:1px solid var(--border-subtle); min-width:9rem; padding:.7rem; white-space:pre-line; overflow-wrap:anywhere; }
+.wb-table .review-card { min-width:17rem; margin:0; }
+.wb-table .review-card[open] { width:min(38rem,75vw); }
+.workbench .review-table { min-width:0; }
+#edit-modal.hidden,#meta-edit-modal.hidden { display:none!important; }
+#edit-modal:not(.hidden),#meta-edit-modal:not(.hidden) { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:50; }
+#edit-modal>.card-surface { width:min(56rem,94vw); overflow:auto; max-height:92vh; padding:1.4rem; }

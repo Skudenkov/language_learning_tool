@@ -1,8 +1,9 @@
+import {inlineWork} from './fixtures.js';
 import {seed,openApp} from './fixtures.js';
 import { readFile } from 'node:fs/promises';
 import { test, expect, nlVerbs } from './fixtures.js';
 
-test('manual examples: preserve tense, clean speech, export the edited records as JSON', async ({ page, mockBackend }) => {
+test('manual examples: preserve tense, clean speech, retain edited records', async ({ page, mockBackend }) => {
   await page.addInitScript(() => {
     speechSynthesis.speak = utterance => { window.spoken = [utterance.text, utterance.lang]; };
   });
@@ -16,12 +17,7 @@ test('manual examples: preserve tense, clean speech, export the edited records a
   await expect(audio).toHaveCount(2);
   await audio.last().click();
   expect(await page.evaluate(() => window.spoken)).toEqual(['They went away.', expect.stringMatching(/^en-/)]);
-  const pending = page.waitForEvent('download');
-  await page.locator('#btn-export-json').click();
-  const download = await pending;
-  expect(download.suggestedFilename()).toBe('Irregular_verbs_en.json');
-  const data = JSON.parse(await readFile(await download.path(), 'utf8'));
-  expect(data.node).toBe('Irregular_verbs_en');
+  const data=await page.evaluate(()=>({verbs:state.data['irr-en']}));
   expect(data.verbs[0].examples).toMatchObject([
     { tense: 'present', nl: 'I [[go]] home.', ru: 'Я иду домой.' },
     { nl: 'They {{went}} away.', ru: 'Они ушли.' }
@@ -101,16 +97,16 @@ test('fixed project; failed refresh preserves loaded words',async({page,mockBack
   await expect(page.locator('#table-body')).toContainText('apple');
 });
 
-test('CSV round trip keeps EN verb forms, translated examples and review data', async ({ page, mockBackend }) => {
+test('JSON round trip keeps EN verb forms, translated examples and review data', async ({ page, mockBackend }) => {
   await openApp(page,'/Dictionary%20app.html');
   await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
   await page.locator('[data-tab=irr-en]').click();
   const pending = page.waitForEvent('download');
-  await page.locator('#btn-export-csv').click();
-  const csv = await pending;
-  expect(await readFile(await csv.path(),'utf8')).not.toMatch(/flagged|fsrs/i);
-  await page.setInputFiles('#file-import', { name: csv.suggestedFilename(), mimeType: 'text/csv', buffer: await readFile(await csv.path()) });
-  await expect(page.locator('#import-status')).toContainText('Импортировано записей');
+  await page.locator('#btn-export-json').click();
+  const file=await pending,buffer=await readFile(await file.path());
+  expect(JSON.stringify(JSON.parse(buffer).entries)).not.toMatch(/flagged|fsrs/i);
+  await page.setInputFiles('#file-import',{name:file.suggestedFilename(),mimeType:'application/json',buffer});
+  await expect(page.locator('#import-status')).toContainText('Пропущено: 1');
   await expect(page.locator('#table-body')).toContainText('went');
   await expect(page.locator('#table-body')).toContainText('Я иду домой.');
   await page.locator('[data-action=edit]').first().click();
@@ -125,7 +121,7 @@ test('per-form FSRS: read-only, save only the draft with no metrics',async({page
   await page.locator('[data-action=edit]').first().click();
   await expect(page.locator('[data-fsrs-form]')).toHaveCount(0);
   await page.locator('#f-ru').fill('двигаться');
-  await page.locator('#edit-form [type=submit]').click();
+  await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
   const writes=mockBackend.requests.filter(r=>r.method!=='GET');
   expect(writes).toHaveLength(1);
@@ -140,7 +136,7 @@ test('sentence draft survives reload; stale version preserves the editor',async(
   await page.locator('[data-tab=sentences-nl]').click();
   await page.locator('[data-action=edit]').click();
   await page.locator('#f-build-prompt').fill('Мы идём.');
-  await page.locator('#edit-form [type=submit]').click();
+  await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
   await openApp(page);
   await page.locator('[data-tab=sentences-nl]').click();
@@ -149,7 +145,7 @@ test('sentence draft survives reload; stale version preserves the editor',async(
   mockBackend.dataset.users.learner.drafts.nl.T_test.version++;
   await page.locator('#f-build-prompt').fill('Своя версия');
   const dialog=page.waitForEvent('dialog').then(async d=>{const message=d.message();await d.dismiss();return message;});
-  await page.locator('#edit-form [type=submit]').click();
+  await page.locator('#btn-save-draft').click();
   expect(await dialog).toContain('Конфликт');
   await expect(page.locator('#f-build-prompt')).toHaveValue('Своя версия');
 });
@@ -216,9 +212,8 @@ test('new NL verb: modal fills derived forms and saves only nonempty examples', 
   await page.locator('[data-slot-nl]').first().fill('Ik [verb:loop].');
   await page.locator('[data-slot-ru]').first().fill('Я иду.');
   await page.locator('#edit-form button[type=submit]').click();
-  const pending = page.waitForEvent('download');
-  await page.locator('#btn-export-json').click();
-  const data = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  const data=await page.evaluate(()=>({verbs:state.data['irr-nl']}));
   expect(data.verbs.find(v => v.lemma === 'lopen')).toMatchObject({
     auxiliary: ['hebben', 'zijn'], forms: { presU: 'loopt', presHij: 'loopt', presWij: 'lopen', presZijPl: 'lopen' },
     examples: [{ tense: 'ott', nl: 'Ik [verb:loop].', ru: 'Я иду.' }]
@@ -250,59 +245,7 @@ test('verb table: legacy aliases, no active filter results, palette changes from
   await expect(page.locator('html')).toHaveClass(/nl-grammar/);
 });
 
-test('file read failure is reported without replacing data; a second import succeeds', async ({ page, mockBackend }) => {
-  await openApp(page,'/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
-  await page.locator('[data-tab=en-ru]').click();
-  await page.evaluate(() => {
-    const read = FileReader.prototype.readAsText;
-    FileReader.prototype.readAsText = function () {
-      FileReader.prototype.readAsText = read;
-      this.dispatchEvent(new ProgressEvent('error'));
-    };
-  });
-  const file = { name: 'words.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ custom: { word: 'dry', ru: 'сухой' } })) };
-  await page.setInputFiles('#file-import', file);
-  await expect(page.locator('#import-status')).toContainText('не удалось прочитать файл');
-  await expect(page.locator('#table-body')).toContainText('apple');
-  await page.setInputFiles('#file-import', file);
-  await expect(page.locator('#table-body')).toContainText('сухой');
-  await expect(page.locator('#table-body')).toContainText('apple');
-});
-
-test('append accepts a single record, rejects an incomplete translation and mismatched language', async ({ page, mockBackend }) => {
-  await openApp(page,'/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
-  await page.locator('[data-tab=irr-en]').click();
-  const append = data => page.setInputFiles('#file-append-json', { name: 'one.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
-  await append({ forms: { v1: 'give' }, ru: 'давать' });
-  await expect(page.locator('#table-body')).toContainText('давать');
-  await append({ lemma: 'take', ru: ' ' });
-  await expect(page.locator('#import-status')).toContainText('проверьте поля');
-  await append({ lang: 'nl', verbs: [] });
-  await expect(page.locator('#import-status')).toContainText('не соответствует');
-  await expect(page.locator('#table-body [data-action=edit]')).toHaveCount(2);
-});
-
-test('legacy NL CSV derives missing plural; malformed JSON column does not replace the import', async ({ page, mockBackend }) => {
-  await openApp(page,'/Dictionary%20app.html');
-  await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
-  await page.locator('[data-tab=irr-nl]').click();
-  const csv = text => page.setInputFiles('#file-import', { name: 'legacy.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
-  await csv('lemma,ru,presIk,presJij,auxiliary,lesson\nwerken,работать,werk,werkt,hebben,1 Mond (2.1)\nlopen,ходить,,,zijn,1 Mond (2.1)');
-  await expect(page.locator('#import-status')).toContainText('Импортировано');
-  await csv('lemma,ru,examplesJson\ntesten,проверять,{bad');
-  await expect(page.locator('#import-status')).toContainText('examplesJson');
-  const pending = page.waitForEvent('download');
-  await page.locator('#btn-export-json').click();
-  const data = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
-  expect(data.verbs.slice(-2)).toMatchObject([
-    { lemma: 'werken', forms: { presU: 'werkt', presHij: 'werkt', presWij: 'werken', presZijPl: 'werken' } },
-    { lemma: 'lopen', forms: { presWij: 'lopen' } }
-  ]);
-});
-
-test('bulk topic rename updates matching lessons only; grammar fields survive export', async ({ page, mockBackend }) => {
+test('bulk topic rename updates matching lessons only; grammar fields survive editing', async ({ page, mockBackend }) => {
   const task = { prompt: 'Я дома.', answers: ['Ik ben thuis.'], hint: '' };
   const lessons = ['A', 'A', 'B'].map(topic => ({ source: '1 Mond (2.1)', topic, build: task, write: task, flagged: false }));
   seed(page,'Sentence_tasks_nl',lessons);
@@ -318,13 +261,12 @@ test('bulk topic rename updates matching lessons only; grammar fields survive ex
   await page.locator('#f-build-order').fill('S + V');
   await page.locator('#f-build-instruction').fill('Начни с Ik');
   await page.locator('#edit-form button[type=submit]').click();
-  const pending = page.waitForEvent('download');
-  await page.locator('#btn-export-json').click();
-  const result = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  const result=await page.evaluate(()=>state.data['sentences-nl']);
   expect(result.map(l => l.topic)).toEqual(['Дом', 'Дом', 'B']);
   expect(result[0].build).toMatchObject({ grammar: ['OTT', ['zijn', 'ben'], 'S + V'], instruction: 'Начни с Ik' });
   expect(result[1].build).toEqual(task);
-  await page.getByText('Мои заявки и черновики',{exact:true}).click();
+  await inlineWork(page,'mine','Отправленные');
   await page.locator('#my-items summary').first().click();
   const card=page.locator('#my-items details[open]');
   await expect(card).toContainText('Сборка · Задание');
@@ -339,12 +281,12 @@ test('Карточка глагола NL: формы, выделение про�
   await page.locator('#table-body [data-action=edit]').first().click();
   await page.locator('[data-slot-nl]').first().fill('{Subject:Ik} [verb:{IrregularVerb:kom}] morgen.');
   await page.locator('#edit-form button[type=submit]').click();
-  await page.getByText('Мои заявки и черновики',{exact:true}).click();
+  await inlineWork(page,'mine','Отправленные');
   await page.locator('#my-items summary').click();
   const card=page.locator('#my-items details[open]');
   await expect(card).toContainText('kwamen');
   await expect(card).toContainText('Я прихожу сегодня.');
-  await expect(card.locator('.review-change td:last-child mark .nl-IrregularVerb')).toHaveText('kom');
+  await expect(card.locator('.review-change td:last-child .nl-goal .nl-IrregularVerb')).toHaveText('kom');
   await expect(card).not.toContainText(/IrregularVerb:|sentenceId|lemmaFormId|\[object Object\]/);
 });
 
@@ -395,4 +337,40 @@ test('untrusted cached connection never receives the account token',async({page,
   await page.locator('#btn-pull-all').click();
   expect(leaks).toHaveLength(0);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dict_table_utility_v2')))).not.toHaveProperty('password');
+});
+
+test('Full pencil edits sibling senses, forms and a linked task without reallocating IDs',async({page,mockBackend})=>{
+  const c=mockBackend.dataset.languages.nl.catalog;
+  const lex=c.lexemes.w1;
+  const sid=Object.keys(lex.senses)[0];
+  lex.senses[sid].ru=['яблоко','плод'];
+  lex.senses.S2={ru:['дерево'],lessonId:'M21_01'};
+  lex.forms.F2={text:'appels',senseId:sid};
+  lex.grammar.slots={plural:['F2']};
+  lex.examples.X2={sentenceId:'N2',senseId:'S2',order:0};
+  c.sentences.N2={markup:'NL-2',text:'[target:appel] groeit.',ru:'Растёт.',state:'active',version:4,authorUid:'other'};
+  c.tasks={T2:{markup:'NL-2',topic:'Сад',lessonId:'basic',order:1,state:'active',version:3,authorUid:'other',
+    stages:{build:{prompt:'Задание',answers:['Ik zie een appel.'],links:[{lexemeId:'w1',senseId:'S2'}]}}}};
+  await openApp(page,'/Dictionary%20app.html','teacher');
+  await page.locator('[data-tab=nl-ru]').click();
+  await page.locator('#table-body tr').filter({hasText:'плод'}).locator('[data-action=edit]').click();
+  const modal=page.locator('#edit-modal');
+  await expect(modal.locator('#f-ru')).toHaveValue('яблоко\nплод');
+  await modal.getByText('Формы и варианты',{exact:true}).click();
+  await modal.getByLabel('plural · 1').fill('appelen');
+  await modal.getByText('Значение · дерево',{exact:true}).click();
+  await modal.locator('details[open] textarea').first().fill('дерево\nяблоня');
+  await modal.getByText(/Пример 1 · appel/).click();
+  await modal.getByLabel('Перевод фразы').fill('Яблоня растёт.');
+  await modal.getByText('Связанное задание · Сад').click();
+  await modal.getByText('Сборка',{exact:true}).click();
+  await modal.getByLabel('Задание',{exact:true}).fill('Что ты видишь?');
+  await modal.locator('[type=submit]').click();
+  await expect(modal).toBeHidden();
+  expect(c.lexemes.w1.senses.S2.ru).toEqual(['дерево','яблоня']);
+  expect(c.lexemes.w1.senses[sid].ru).toEqual(['яблоко','плод']);
+  expect(c.lexemes.w1.forms.F2.text).toBe('appelen');
+  expect(c.sentences.N2).toMatchObject({version:5,ru:'Яблоня растёт.',authorUid:'other'});
+  expect(c.tasks.T2.stages.build.prompt).toBe('Что ты видишь?');
+  expect(Object.values(c.changes)[0].resultVersions).toEqual({lexemes:{w1:2},sentences:{N2:5},tasks:{T2:4}});
 });
