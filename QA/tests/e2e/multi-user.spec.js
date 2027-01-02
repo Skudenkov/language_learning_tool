@@ -83,10 +83,12 @@ test('MU-06/09: author draft → moderation → published EN without personal fi
   await page.locator('#f-ru').fill('сад');
   await page.locator('#edit-form [type=submit]').click();
   await inlineWork(page,'mine','Отправленные');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#my-items summary').first().click();
   await expect(page.locator('#my-items summary')).toContainText('На проверке');
   await openApp(page,'/Dictionary%20app.html','teacher');
   await inlineWork(page,'review');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#inbox-items summary').click();
   await page.getByText('Одобрить',{exact:true}).click();
   await expect(page.locator('#inbox-count')).toHaveText('0');
@@ -264,10 +266,12 @@ test('Сравнение публикации, комментарий и исп�
   await save.click();
   const mine=page.locator('#my-items');
   await inlineWork(page,'mine','Отправленные');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await mine.locator('summary').click();
   await expect(mine.locator('summary')).toContainText('На проверке');
   await openApp(page,url,'teacher');
   await inlineWork(page,'review');
+  await page.locator('#work-head [role=tablist] button').first().click();
   const inbox=page.locator('#inbox-items');
   await inbox.locator('summary').click();
   await expect(inbox.locator('summary')).toContainText('Изменение');
@@ -281,6 +285,7 @@ test('Сравнение публикации, комментарий и исп�
   await openApp(page,url);
   await page.locator('[data-tab=fr-ru]').click();
   await inlineWork(page,'mine','История');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await mine.locator('summary').click();
   await expect(mine).toContainText('Добавьте основной перевод');
   await mine.getByText('Исправить',{exact:true}).click();
@@ -288,6 +293,7 @@ test('Сравнение публикации, комментарий и исп�
   await page.locator('#f-ru').fill('яблоко, яблочко');
   await save.click();
   await page.getByText('Отправленные',{exact:true}).click();
+  await page.locator('#work-head [role=tablist] button').first().click();
   await expect(mine.locator('summary').first()).toContainText('На проверке');
   expect(Object.values(mockBackend.dataset.languages.en.submissions.learner).map(s=>s.status)).toEqual(['changes','pending']);
 });
@@ -301,10 +307,12 @@ test('Модератор выбирает дубль по слову и пере
   await page.locator('#f-ru').fill('яблоко');
   await page.locator('#edit-form [type=submit]').click();
   await inlineWork(page,'mine','Отправленные');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#my-items summary').click();
   await expect(page.locator('#my-items summary')).toContainText('На проверке');
   await openApp(page,url,'teacher');
   await inlineWork(page,'review');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#inbox-items summary').click();
   await page.getByText('Дубль',{exact:true}).click();
   const dialog=page.locator('.review-dialog');
@@ -389,6 +397,7 @@ test('moderator corrects a proposal in place; original snapshot and authorship s
   const snapshot=structuredClone(entry.proposed);
   await openApp(page,url,'teacher');
   await inlineWork(page,'review');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#inbox-items summary').click();
   await page.getByText('✎ Исправить и опубликовать').click();
   await expect(page.locator('#f-ru')).toHaveValue('камень!');
@@ -419,6 +428,7 @@ test('Workbench switches in place between Опубликованные, Попо
   await expect(page).toHaveURL('/Dictionary%20app.html?mode=contribute');
   await expect(page.locator('#published-panel')).toBeHidden();
   await expect(page.locator('#work-head')).toBeVisible();
+  await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#work-head').getByPlaceholder('Поиск').fill('StOne');
   await expect(page.locator('#my-items summary')).toHaveCount(1);
   await page.locator('#btn-work-mine').click();
@@ -431,6 +441,7 @@ test('Workbench switches in place between Опубликованные, Попо
   await expect(page.locator('#edit-modal')).toBeHidden();
   await expect(page.locator('#work-head').getByPlaceholder('Поиск')).toHaveValue('StOne');
   await page.locator('#work-head').getByText('Отправленные',{exact:true}).click();
+  await page.locator('#work-head [role=tablist] button').first().click();
   await expect(page.locator('#my-items summary')).toContainText('камешек');
   await page.reload();
   await expect(page.locator('#auth-form')).toBeVisible();
@@ -482,6 +493,7 @@ test('Contribute drafts expose Отправить на ревью for ready filt
   const work=page.locator('#dictionary-main');
   await expect(work.locator('header.card-surface #work-head')).toBeVisible();
   await expect(work.locator('section.card-surface#work-inline')).toBeVisible();
+  await work.locator('#work-head [role=tablist] button').first().click();
   await expect(work.getByRole('button',{name:'Отправить на ревью (2)'})).toBeEnabled();
   await work.locator('#work-head').getByPlaceholder('Поиск по слову, переводу, формам или примеру...',{exact:true}).fill('stone');
   const send=work.getByRole('button',{name:'Отправить на ревью (1)'});
@@ -495,6 +507,7 @@ test('Contribute drafts expose Отправить на ревью for ready filt
   await work.locator('#my-items').getByRole('button',{name:'Отправить на ревью',exact:true}).click();
   await expect(work.getByRole('button',{name:'Отправить на ревью (0)'})).toBeDisabled();
   await work.locator('#work-head').getByRole('button',{name:'Отправленные',exact:true}).click();
+  await work.locator('#work-head [role=tablist] button').first().click();
   await expect(work.getByRole('button',{name:/Отправить на ревью/})).toHaveCount(0);
   await expect(work.locator('#my-items summary')).toHaveCount(2);
 });
@@ -523,6 +536,7 @@ test('Edit modal shows source badge for catalog, draft, and submission records',
   const review=page.locator('#dictionary-main');
   await expect(review.locator('header.card-surface #work-head')).toBeVisible();
   await expect(review.locator('section.card-surface#work-inline')).toBeVisible();
+  await review.locator('#work-head [role=tablist] button').first().click();
   await review.locator('#inbox-items summary').click();
   await review.getByText('✎ Исправить и опубликовать').click();
   await expect(page.locator('#modal-source-badge')).toHaveText('Заявка на ревью (есть в Общей БД)');
@@ -568,6 +582,7 @@ test('Review note autosave blocks bulk actions; filtered approval consumes only 
   }
   await openApp(page,url,'teacher');
   await inlineWork(page,'review');
+  await page.locator('#work-head [role=tablist] button').first().click();
   const work=page.locator('#dictionary-main');
   const bulk=work.getByRole('button',{name:/Опубликовать без замечаний/});
   await expect(bulk).toContainText('(2)');
@@ -657,7 +672,8 @@ test('Workbench filters and section tabs match Опубликованные; Г�
     const head=page.locator('#work-head');
     await expect(head.getByLabel('Язык файла')).toHaveCount(0);
     await expect(head.getByRole('combobox',{name:'Глаголы'})).toHaveCount(0);
-    await expect(head.locator('.wb-label').first()).toHaveText('Статус');
+    await expect(head.locator('.wb-label')).toHaveText(['Фильтры','Действия','Статус']);
+    await expect(head.locator('[role=tablist] button').filter({hasText:/^🇳🇱 NL /})).toHaveClass(/\bis-active\b/);
     await expect(head.locator('.wb-filter-head .wb-label')).toHaveText('Фильтры');
     await expect(head.locator('.wb-filter-head').getByRole('button',{name:'Сбросить',exact:true})).toBeVisible();
     const wbTabs=await head.locator('[role=tablist] button').evaluateAll(els=>

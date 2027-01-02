@@ -135,9 +135,10 @@
     const top=root.querySelector('.wb-scroll')?.scrollTop || 0;
     head.replaceChildren();root.replaceChildren();controls={};
     const pref=preferences[tab] ||= {};
+    pref.section ??= 'nl-ru';
     const records=source();
 
-    // Вкладки разделов БД (на том же месте, что и в «Опубликованные») и подраздел «Статус».
+    // Вкладки разделов БД (на том же месте, что и в «Опубликованные»).
     const sections=add(head,'div','','wb-sections wb-sections-top flex flex-wrap gap-2 -mt-2');
     sections.setAttribute('role','tablist');
     for(const [k,name] of SECTION_TABS){
@@ -147,16 +148,7 @@
       b.append(name+' ');
       add(b,'span','('+count+')','opacity-75 text-xs');
       b.onclick=()=>{pref.section=k;render();};
-      b.classList.toggle('is-active',k===(pref.section || ''));
-    }
-
-    const statusBlock=add(head,'div','','wb-block flex flex-col gap-2');
-    const statusLabel=add(statusBlock,'div','Статус','wb-label text-xs font-semibold uppercase tracking-wider');
-    statusLabel.style.color='var(--text-muted)';
-    const modeRow=add(statusBlock,'div','','wb-inline-group flex flex-wrap items-center gap-2');
-    for(const key of active==='mine'?['draft','pending','history']:['review','catalog','decisions']){
-      const b=button(modeRow,tabs[key],()=>{tab=key;render();});
-      b.classList.toggle('is-active',tab===key);
+      b.classList.toggle('is-active',k===pref.section);
     }
 
     // Блок «Фильтры».
@@ -164,7 +156,7 @@
     const filterHead=add(filterBlock,'div','','wb-filter-head flex items-center gap-2');
     const filterLabel=add(filterHead,'div','Фильтры','wb-label text-xs font-semibold uppercase tracking-wider');
     filterLabel.style.color='var(--text-muted)';
-    button(filterHead,'Сбросить',()=>{preferences[tab]=pref.section?{section:pref.section}:{};render();},RESET_BTN_CLASS);
+    button(filterHead,'Сбросить',()=>{preferences[tab]={section:pref.section};render();},RESET_BTN_CLASS);
     const tools=add(filterBlock,'div','','wb-filters flex flex-wrap items-center gap-2');
     const search=add(tools,'input','','input-field wb-search rounded-2xl px-3.5 py-2 text-xs sm:text-sm flex-1 min-w-[200px]');
     search.type='search';
@@ -250,6 +242,16 @@
         }catch(e){Workbench.status(e.message);}
         finally{list.disabled=false;list.value='';}
       };
+    }
+
+    // Блок «Статус» в самом низу шапки.
+    const statusBlock=add(head,'div','','wb-block flex flex-col gap-2');
+    const statusLabel=add(statusBlock,'div','Статус','wb-label text-xs font-semibold uppercase tracking-wider');
+    statusLabel.style.color='var(--text-muted)';
+    const modeRow=add(statusBlock,'div','','wb-inline-group flex flex-wrap items-center gap-2');
+    for(const key of active==='mine'?['draft','pending','history']:['review','catalog','decisions']){
+      const b=button(modeRow,tabs[key],()=>{tab=key;render();});
+      b.classList.toggle('is-active',tab===key);
     }
 
     // Нижняя карточка: сводка, настройка столбцов, ссылки и таблица.

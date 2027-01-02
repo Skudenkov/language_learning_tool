@@ -65,6 +65,7 @@ test.describe('dictionary UI/E2E', () => {
       const draft=page.locator('#my-items details').filter({hasText:word});
       await expect(draft.locator('button').filter({hasText:'Отправить на ревью'})).toHaveCount(0);
       await inlineWork(page);
+      await page.locator('#work-head [role=tablist] button').first().click();
       await draft.locator('summary').click();
       await expect(draft).toContainText('Укажите урок');
       await draft.getByText('Изменить',{exact:true}).click();

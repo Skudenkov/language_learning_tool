@@ -196,10 +196,10 @@
           <button type="button" data-tab="all" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
             Все <span class="opacity-75 text-xs" id="badge-all">(0)</span>
           </button>
-          <button type="button" data-tab="en-ru" class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+          <button type="button" data-tab="en-ru" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
             🇬🇧 EN <span class="opacity-75 text-xs" id="badge-en-ru">(0)</span>
           </button>
-          <button type="button" data-tab="nl-ru" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+          <button type="button" data-tab="nl-ru" class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
             🇳🇱 NL <span class="opacity-75 text-xs" id="badge-nl-ru">(0)</span>
           </button>
           <button type="button" data-tab="fr-ru" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
@@ -418,7 +418,7 @@
     const STORAGE_KEY = 'dict_table_utility_v2';
 
     const state = {
-      activeTab: 'irr-nl',
+      activeTab: 'nl-ru',
       search: '',
       filter: 'all',
       flaggedOnly: false,

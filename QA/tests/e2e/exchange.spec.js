@@ -172,6 +172,7 @@ test('5.3 / 6: found → two independent submissions, linked build and plural se
   expect(result).toEqual(['De boeken','______ liggen op tafel.',1]);
   await openApp(page,'/Dictionary%20app.html','teacher');
   await inlineWork(page,'review');
+  await page.locator('#work-head [role=tablist] button').first().click();
   const work=page.locator('#dictionary-main');
   const field=work.locator('.wb-table>tbody>tr').filter({hasText:'het boek'}).getByLabel('Комментарий к записи');
   await field.fill('Проверить сборку');
@@ -390,6 +391,7 @@ test('5.3 / 13: retry the returned proposal, not a more recent rejected version'
   await openApp(page,'/Dictionary%20app.html');
   await expect(page.locator('#mine-count')).toHaveText('1');
   await inlineWork(page,'mine','История');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#my-items summary').filter({hasText:'первая'}).click();
   await page.getByText('Исправить',{exact:true}).click();
   await expect(page.locator('#f-ru')).toHaveValue('первая');

@@ -267,6 +267,7 @@ test('bulk topic rename updates matching lessons only; grammar fields survive ed
   expect(result[0].build).toMatchObject({ grammar: ['OTT', ['zijn', 'ben'], 'S + V'], instruction: 'Начни с Ik' });
   expect(result[1].build).toEqual(task);
   await inlineWork(page,'mine','Отправленные');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#my-items summary').first().click();
   const card=page.locator('#my-items details[open]');
   await expect(card).toContainText('Сборка · Задание');
@@ -282,6 +283,7 @@ test('Карточка глагола NL: формы, выделение про�
   await page.locator('[data-slot-nl]').first().fill('{Subject:Ik} [verb:{IrregularVerb:kom}] morgen.');
   await page.locator('#edit-form button[type=submit]').click();
   await inlineWork(page,'mine','Отправленные');
+  await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#my-items summary').click();
   const card=page.locator('#my-items details[open]');
   await expect(card).toContainText('kwamen');
