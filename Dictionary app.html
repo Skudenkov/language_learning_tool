@@ -176,6 +176,10 @@
                   class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
             ⬇ Загрузить из БД
           </button>
+          <button id="btn-upload-db" type="button"
+                  class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
+            ⬆ Выгрузить в БД
+          </button>
         </div>
       </div>
       <div id="conn-status" role="status"></div>
@@ -807,7 +811,54 @@
         renderAll();
         await CourseEditor.panel();
         setStatus('Данные обновлены');
-      } catch(e) {setStatus(e.message,true);}
+        return true;
+      } catch(e) {setStatus(e.message,true);return false;}
+    }
+
+    async function pushAllToFirebase() {
+      const btn=document.getElementById('btn-upload-db');
+      const r=Account.repo;
+      if(!r || btn.disabled)return;
+      btn.disabled=true;
+      const parts=[];
+      let hasError=false;
+      try {
+        const notes=await ReviewNotes.flush(true);
+        if(notes.attempted && !notes.failed)parts.push('Заметки сохранены: '+notes.attempted);
+        if(notes.failed){parts.push('Ошибок заметок: '+notes.failed);hasError=true;}
+
+        await r.retryWrites(true);
+        await r.flush();
+        if(r.writeError){parts.push(r.writeError);hasError=true;}
+
+        if(!r.writeError) {
+          const {ready,blocked}=CourseEditor.pendingDrafts();
+          if(ready.length) {
+            const action=CourseEditor.moderator()
+              ? 'Опубликовать готовые черновики в общую БД'
+              : 'Отправить готовые черновики на ревью';
+            const preview=ready.slice(0,5).map(row=>'• '+row.cells.record).join('\n');
+            const more=ready.length>5?'\n…и ещё '+(ready.length-5):'';
+            const blockedNote=blocked.length?'\n\nНе готовы (останутся черновиками): '+blocked.length:'';
+            if(confirm(action+' ('+ready.length+')?\n\n'+preview+more+blockedNote)) {
+              const {sent,errors}=await CourseEditor.sendDrafts(ready);
+              parts.push((CourseEditor.moderator()?'Опубликовано: ':'Отправлено на ревью: ')+sent);
+              if(errors.length){parts.push('Ошибок: '+errors.length+' ('+errors.join('; ')+')');hasError=true;}
+            } else {
+              parts.push('Отправка черновиков отменена (готовых: '+ready.length+')');
+            }
+          }
+          if(blocked.length)parts.push('Не готово (остались черновиками): '+blocked.length);
+        }
+
+        if(await pullAllFromFirebase()) {
+          setStatus(parts.length?parts.join(' · '):'Локальных изменений для отправки нет',hasError);
+        }
+      } catch(e) {
+        setStatus(e.message,true);
+      } finally {
+        btn.disabled=false;
+      }
     }
 
     function formatContourCompact(contour) {
@@ -2096,6 +2147,7 @@
 
     function bindEvents() {
       document.getElementById('btn-pull-all').onclick=()=>pullAllFromFirebase();
+      document.getElementById('btn-upload-db').onclick=()=>pushAllToFirebase();
       if(new URLSearchParams(location.search).get('migration')==='1') {
         const transfer=document.getElementById('legacy-transfer');
         transfer.hidden=false;

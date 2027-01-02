@@ -708,3 +708,67 @@ test('Workbench filters and section tabs match Опубликованные; Г�
     }
   }
 });
+
+test('Выгрузить в БД retries offline outbox writes and submits/publishes ready drafts after confirm',async({page,mockBackend})=>{
+  const url='/Dictionary%20app.html';
+  await openApp(page,url);
+  await expect(page.locator('#btn-upload-db')).toHaveText('⬆ Выгрузить в БД');
+  await page.locator('#btn-upload-db').click();
+  await expect(page.locator('#conn-status')).toContainText('Локальных изменений для отправки нет');
+
+  // 1) Offline flag write stays in IndexedDB outbox until «Выгрузить в БД».
+  await page.locator('[data-tab=en-ru]').click();
+  mockBackend.offline=true;
+  await page.locator('#table-body tr').filter({hasText:'apple'}).locator('[data-action=edit]').click();
+  await page.locator('#f-flagged').check();
+  const offlineAlert=page.waitForEvent('dialog').then(async d=>{const m=d.message();await d.accept();return m;});
+  await page.locator('#btn-save-draft').click();
+  expect(await offlineAlert).not.toContain('Запись');
+  await page.locator('#btn-cancel-modal').click();
+  expect(mockBackend.dataset.users.learner.flags.en?.w1?.value).toBeUndefined();
+  mockBackend.offline=false;
+  await page.locator('#btn-upload-db').click();
+  await expect.poll(()=>mockBackend.dataset.users.learner.flags.en?.w1?.value).toBe(true);
+  await expect(page.locator('#conn-status')).toContainText('Локальных изменений для отправки нет');
+
+  // 2) Ready draft + incomplete draft: cancel leaves draft, confirm submits ready only.
+  await page.locator('[data-tab=en-ru]').click();
+  await page.locator('#btn-add-row').click();
+  await page.locator('#f-word').fill('cloud');
+  await page.locator('#f-ru').fill('облако');
+  await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('[data-tab=nl-ru]').click();
+  await page.locator('#btn-add-row').click();
+  await page.locator('#f-word').fill('de wolk');
+  await page.locator('#f-ru').fill('туча');
+  await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  expect(mockBackend.dataset.languages.en.submissions).toBeUndefined();
+
+  page.once('dialog',d=>d.dismiss());
+  await page.locator('#btn-upload-db').click();
+  await expect(page.locator('#conn-status')).toContainText('Отправка черновиков отменена (готовых: 1)');
+  await expect(page.locator('#conn-status')).toContainText('Не готово (остались черновиками): 1');
+  expect(mockBackend.dataset.languages.en.submissions).toBeUndefined();
+
+  page.once('dialog',d=>d.accept());
+  await page.locator('#btn-upload-db').click();
+  await expect(page.locator('#conn-status')).toContainText('Отправлено на ревью: 1');
+  await expect(page.locator('#conn-status')).toContainText('Не готово (остались черновиками): 1');
+  expect(Object.values(mockBackend.dataset.languages.en.submissions.learner)).toHaveLength(1);
+
+  // 3) Moderator confirms publishing a ready draft directly into the shared catalog.
+  await openApp(page,url,'teacher');
+  await page.locator('[data-tab=en-ru]').click();
+  await page.locator('#btn-add-row').click();
+  await page.locator('#f-word').fill('sun');
+  await page.locator('#f-ru').fill('солнце');
+  await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  expect(JSON.stringify(mockBackend.dataset.languages.en.catalog)).not.toContain('sun');
+  page.once('dialog',d=>d.accept());
+  await page.locator('#btn-upload-db').click();
+  await expect(page.locator('#conn-status')).toContainText('Опубликовано: 1');
+  expect(JSON.stringify(mockBackend.dataset.languages.en.catalog)).toContain('sun');
+});

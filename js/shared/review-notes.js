@@ -78,5 +78,9 @@
     check(actual.version===(expected ?? s?.saved.version ?? 0),conflict);
     body[path]={version:actual.version+1,text:'',moderatorUid:Account.repo.uid,updatedAt:Date.now()};
   }
-  g.ReviewNotes={attach,clearPatch,stateFor,flush:()=>{for(const s of cache.values())if(s.dirty && !s.error)save(s);}};
+  g.ReviewNotes={attach,clearPatch,stateFor,flush:async(retryErrored=false)=>{
+    const targets=[...cache.values()].filter(s=>s.dirty && (retryErrored || !s.error));
+    await Promise.all(targets.map(s=>save(s)));
+    return {attempted:targets.length,failed:[...cache.values()].filter(s=>s.error).length};
+  }};
 })(window);

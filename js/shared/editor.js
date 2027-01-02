@@ -383,15 +383,40 @@
       return true;
     } catch {return false;}
   }
-  async function bulkSend(selection) {
+  function pendingDrafts() {
+    const r=repo(),readyList=[],blocked=[];
+    for(const lang of C.languages) {
+      const catalog=r.catalog[lang];
+      for(const d of Object.values(r.drafts[lang] || {})) {
+        if(d.privatePractice && catalog[d.kind]?.[d.entityId])continue;
+        const prev=own(lang,d.entityId)?.[1];
+        if(prev && prev.draftVersion>=d.version)continue;
+        const item=d.proposed[d.kind][d.entityId];
+        const label=title(item);
+        if(needsLesson(d)){blocked.push({lang,entry:d,label,reason:'Сначала укажите урок в словаре'});continue;}
+        try {
+          ready(lang,d.proposed,catalog);
+          readyList.push({lang,entry:d,cells:{record:label}});
+        } catch(e) {
+          blocked.push({lang,entry:d,label,reason:e.message});
+        }
+      }
+    }
+    return {ready:readyList,blocked};
+  }
+  async function sendDrafts(selection) {
     const errors=[];
     for(const row of selection){
       try{await send(row.lang,row.entry);}
       catch(e){errors.push(row.cells.record+': '+e.message);}
     }
+    return {sent:selection.length-errors.length,errors};
+  }
+  async function bulkSend(selection) {
+    const {sent,errors}=await sendDrafts(selection);
     await pullAllFromFirebase();
     const verb=moderator()?'Опубликовано: ':'Отправлено на ревью: ';
-    Workbench.status(verb+(selection.length-errors.length)+' · Ошибок: '+errors.length+(errors.length?' · '+errors.join('; '):''));
+    Workbench.status(verb+sent+' · Ошибок: '+errors.length+(errors.length?' · '+errors.join('; '):''));
   }
   async function bulkPublish(selection) {
     const errors=[];
@@ -573,5 +598,5 @@
     }
     await r.setting('legacyImports',[...done,input.importId]);
   }
-  g.CourseEditor={importGroup,eligible,bulkPublish,bulkSend,restoreBrowser,draft,panel,refreshInbox,archive,merge,moderator,candidates,working};
+  g.CourseEditor={importGroup,eligible,bulkPublish,bulkSend,pendingDrafts,sendDrafts,restoreBrowser,draft,panel,refreshInbox,archive,merge,moderator,candidates,working};
 })(window);
