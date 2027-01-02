@@ -14,11 +14,11 @@
     return Object.entries(catalog.lexemes || {}).filter(([k,v])=>k!==except && v.state!=='archived' &&
       C.normalize(v.forms[v.lemmaFormId].text)===C.normalize(text)).map(([k,v])=>withId?describe(k,v):title(v));
   }
-  function working(lang) {
+  function working(lang,sources) {
     const r=repo();
-    const drafts=Object.fromEntries(Object.entries(r.drafts[lang] || {}).filter(([id,d])=>
-      !d.privatePractice || !r.catalog[lang][d.kind]?.[id]));
-    return C.overlay(r.catalog[lang],drafts,r.mine[lang]);
+    const drafts=Object.fromEntries(Object.entries(r.drafts[lang] || {}).filter(([,d])=>
+      !C.alreadyPublished(r.catalog[lang],d)));
+    return C.overlay(r.catalog[lang],drafts,r.mine[lang],sources);
   }
   // Publication requirements are stricter than the structure of an editable draft.
   function ready(lang, proposed, catalog) {
@@ -49,9 +49,9 @@
     for(const task of Object.values(proposed.tasks || {}))
       check(Number.isSafeInteger(task.order) && task.order>=0,'Укажите порядок задания');
   }
-  async function draft(meta,row,existing,origin='editor',applyEdits,review) {
+  async function draft(meta,row,existing,origin='editor',applyEdits,review,editCatalog) {
     const submit=origin==='editor';
-    const {lang,kind}=meta,r=repo(),catalog=review?.catalog || working(lang);
+    const {lang,kind}=meta,r=repo(),catalog=review?.catalog || editCatalog || working(lang);
     const type=kind==='sentences'?'tasks':'lexemes';
     const key=existing?.entityId || id(type==='tasks'?'T':'L');
     const previous=own(lang,key);
@@ -97,12 +97,15 @@
     for(const [collection,items] of Object.entries(proposed)) for(const k of Object.keys(items))
       (baseVersions[collection] ||= {})[k]=r.catalog[lang][collection]?.[k]?.version || 0;
     if(submit)ready(lang,proposed,r.catalog[lang]);
+    const map=r.drafts[lang] ||= {};
+    const fields={entityId:key,kind:type,origin,baseVersions,proposed,...resubmission && {previousId:resubmission}};
     if(moderator() && submit) {
+      // Keep the saved draft in sync if the moderator edited it before publishing.
+      if(existing?.personalStatus==='draft' && map[key])
+        map[key]=await r.save('drafts/'+lang+'/'+key,fields,map[key]);
       await publish(lang,'directPublish',proposed,baseVersions);
       return key;
     }
-    const map=r.drafts[lang] ||= {};
-    const fields={entityId:key,kind:type,origin,baseVersions,proposed,...resubmission && {previousId:resubmission}};
     map[key]=await r.save('drafts/'+lang+'/'+key,fields,map[key]);
     if(submit)await send(lang,map[key]);
     return key;
@@ -388,7 +391,7 @@
     for(const lang of C.languages) {
       const catalog=r.catalog[lang];
       for(const d of Object.values(r.drafts[lang] || {})) {
-        if(d.privatePractice && catalog[d.kind]?.[d.entityId])continue;
+        if(C.alreadyPublished(catalog,d))continue;
         const prev=own(lang,d.entityId)?.[1];
         if(prev && prev.draftVersion>=d.version)continue;
         const item=d.proposed[d.kind][d.entityId];
@@ -481,7 +484,7 @@
     for(const lang of C.languages) {
       const catalog=r.catalog[lang];
       for(const d of Object.values(r.drafts[lang] || {})) {
-        if(d.privatePractice && catalog[d.kind]?.[d.entityId])continue;
+        if(C.alreadyPublished(catalog,d))continue;
         const prev=own(lang,d.entityId)?.[1];
         if(prev && prev.draftVersion>=d.version)continue;
         const box=card(mine,lang,d,catalog);

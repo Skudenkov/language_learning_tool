@@ -193,6 +193,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Разделы БД</span>
           <button type="button" class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer" id="btn-work-published">Опубликованные</button>
+          <button type="button" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer" id="btn-work-drafts">Мои черновики</button>
           <button type="button" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer" id="btn-work-mine">Пополнить (<span id="mine-count">…</span>)</button>
           <button type="button" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer" id="inbox" hidden>Ревью (<span id="inbox-count">…</span>)</button>
         </div>
@@ -268,12 +269,12 @@
       <div id="work-head" class="workbench wb-head" hidden></div>
     </header>
 
-    <!-- Таблица опубликованных записей -->
+    <!-- Таблица выбранного раздела -->
     <section id="published-panel" class="card-surface rounded-3xl p-4 sm:p-6 flex flex-col gap-4">
       <!-- Сводка по вкладке -->
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-1" style="color: var(--text-muted);">
         <div>
-          Узел БД: <code id="node-path-label" class="font-mono font-semibold" style="color: var(--text-main);"></code>
+          <span id="node-label">Узел БД:</span> <code id="node-path-label" class="font-mono font-semibold" style="color: var(--text-main);"></code>
           · Показано: <strong id="visible-count" style="color: var(--text-main);">0</strong> из <strong id="total-count" style="color: var(--text-main);">0</strong>
         </div>
         <div id="import-status" role="status" class="empty:hidden"></div>
@@ -427,15 +428,10 @@
       filter: 'all',
       flaggedOnly: false,
       sort: 'default',
-      data: {
-        'en-ru': [],
-        'nl-ru': [],
-        'fr-ru': [],
-        'sentences-nl': [],
-        'irr-en': [],
-        'irr-nl': [],
-        'irr-fr': []
-      },
+      showDrafts: false,
+      published: Object.fromEntries(TAB_ORDER.map(key=>[key,[]])),
+      drafts: Object.fromEntries(TAB_ORDER.map(key=>[key,[]])),
+      get data() { return this.showDrafts ? this.drafts : this.published; },
       sentenceEtag: null,
       sentencePath: '',
       sentenceRevision: 0,
@@ -807,7 +803,25 @@
       const r=Account.repo;
       try {
         if(!initial)await r.refresh();
-        for(const [key,meta] of Object.entries(TAB_META))state.data[key]=r.view(meta.lang,{editor:true})[meta.kind];
+        for(const lang of CourseCatalog.languages) {
+          const options={editor:true,flags:r.flags[lang],progress:r.queue.local[lang]};
+          const published=CourseCatalog.views(r.catalog[lang],lang,options);
+          const sources=new Map();
+          const personal=CourseEditor.working(lang,sources);
+          // Keep examples and lessons for resolving links, not unrelated catalog rows.
+          for(const kind of ['lexemes','tasks']) {
+            for(const id of Object.keys(personal[kind] || {}))
+              if(!sources.has(kind+'/'+id))delete personal[kind][id];
+          }
+          const drafts=CourseCatalog.views(personal,lang,options);
+          for(const [key,meta] of Object.entries(TAB_META)) {
+            if(meta.lang!==lang)continue;
+            state.published[key]=published[meta.kind];
+            state.drafts[key]=drafts[meta.kind];
+            const kind=meta.kind==='sentences'?'tasks':'lexemes';
+            for(const row of state.drafts[key])row.personalStatus=sources.get(kind+'/'+row.entityId);
+          }
+        }
         renderAll();
         await CourseEditor.panel();
         setStatus('Данные обновлены');
@@ -1102,6 +1116,12 @@
       }
     }
 
+    const personalLabels={draft:'Черновик',pending:'Отправлено',changes:'На исправлении',rejected:'Отклонено'};
+    function rowStatus(item) {
+      const status=item.personalStatus;
+      return status ? `<div><span class="source-badge ${status==='draft'?'draft':'submission'}">${personalLabels[status] || 'Заявка'}</span></div>` : '';
+    }
+
     function renderTable() {
       const thead = document.getElementById('table-head');
       const tbody = document.getElementById('table-body');
@@ -1179,7 +1199,7 @@
           }
           return `
             <tr style="border-bottom: 1px solid var(--border-subtle);">
-              <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}${item.flagged ? ' 🚩' : ''}</td>
+              <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}${item.flagged ? ' 🚩' : ''}${rowStatus(item)}</td>
               <td class="py-2.5 px-3 text-xs align-top whitespace-nowrap">${escapeHtml(m.tabLabel)}</td>
               <td class="py-2.5 px-3 align-top font-semibold">${entryHtml}</td>
               <td class="py-2.5 px-3 align-top">${ruHtml}</td>
@@ -1199,7 +1219,7 @@
         thead.innerHTML = '<tr>' + columns.map(label => `<th class="py-3 px-3">${label}</th>`).join('') + '</tr>';
         tbody.innerHTML = rows.map(({ item, idx }) => `
           <tr style="border-bottom:1px solid var(--border-subtle)">
-            <td class="py-2.5 px-3">${idx + 1}${item.flagged ? ' 🚩' : ''}</td>
+            <td class="py-2.5 px-3">${idx + 1}${item.flagged ? ' 🚩' : ''}${rowStatus(item)}</td>
             <td class="py-2.5 px-3">${escapeHtml(item.source || LessonCatalog.basic)}<br><strong>${escapeHtml(item.topic)}</strong></td>
             <td class="py-2.5 px-3">${formatBuildHtml(item.build)}</td>
             <td class="py-2.5 px-3">${escapeHtml(item.write?.prompt)}<br><span style="color:var(--text-muted)">${escapeHtml(item.write?.answers?.[0])}</span></td>
@@ -1234,7 +1254,7 @@
 
         tbody.innerHTML = rows.map(({ item, idx }, rowNum) => `
           <tr style="border-bottom: 1px solid var(--border-subtle);">
-            <td class="py-2.5 px-3 text-xs" style="color: var(--text-muted);">${rowNum + 1}${item.flagged ? ' 🚩' : ''}</td>
+            <td class="py-2.5 px-3 text-xs" style="color: var(--text-muted);">${rowNum + 1}${item.flagged ? ' 🚩' : ''}${rowStatus(item)}</td>
             <td class="py-2.5 px-3 font-semibold">
               <span>${escapeHtml(item.emoji || '📘')}</span> ${meta.lang === 'nl' ? formatMarkedSentenceHtml(item.word, meta) : escapeHtml(item.word)}
             </td>
@@ -1322,7 +1342,7 @@
 
           return `
             <tr style="border-bottom: 1px solid var(--border-subtle);">
-              <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}${item.flagged ? ' 🚩' : ''}</td>
+              <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}${item.flagged ? ' 🚩' : ''}${rowStatus(item)}</td>
               <td class="py-2.5 px-3 align-top">
                 <div class="font-semibold">${isNl ? formatMarkedSentenceHtml(item.lemma, meta) : escapeHtml(item.lemma)}</div>
                 ${auxBadgesHtml}
@@ -1371,7 +1391,9 @@
         if (['difficulty-desc', 'stability-asc'].includes(opt.value)) opt.disabled = !isAll && meta.kind === 'sentences';
       }
       if (sortSelect.selectedOptions[0]?.disabled) state.sort = sortSelect.value = 'default';
-      document.getElementById('node-path-label').textContent = isAll
+      document.getElementById('node-label').textContent = state.showDrafts ? 'Личные записи:' : 'Узел БД:';
+      document.getElementById('node-path-label').textContent = state.showDrafts
+        ? 'черновики и заявки' : isAll
         ? 'все разделы (EN / NL / FR)'
         : Account.repo.lang(meta.lang)+'/catalog/'+(meta.kind==='sentences'?'tasks':'lexemes');
       const dirtyInd = document.getElementById('dirty-indicator');
@@ -1381,8 +1403,9 @@
       for (const id of ['btn-add-row', 'btn-export-json']) {
         const btn = document.getElementById(id);
         if (!btn) continue;
-        btn.disabled = isAll;
-        btn.title = isAll ? 'Выберите конкретный раздел' : '';
+        const catalogExport = id==='btn-export-json' && state.showDrafts;
+        btn.disabled = isAll || catalogExport;
+        btn.title = catalogExport ? 'Экспорт доступен в разделе «Опубликованные»' : isAll ? 'Выберите конкретный раздел' : '';
       }
 
       renderFilterOptions();
@@ -1464,7 +1487,7 @@
         </section>`;
       });
       const collectOptions = (key, current) => {
-        const items = state.data[state.editingTab || state.activeTab] || [];
+        const items = state.editingList || [];
         const set = new Set(items.map(item => String(item?.[key] ?? '').trim()).filter(Boolean));
         const cur = String(current ?? '').trim();
         if (cur) set.add(cur);
@@ -1580,14 +1603,9 @@
 
     function editReviewEntry(lang,kind,entityId,senseId) {
       const tab=Object.keys(TAB_META).find(key=>TAB_META[key].lang===lang && TAB_META[key].kind===kind);
-      const index=state.data[tab].findIndex(row=>row.entityId===entityId && (!senseId || row.senseId===senseId));
+      const index=state.drafts[tab].findIndex(row=>row.entityId===entityId && (!senseId || row.senseId===senseId));
       if(index<0)return setStatus('Запись недоступна. Обновите словарь.',true);
-      if(state.activeTab!==tab) {
-        state.activeTab=tab;
-        state.filter='all';
-        renderAll();
-      }
-      openEditModal(index);
+      openEditModal(index,null,tab,state.drafts[tab]);
     }
 
     function openSubmissionEditor(lang,entry) {
@@ -1598,39 +1616,6 @@
       const existing=CourseCatalog.views(catalog,lang,{editor:true})[kind].find(row=>row.entityId===entry.entityId);
       if(!existing)return setStatus('Заявка ссылается на архивную запись.',true);
       openEditModal(null,{entry,catalog,existing,meta,noteVersion:ReviewNotes.stateFor(lang,entry)?.saved.version || 0});
-    }
-
-    function recordSource(lang, collection, key) {
-      const r = Account.repo;
-      const catalog = r.catalog[lang];
-      const published = catalog?.[collection]?.[key];
-      const inCatalog = !!published && published.state !== 'archived' && !catalog?.aliases?.[collection]?.[key];
-      const latest = new Map(Object.values(r.mine[lang] || {}).sort((a, b) => a.createdAt - b.createdAt).map(s => [s.entityId, s]));
-      let submission = null;
-      for (const entry of latest.values()) {
-        if (!['approved', 'duplicate'].includes(entry.status) && entry.proposed?.[collection]?.[key]) submission = entry;
-      }
-      let draft = null;
-      for (const d of Object.values(r.drafts[lang] || {})) {
-        if (d.privatePractice && catalog?.[d.kind]?.[d.entityId]) continue;
-        if ((!latest.has(d.entityId) || d.version > (latest.get(d.entityId).draftVersion || 0)) && d.proposed?.[collection]?.[key]) draft = d;
-      }
-      if (draft) {
-        return inCatalog
-          ? { kind: 'draft', label: 'Черновик (есть в Общей БД)', detail: 'Показана ваша неопубликованная версия поверх записи из Общей БД.' }
-          : { kind: 'draft', label: 'Черновик', detail: 'Личный черновик — ещё не опубликован в Общей БД.' };
-      }
-      if (submission) {
-        const labels = { pending: 'на проверке', changes: 'на исправлении', rejected: 'отклонена' };
-        const st = labels[submission.status] || submission.status;
-        return inCatalog
-          ? { kind: 'submission', label: `Заявка · ${st} (есть в Общей БД)`, detail: 'Показана версия из вашей заявки поверх записи из Общей БД.' }
-          : { kind: 'submission', label: `Заявка · ${st}`, detail: 'Личная заявка — ещё не опубликована в Общей БД.' };
-      }
-      if (inCatalog) {
-        return { kind: 'catalog', label: 'Общая БД', detail: `Опубликованная запись из Общей БД (версия ${published.version || 1}).` };
-      }
-      return { kind: 'new', label: 'Новая запись', detail: 'Запись ещё не сохранена в Общей БД.' };
     }
 
     function resolveModalSource(meta, existing, review) {
@@ -1658,13 +1643,23 @@
         return { kind: 'new', label: 'Новая запись', detail: 'Запись ещё не сохранена в Общей БД.' };
       }
       const collection = meta.kind === 'sentences' ? 'tasks' : 'lexemes';
-      return recordSource(meta.lang, collection, existing.entityId);
+      const published=Account.repo.catalog[meta.lang][collection]?.[existing.entityId];
+      const status=existing.personalStatus;
+      if(!status)return {kind:'catalog',label:'Общая БД',detail:`Опубликованная запись из Общей БД (версия ${existing.version || 1}).`};
+      const draft=status==='draft';
+      return {
+        kind:draft?'draft':'submission',
+        label:(personalLabels[status] || 'Заявка')+(published?' (есть в Общей БД)':''),
+        detail:published?'Показана ваша личная версия. В «Опубликованных» доступен оригинал.':
+          'Личная запись — ещё не опубликована в Общей БД.'
+      };
     }
 
-    function openEditModal(index = null, review = null, rowTab = state.activeTab) {
+    function openEditModal(index = null, review = null, rowTab = state.activeTab, list = state.data[rowTab]) {
       const document=Workbench.editorDoc();
       if (!review && rowTab === 'all') return;
       state.review=review;
+      state.editingList=list;
       state.editingIndex = index;
       state.editingTab = review ? null : rowTab;
       const modal = document.getElementById('edit-modal');
@@ -1674,7 +1669,9 @@
 
       const activeTab = state.editingTab || state.activeTab;
       const meta = review?.meta || TAB_META[activeTab];
-      const existing = review?.existing || (index !== null ? state.data[activeTab][index] : null);
+      const existing = review?.existing || (index !== null ? list[index] : null);
+      state.editCatalog=review?.catalog || (existing && !existing.personalStatus
+        ? Account.repo.catalog[meta.lang] : CourseEditor.working(meta.lang));
       const sourceInfo = resolveModalSource(meta, existing, review);
       const badgeEl = document.getElementById('modal-source-badge');
       const noteEl = document.getElementById('modal-source-note');
@@ -1899,7 +1896,7 @@
         term.after(warning);
         term.oninput=()=>{warning.textContent=CourseEditor.candidates(CourseEditor.working(meta.lang),term.value,existing?.entityId).join(' · ');};
       }
-      state.applyRecordEdits=RecordEditor.mount(fieldsEl,meta,existing,review?.catalog || CourseEditor.working(meta.lang));
+      state.applyRecordEdits=RecordEditor.mount(fieldsEl,meta,existing,state.editCatalog);
       fieldsEl.dataset.original=JSON.stringify([...fieldsEl.querySelectorAll('input:not(#f-flagged),select,textarea')].map(e=>[e.value,e.checked]));
       if (meta.lang === 'nl') {
         const fields = document.getElementById('modal-fields');
@@ -1931,6 +1928,8 @@
       state.editingIndex = null;
       state.editingTab = null;
       state.review=null;
+      state.editCatalog=null;
+      state.editingList=null;
       state.applyRecordEdits=null;
       state.pendingMetaEdits = [];
     }
@@ -1959,7 +1958,7 @@
       const review=state.review;
       const activeTab = state.editingTab || state.activeTab;
       const meta = review?.meta || TAB_META[activeTab];
-      const list = state.data[activeTab];
+      const list = state.editingList || [];
       const existing = review?.existing || (state.editingIndex !== null ? list[state.editingIndex] : null);
 
       try {
@@ -1979,16 +1978,24 @@
         const submit=e.target.querySelector('[type=submit]');
         if(submit.disabled)return;
         submit.disabled=true;
-        if(!review && meta.kind==='sentences')for(const [field,from,to] of state.pendingMetaEdits) {
-          for(const item of list)if(item!==existing && String(item[field] ?? '').trim()===from)
-            await CourseEditor.draft(meta,{...item,[field]:to},item,origin);
-        }
         const fields=document.getElementById('modal-fields');
         const unchanged = fields.dataset.original===JSON.stringify([...fields.querySelectorAll('input:not(#f-flagged),select,textarea')].map(e=>[e.value,e.checked]));
         const flagOnly=!review && existing && !updated.addSense && !state.pendingMetaEdits.length && unchanged &&
           (e.draftOnly || updated.flagged !== Boolean(existing?.flagged) ||
-            recordSource(meta.lang, meta.kind==='sentences'?'tasks':'lexemes', existing.entityId).kind !== 'draft');
-        const key=flagOnly?existing.entityId:await CourseEditor.draft(meta,updated,existing,origin,state.applyRecordEdits,review);
+            existing.personalStatus !== 'draft');
+        const related=new Map();
+        if(!review && meta.kind==='sentences')for(const [field,from,to] of state.pendingMetaEdits) {
+          for(const item of list)if(item!==existing && String(item[field] ?? '').trim()===from)
+            related.set(item,{...(related.get(item) || item),[field]:to});
+        }
+        if(!review && !flagOnly && (e.draftOnly || !CourseEditor.moderator())) {
+          const originals=new Set([existing,...related.keys()].filter(item=>item && !item.personalStatus).map(item=>item.entityId));
+          if(state.drafts[activeTab].some(row=>originals.has(row.entityId) && row.personalStatus==='draft') &&
+            !confirm('У вас уже есть черновики для выбранных записей. Заменить их правками из «Опубликованных»?'))return;
+        }
+        for(const [item,changes] of related)
+          await CourseEditor.draft(meta,changes,item,origin,null,null,state.editCatalog);
+        const key=flagOnly?existing.entityId:await CourseEditor.draft(meta,updated,existing,origin,state.applyRecordEdits,review,state.editCatalog);
         if(!review && updated.flagged !== Boolean(existing?.flagged))await Account.repo.flag(meta.lang,key,updated.flagged);
         closeEditModal();
         await pullAllFromFirebase(true);
@@ -2109,7 +2116,7 @@
     }
 
     async function exportCurrentTabJson() {
-      if (state.activeTab === 'all') return;
+      if (state.showDrafts || state.activeTab === 'all') return;
       const meta=TAB_META[state.activeTab],lang=meta.lang;
       const kind=meta.kind==='sentences'?'tasks':'lexemes';
       const selection=[...new Set(getFilteredAndSortedRows().map(({item})=>item.entityId))];
@@ -2166,6 +2173,7 @@
         } catch(error) {setStatus(error.message,true);}
         finally {e.target.value='';e.target.disabled=false;}
       };
+      document.getElementById('btn-work-drafts').onclick=()=>Workbench.close(true);
       document.getElementById('btn-work-published').onclick=()=>Workbench.close();
       document.getElementById('inbox').onclick=()=>Workbench.open('review');
       document.getElementById('btn-work-mine').onclick=()=>Workbench.open('mine');

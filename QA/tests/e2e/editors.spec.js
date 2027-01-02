@@ -13,6 +13,8 @@ test('manual examples: preserve tense, clean speech, retain edited records', asy
   await page.locator('[data-action="edit"]').first().click();
   await page.locator('#f-examples').fill(' I [[go]] home. | Я иду домой. \n\n They {{went}} away. | Они ушли.');
   await page.locator('#edit-form button[type=submit]').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#btn-work-drafts').click();
   const audio = page.locator('[data-action="speak-ex"]');
   await expect(audio).toHaveCount(2);
   await audio.last().click();
@@ -23,6 +25,7 @@ test('manual examples: preserve tense, clean speech, retain edited records', asy
     { nl: 'They {{went}} away.', ru: 'Они ушли.' }
   ]);
   await page.locator('[data-tab="irr-nl"]').click();
+  await page.locator('#btn-work-published').click();
   await audio.first().click();
   expect(await page.evaluate(() => window.spoken)).toEqual(['Ik kom vandaag.', 'nl-NL']);
 });
@@ -140,6 +143,7 @@ test('sentence draft survives reload; stale version preserves the editor',async(
   await expect(page.locator('#edit-modal')).toBeHidden();
   await openApp(page);
   await page.locator('[data-tab=sentences-nl]').click();
+  await page.locator('#btn-work-drafts').click();
   await expect(page.locator('#table-body')).toContainText('Мы идём.');
   await page.locator('[data-action=edit]').click();
   mockBackend.dataset.users.learner.drafts.nl.T_test.version++;
@@ -213,6 +217,7 @@ test('new NL verb: modal fills derived forms and saves only nonempty examples', 
   await page.locator('[data-slot-ru]').first().fill('Я иду.');
   await page.locator('#edit-form button[type=submit]').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#btn-work-drafts').click();
   const data=await page.evaluate(()=>({verbs:state.data['irr-nl']}));
   expect(data.verbs.find(v => v.lemma === 'lopen')).toMatchObject({
     auxiliary: ['hebben', 'zijn'], forms: { presU: 'loopt', presHij: 'loopt', presWij: 'lopen', presZijPl: 'lopen' },
@@ -262,8 +267,10 @@ test('bulk topic rename updates matching lessons only; grammar fields survive ed
   await page.locator('#f-build-instruction').fill('Начни с Ik');
   await page.locator('#edit-form button[type=submit]').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#btn-work-drafts').click();
   const result=await page.evaluate(()=>state.data['sentences-nl']);
-  expect(result.map(l => l.topic)).toEqual(['Дом', 'Дом', 'B']);
+  expect(result.map(l => l.topic)).toEqual(['Дом', 'Дом']);
+  expect(await page.evaluate(()=>state.published['sentences-nl'].map(l=>l.topic))).toEqual(['A','A','B']);
   expect(result[0].build).toMatchObject({ grammar: ['OTT', ['zijn', 'ben'], 'S + V'], instruction: 'Начни с Ik' });
   expect(result[1].build).toEqual(task);
   await inlineWork(page,'mine','Отправленные');

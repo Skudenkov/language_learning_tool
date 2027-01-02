@@ -264,18 +264,35 @@
     return candidates.some(([id,v])=>fingerprint(catalog,kind,id,v)===signature)?'Полные дубли':'Кандидаты';
   }
 
-  function overlay(catalog, drafts, submissions) {
+  // Direct publication does not create an approved submission. Only hide a
+  // saved copy when the newer catalog actually contains the proposed changes.
+  function alreadyPublished(catalog, draft) {
+    const {kind,entityId,proposed,baseVersions}=draft;
+    const current=catalog[kind]?.[entityId];
+    if(!current)return false;
+    if(draft.privatePractice)return true;
+    if(current.version <= (baseVersions?.[kind]?.[entityId] ?? 0))return false;
+    return Object.entries(proposed).every(([collection,items])=>Object.entries(items).every(([id,item])=>{
+      const saved=catalog[collection]?.[id];
+      return saved?.state==='active' &&
+        fingerprint(catalog,collection,id,item,proposed)===fingerprint(catalog,collection,id,saved);
+    }));
+  }
+
+  function overlay(catalog, drafts, submissions, sources) {
     const out = structuredClone(catalog);
-    const apply = proposed => {
+    const apply = ({proposed,status}) => {
       for (const [kind,items] of Object.entries(proposed)) for (const [key,item] of Object.entries(items)) {
-        if (catalog[kind]?.[key]?.state !== 'archived' && !catalog.aliases?.[kind]?.[key])
+        if (catalog[kind]?.[key]?.state !== 'archived' && !catalog.aliases?.[kind]?.[key]) {
+          sources?.set(kind+'/'+key, status || 'draft');
           (out[kind] ||= {})[key] = {...item,version:catalog[kind]?.[key]?.version || 1,state:'active'};
+        }
       }
     };
     const latest = new Map(Object.values(submissions || {}).sort((a,b)=>a.createdAt-b.createdAt).map(s=>[s.entityId,s]));
-    for (const entry of latest.values()) if (!['approved','duplicate'].includes(entry.status)) apply(entry.proposed);
+    for (const entry of latest.values()) if (!['approved','duplicate'].includes(entry.status)) apply(entry);
     for (const draft of Object.values(drafts || {})) {
-      if (!latest.has(draft.entityId) || draft.version > (latest.get(draft.entityId).draftVersion || 0)) apply(draft.proposed);
+      if (!latest.has(draft.entityId) || draft.version > (latest.get(draft.entityId).draftVersion || 0)) apply(draft);
     }
     return out;
   }
@@ -366,5 +383,5 @@
     }
     return result;
   }
-  g.CourseCatalog = {languages,groups,id,valid,check,target,normalize,content,compact,lessons,eligible,proposal,validate,overlay,views,groupTarget,matches};
+  g.CourseCatalog = {languages,groups,id,valid,check,target,normalize,content,compact,lessons,eligible,proposal,validate,alreadyPublished,overlay,views,groupTarget,matches};
 })(window);

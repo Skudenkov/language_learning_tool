@@ -26,6 +26,9 @@ test('NL: словарная разметка сохраняется в кэше
   for (const field of ['word', 'example', 'ru']) await page.locator('#f-' + field).fill(item[field]);
   await page.locator('#f-lesson').selectOption(item.lesson);
   await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await expect(page.locator('#table-body')).not.toContainText('Onze leraar');
+  await page.locator('#btn-work-drafts').click();
   await expect(page.locator('#table-body')).toContainText('Onze leraar is "goed", toch?');
   await expect(page.getByRole('columnheader', { name: 'Урок', exact: true })).toBeVisible();
   await page.locator('#search-input').fill('mond (2.1)');
@@ -38,6 +41,7 @@ test('NL: словарная разметка сохраняется в кэше
   await openApp(page);
   await page.locator('[data-tab=nl-ru]').click();
   await expect(page.locator('#conn-status')).toContainText('Данные обновлены');
+  await page.locator('#btn-work-drafts').click();
   expect(await cached(page, 'nl-ru')).toMatchObject([item]);
 });
 
@@ -67,10 +71,12 @@ test('NL: формы проверяются при редактировании,
   await field.fill(shared.replace('vandaag', 'morgen'));
   await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#btn-work-drafts').click();
   const [edited] = await cached(page, 'irr-nl');
   expect(edited.examples).toMatchObject([{ ...verb.examples[0], text: shared.replace('vandaag', 'morgen') }, verb.examples[1]]);
   await openApp(page);
   await page.locator('[data-tab=irr-nl]').click();
+  await page.locator('#btn-work-drafts').click();
   expect((await cached(page,'irr-nl'))[0].examples).toEqual(edited.examples);
 });
 
@@ -88,6 +94,7 @@ test('NL: у zullen после редактирования остаются ш�
   await page.locator('#f-ru').fill('вспомогательный глагол будущего времени');
   await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#btn-work-drafts').click();
   const [verb] = await cached(page, 'irr-nl');
   expect(verb).toMatchObject({ hasPerfectum: false, examples });
   expect(verb.auxiliary).toBeUndefined();
@@ -126,6 +133,7 @@ test('NL: только роли эталона меняются, встроен�
   await page.locator('#f-build-answers').fill([answer, task.answers[1]].join('\n'));
   await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#btn-work-drafts').click();
   const expected = [{ ...lesson, flagged: false, build: { ...task, answers: [answer, task.answers[1]] } }];
   expect(await cached(page, 'sentences-nl')).toMatchObject(expected);
 });

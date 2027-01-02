@@ -343,6 +343,27 @@ test('directPublish: moderator edits an existing record, preserves author and re
   expect(mockBackend.dataset.users.teacher.drafts).toBeUndefined();
 });
 
+test('directPublish: publishing an edited draft leaves only the final shared version',async({page,mockBackend})=>{
+  await openApp(page,'/Dictionary%20app.html','teacher');
+  await page.locator('[data-tab=en-ru]').click();
+  const row=page.locator('#table-body tr').filter({hasText:'apple'});
+  await row.locator('[data-action=edit]').click();
+  await page.locator('#f-ru').fill('черновая версия');
+  await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#btn-work-drafts').click();
+  await expect(row).toContainText('черновая версия');
+  await row.locator('[data-action=edit]').click();
+  await page.locator('#f-ru').fill('окончательная версия');
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await expect(page.locator('#badge-all')).toHaveText('(0)');
+  await page.evaluate(()=>pullAllFromFirebase());
+  await expect(row).toHaveCount(0);
+  await page.locator('#btn-work-published').click();
+  await expect(row).toContainText('окончательная версия');
+});
+
 test('directPublish: stale editor cannot overwrite another revision',async({page,mockBackend})=>{
   const catalog=mockBackend.dataset.languages.en.catalog;
   await openApp(page,'/Dictionary%20app.html','teacher');
@@ -371,6 +392,7 @@ test('NL outside course: incomplete draft is private, completed submission is im
   await expect(page.locator('#edit-modal')).toBeHidden();
   const contains=()=>page.evaluate(()=>Account.repo.view('nl').vocab.some(c=>c.word==='de krant'));
   expect(await contains()).toBe(false);
+  await page.locator('#btn-work-drafts').click();
   await page.locator('#table-body tr').filter({hasText:'de krant'}).locator('[data-action=edit]').click();
   await page.locator('#f-example').fill('{Subject:Ik} {IrregularVerb:lees} [target:de krant].');
   await page.locator('#f-example-ru').fill('Я читаю газету.');
@@ -395,7 +417,13 @@ test('moderator corrects a proposal in place; original snapshot and authorship s
   const lang=mockBackend.dataset.languages.en;
   const [id,entry]=Object.entries(lang.submissions.learner)[0];
   const snapshot=structuredClone(entry.proposed);
+  await expect(page.locator('#table-body')).not.toContainText('stone');
+  await page.locator('#btn-work-drafts').click();
+  await expect(page.locator('#table-body')).toContainText('Отправлено');
+  await expect(page.locator('#table-body')).toContainText('камень!');
   await openApp(page,url,'teacher');
+  await page.locator('#btn-work-drafts').click();
+  await expect(page.locator('#badge-all')).toHaveText('(0)');
   await inlineWork(page,'review');
   await page.locator('#work-head [role=tablist] button').first().click();
   await page.locator('#inbox-items summary').click();
@@ -412,6 +440,12 @@ test('moderator corrects a proposal in place; original snapshot and authorship s
   expect(Object.values(value.senses)[0].ru).toEqual(['камень']);
   expect(lang.catalog.changes[entry.decision.operationId]).toMatchObject({action:'publish',
     submissionId:id,authorUid:'learner',moderatorUid:'teacher'});
+  await openApp(page,url,'learner');
+  await page.locator('[data-tab=en-ru]').click();
+  await expect(page.locator('#table-body')).toContainText('камень');
+  await expect(page.locator('#table-body')).not.toContainText('камень!');
+  await page.locator('#btn-work-drafts').click();
+  await expect(page.locator('#badge-all')).toHaveText('(0)');
 });
 
 test('Workbench switches in place between Опубликованные, Пополнить and Ревью',async({page,mockBackend})=>{
@@ -522,13 +556,29 @@ test('Edit modal shows source badge for catalog, draft, and submission records',
   await page.locator('#f-ru').fill('яблоко черновик');
   await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
-  await page.locator('#table-body tr').filter({hasText:'apple'}).locator('[data-action=edit]').click();
+  const table=page.locator('#table-body');
+  await expect(table).not.toContainText('яблоко черновик');
+  await table.locator('tr').filter({hasText:'apple'}).locator('[data-action=edit]').click();
+  await expect(page.locator('#f-ru')).toHaveValue('яблоко');
+  await expect(page.locator('#modal-source-badge')).toHaveText('Общая БД');
+  await page.locator('#btn-cancel-modal').click();
+  await page.locator('#btn-work-drafts').click();
+  await expect(page.locator('#btn-work-drafts')).toHaveClass(/is-active/);
+  await expect(page.locator('#badge-all')).toHaveText('(1)');
+  await expect(table).toContainText('яблоко черновик');
+  await table.locator('[data-action=edit]').click();
   await expect(page.locator('#modal-source-badge')).toHaveText('Черновик (есть в Общей БД)');
   await page.locator('#edit-form [type=submit]').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
   await page.locator('#table-body tr').filter({hasText:'apple'}).locator('[data-action=edit]').click();
-  await expect(page.locator('#modal-source-badge')).toHaveText('Заявка · на проверке (есть в Общей БД)');
-  await page.locator('#btn-cancel-modal').click();
+  await expect(page.locator('#modal-source-badge')).toHaveText('Отправлено (есть в Общей БД)');
+  await expect(table).toContainText('Отправлено');
+  await page.locator('#f-ru').fill('ещё одна правка');
+  await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await expect(table).toContainText('ещё одна правка');
+  await expect(table).not.toContainText('Отправлено');
+  await expect(page.locator('#badge-all')).toHaveText('(1)');
   await page.locator('#btn-add-row').click();
   await expect(page.locator('#modal-source-badge')).toHaveText('Новая запись');
   await page.locator('#btn-cancel-modal').click();
@@ -771,4 +821,8 @@ test('Выгрузить в БД retries offline outbox writes and submits/publi
   await page.locator('#btn-upload-db').click();
   await expect(page.locator('#conn-status')).toContainText('Опубликовано: 1');
   expect(JSON.stringify(mockBackend.dataset.languages.en.catalog)).toContain('sun');
+  await expect(page.locator('#table-body')).toContainText('солнце');
+  await page.locator('#btn-work-drafts').click();
+  await expect(page.locator('#table-body')).not.toContainText('солнце');
+  await expect(page.locator('#badge-all')).toHaveText('(0)');
 });

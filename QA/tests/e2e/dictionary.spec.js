@@ -26,6 +26,46 @@ test.describe('dictionary UI/E2E', () => {
     }
   });
 
+  test('«Все» и каждая вкладка отделяют личные версии от общих без повторной загрузки', async ({page,mockBackend}) => {
+    const task={prompt:'Мы идём.',answers:['Wij gaan.']};
+    seed(page,'Sentence_tasks_nl',[{topic:'Урок',build:task,write:task}]);
+    const drafts=mockBackend.dataset.users.learner.drafts={};
+    for(const [lang,{catalog}] of Object.entries(mockBackend.dataset.languages)) {
+      drafts[lang]={};
+      for(const irregular of [false,true]) {
+        const [entityId,original]=Object.entries(catalog.lexemes).find(([,v])=>!!v.grammar.irregular===irregular);
+        const item=structuredClone(original);
+        Object.values(item.senses)[0].ru=['Личная версия '+lang];
+        drafts[lang][entityId]={entityId,kind:'lexemes',version:1,baseVersions:{lexemes:{[entityId]:1}},
+          proposed:{lexemes:{[entityId]:item}}};
+      }
+    }
+    const [entityId,original]=Object.entries(mockBackend.dataset.languages.nl.catalog.tasks)[0];
+    drafts.nl[entityId]={entityId,kind:'tasks',version:1,baseVersions:{tasks:{[entityId]:1}},
+      proposed:{tasks:{[entityId]:{...original,topic:'Личная версия задания'}}}};
+    await page.evaluate(()=>pullAllFromFirebase());
+    const before=mockBackend.requests.length;
+    await page.locator('[data-tab=all]').click();
+    const rows=page.locator('#table-body tr').filter({hasText:'Личная версия'});
+    await expect(rows).toHaveCount(0);
+    await page.locator('#btn-work-drafts').click();
+    await expect(page.locator('#badge-all')).toHaveText('(7)');
+    await expect(rows).toHaveCount(7);
+    await page.locator('#search-input').fill('Личная версия fr');
+    await expect(rows).toHaveCount(2);
+    await page.locator('#btn-reset-filters').click();
+    for(const tab of ['en-ru','nl-ru','fr-ru','irr-en','irr-nl','irr-fr','sentences-nl']) {
+      await page.locator('[data-tab="'+tab+'"]').click();
+      await expect(page.locator('#badge-'+tab)).toHaveText('(1)');
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toContainText('Черновик');
+    }
+    await page.locator('#btn-work-published').click();
+    await expect(page.locator('#table-body')).toContainText('Урок');
+    await expect(rows).toHaveCount(0);
+    expect(mockBackend.requests).toHaveLength(before);
+  });
+
   test('добавление, редактирование и изоляция черновика', async ({ page }) => {
     await page.locator('[data-tab="en-ru"]').click();
     await page.locator('#btn-add-row').click();
@@ -36,6 +76,9 @@ test.describe('dictionary UI/E2E', () => {
     const save = page.locator('#btn-save-draft');
     await save.click();
     const row = page.locator('#table-body tr').filter({ hasText: 'tree' });
+    await expect(page.locator('#edit-modal')).toBeHidden();
+    await expect(row).toHaveCount(0);
+    await page.locator('#btn-work-drafts').click();
     await expect(row).toContainText('дерево');
     await row.locator('[data-action=edit]').click();
     await page.locator('#f-ru').fill('древо');
@@ -44,6 +87,8 @@ test.describe('dictionary UI/E2E', () => {
     await expect(row.locator('[data-action=delete],[data-action=archive]')).toHaveCount(0);
     await openApp(page);
     await page.locator('[data-tab=en-ru]').click();
+    await expect(row).toHaveCount(0);
+    await page.locator('#btn-work-drafts').click();
     await expect(row).toContainText('древо');
   });
 
@@ -56,6 +101,7 @@ test.describe('dictionary UI/E2E', () => {
       const save=page.locator('#btn-save-draft');
       await save.click();
       await expect(page.locator('#conn-status')).toContainText('Сохранено без урока');
+      await page.locator('#btn-work-drafts').click();
       await page.locator('#filter-select').selectOption({label:'Без урока'});
       const row=page.locator('#table-body tr').filter({hasText:word});
       await expect(row).toContainText('Без урока');
@@ -73,7 +119,7 @@ test.describe('dictionary UI/E2E', () => {
       await save.click();
       await expect(row).toHaveCount(0);
       await expect(draft.locator('button').filter({hasText:'Отправить на ревью'})).toHaveCount(0);
-      await page.locator('#btn-work-published').click();
+      await page.locator('#btn-work-drafts').click();
       await page.locator('#filter-select').selectOption('all');
       await expect(row).toContainText('1 Mond (2.1)');
     });
@@ -94,7 +140,10 @@ test.describe('dictionary UI/E2E', () => {
     await page.locator('#f-lesson').selectOption('');
     await page.locator('#edit-form button[type=submit]').click();
     await expect(page.locator('#edit-modal')).toBeHidden();
-    await expect(page.getByRole('cell',{name:'1 Mond (2.1)',exact:true})).toHaveCount(273);
+    await expect(page.getByRole('cell',{name:'1 Mond (2.1)',exact:true})).toHaveCount(274);
+    await page.locator('#btn-work-drafts').click();
+    await expect(page.locator('#badge-nl-ru')).toHaveText('(1)');
+    await expect(page.locator('#table-body')).toContainText('Отправлено');
     await expect(page.getByRole('cell',{name:'Вне курса',exact:true})).toHaveCount(1);
     await page.locator('#btn-add-row').click();
     await expect(page.locator('#f-lesson')).toHaveValue('');
@@ -109,7 +158,10 @@ test.describe('dictionary UI/E2E', () => {
     await expect(page.locator('select#f-lesson option')).toHaveText(['Вне курса', ...titles]);
     await page.locator('#f-lesson').selectOption('12 Schrif (2.1)');
     await page.locator('#edit-form button[type=submit]').click();
+    await expect(page.locator('#edit-modal')).toBeHidden();
+    await page.locator('#btn-work-drafts').click();
     await expect(page.locator('#table-body tr').first()).toContainText('12 Schrif (2.1)');
+    await page.locator('#btn-work-published').click();
 
     await page.locator('[data-tab="sentences-nl"]').click();
     const sources = ['Scr3 · Een dag uit mijn leven', undefined, 'Scr4 · Wie was dat?',
@@ -137,10 +189,13 @@ test.describe('dictionary UI/E2E', () => {
     await expect(page.locator('#f-source')).toHaveValue('3 Schrif (2.1)');
     await page.locator('#f-source').selectOption('12 Mond (2.1)');
     await page.locator('#edit-form button[type=submit]').click();
-    await expect(page.locator('#table-body tr')).toHaveText([/Тема 5/]);
+    await expect(page.locator('#edit-modal')).toBeHidden();
+    await expect(page.locator('#table-body tr')).toHaveText([/Тема 0/, /Тема 5/]);
+    await page.locator('#btn-work-drafts').click();
+    await expect(page.locator('#table-body tr')).toHaveText([/Тема 0/]);
     const saved = await page.evaluate(() => state.data['sentences-nl']);
     expect(saved.map(item => item.source)).toEqual([
-      '12 Mond (2.1)', 'Базовые конструкции', '4 Schrif (2.1)', '4 Mond (2.1)', '6 Mond (2.1)', '3 Schrif (2.1)'
+      '12 Mond (2.1)'
     ]);
   });
 

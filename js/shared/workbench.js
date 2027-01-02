@@ -118,16 +118,17 @@
     return field;
   }
   function syncSwitcher(){
-    const published=!active;
-    byId('btn-work-published')?.classList.toggle('is-active',published);
+    const tableVisible=!active;
+    byId('btn-work-published')?.classList.toggle('is-active',tableVisible && !state.showDrafts);
+    byId('btn-work-drafts')?.classList.toggle('is-active',tableVisible && state.showDrafts);
     byId('btn-work-mine')?.classList.toggle('is-active',active==='mine');
     byId('inbox')?.classList.toggle('is-active',active==='review');
     for(const id of ['tabs-bar','published-controls','published-panel']){
       const node=byId(id);
-      if(node)node.hidden=!published;
+      if(node)node.hidden=!tableVisible;
     }
-    if(head)head.hidden=published;
-    if(root)root.hidden=published;
+    if(head)head.hidden=tableVisible;
+    if(root)root.hidden=tableVisible;
   }
   function render(){
     const scroll=window.scrollY;
@@ -390,10 +391,12 @@
   function titleFor(mode){
     return mode==='review'?'Словарь · Ревью':'Словарь · Пополнить';
   }
-  function closeWorkbench(){
+  function closeWorkbench(showDrafts=false){
     ReviewNotes.flush();
     active=null;
+    state.showDrafts=showDrafts;
     syncSwitcher();
+    renderAll();
     document.title=dictionaryTitle;
     if(location.protocol!=='file:')history.replaceState(null,'',location.pathname);
   }

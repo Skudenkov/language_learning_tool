@@ -451,6 +451,7 @@ test('5.3 / 8: second moderator cannot approve over a newer note; clearing block
   await page.locator('#f-ru').fill('газета');
   await page.locator('#btn-save-draft').click();
   await expect(page.locator('#mine-count')).toHaveText('1');
+  await page.locator('#btn-work-drafts').click();
   await page.locator('#table-body tr').filter({hasText:'de krant'}).locator('[data-action=edit]').click();
   await page.locator('#f-example').fill('Ik lees [target:de krant].');
   await page.locator('#f-example-ru').fill('Я читаю газету.');
