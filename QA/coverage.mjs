@@ -8,6 +8,8 @@ import report from 'istanbul-lib-report';
 import reports from 'istanbul-reports';
 
 const root = process.cwd();
+// Keep a focused run separate so it never replaces the full browser report.
+const scriptsOnly = process.argv.includes('--scripts');
 const work = mkdtempSync(resolve('QA/.coverage-'));
 const snapshots = join(work, 'snapshots');
 const map = coverage.createCoverageMap({});
@@ -27,7 +29,7 @@ try {
     'package.json', 'css', 'js', 'scripts']) {
     cpSync(path, join(work, path), { recursive: true });
   }
-  for (const dir of ['js', 'scripts']) {
+  for (const dir of scriptsOnly ? ['scripts'] : ['js', 'scripts']) {
     for (const name of readdirSync(dir, { recursive: true })) {
       if (!/\.m?js$/.test(name)) continue;
       const file = join(dir, name);
@@ -35,6 +37,10 @@ try {
     }
   }
   for (const file of readdirSync(root).filter(name => name.endsWith('.html'))) {
+    if (scriptsOnly) {
+      cpSync(file, join(work, file));
+      continue;
+    }
     const source = read(file);
     const html = source.replace(/<script>([\s\S]*?)<\/script>/g, (_, code, offset) => {
       const padding = '\n'.repeat(source.slice(0, offset).split('\n').length - 1);
@@ -42,7 +48,7 @@ try {
     });
     writeFileSync(join(work, file), html);
   }
-  for (const task of ['test', 'test:e2e']) {
+  for (const task of scriptsOnly ? ['test'] : ['test', 'test:e2e']) {
     const run = spawnSync('npm', ['run', task], {
       cwd: work, stdio: 'inherit', env: { ...process.env, QA_COVERAGE_DIR: snapshots }
     });
@@ -56,7 +62,7 @@ try {
     }
     map.merge(data);
   }
-  const context = report.createContext({ dir: resolve('QA/coverage'), coverageMap: map });
+  const context = report.createContext({ dir: resolve(scriptsOnly ? 'QA/coverage/scripts-only' : 'QA/coverage'), coverageMap: map });
   for (const type of ['text', 'html', 'json-summary', 'json']) reports.create(type).execute(context);
   console.log('Отчёт:', relative(root, join(context.dir, 'index.html')));
 } finally {

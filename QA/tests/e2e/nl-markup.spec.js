@@ -356,7 +356,10 @@ test('NL-2: one configured joint task, two skills, no fragment schedules', async
   await page.getByLabel('Пропуск 1').fill('Doe');
   await page.getByLabel('Пропуск 2').fill('het licht');
   await page.getByLabel('Пропуск 3').fill('uit');
-  await page.locator('#sentence-action').click();
+  const last = page.getByLabel('Пропуск 3');
+  await last.dispatchEvent('keydown',{key:'Enter',isComposing:true});
+  expect(await page.evaluate(()=>Account.repo.queue.events)).toHaveLength(0);
+  await last.press('Enter');
   await expect(page.locator('#sentence-action')).toContainText('Далее');
   const events=await page.evaluate(()=>Account.repo.queue.events);
   expect(events).toHaveLength(1);

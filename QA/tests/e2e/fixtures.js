@@ -21,24 +21,29 @@ export async function collectCoverage(page) {
   for (const json of snapshots) writeFileSync(dir + '/' + randomUUID() + '.json', json);
 }
 
+export async function installCoverage(context) {
+  if (!process.env.QA_COVERAGE_DIR) return;
+  // pagehide runs synchronously. Keep just the counters across same-origin
+  // reloads, without waiting on Playwright while a navigation is in flight.
+  await context.addInitScript(() => {
+    const key = 'qa-coverage';
+    const previous = JSON.parse(sessionStorage.getItem(key) || '[]');
+    sessionStorage.removeItem(key);
+    window.coverageSnapshots = () => {
+      const counters = {};
+      for (const [file, { s, f, b }] of Object.entries(window.__coverage__ || {})) {
+        counters[file] = { s, f, b };
+      }
+      return [...previous, JSON.stringify(counters)];
+    };
+    addEventListener('pagehide', () => sessionStorage.setItem(key, JSON.stringify(window.coverageSnapshots())));
+  });
+}
+
 export const test = base.extend({
   coverageSnapshot: [async ({ context }, use) => {
     if (!process.env.QA_COVERAGE_DIR) return use();
-    // pagehide runs synchronously. Keep just the counters across same-origin
-    // reloads, without waiting on Playwright while a navigation is in flight.
-    await context.addInitScript(() => {
-      const key = 'qa-coverage';
-      const previous = JSON.parse(sessionStorage.getItem(key) || '[]');
-      sessionStorage.removeItem(key);
-      window.coverageSnapshots = () => {
-        const counters = {};
-        for (const [file, { s, f, b }] of Object.entries(window.__coverage__ || {})) {
-          counters[file] = { s, f, b };
-        }
-        return [...previous, JSON.stringify(counters)];
-      };
-      addEventListener('pagehide', () => sessionStorage.setItem(key, JSON.stringify(window.coverageSnapshots())));
-    });
+    await installCoverage(context);
     await use();
     for (const page of context.pages()) await collectCoverage(page);
   }, { auto: true }],

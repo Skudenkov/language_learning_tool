@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {test,expect,seed,openApp,inlineWork,collectCoverage} from './fixtures.js';
+import {test,expect,seed,openApp,inlineWork,installCoverage,collectCoverage} from './fixtures.js';
 async function download(page,button){
   const pending=page.waitForEvent('download');
   await button.click();
@@ -231,6 +231,7 @@ test('5.3 / 2: flagged export survives clean device, student proposes; moderator
   expect((await download(page,page.locator('#btn-export-json'))).entries).toHaveLength(3);
   for(const s of file.sentences)s.text=s.text.replace('Ik','{Subject:Ik}');
   const device=await browser.newContext({baseURL:'http://127.0.0.1:4173'});
+  await installCoverage(device);
   const second=await device.newPage();
   await mockBackend.attach(second);
   await openApp(second,url);
@@ -458,6 +459,7 @@ test('5.3 / 8: second moderator cannot approve over a newer note; clearing block
   await page.locator('#edit-form [type=submit]').click();
   await expect(page.locator('#mine-count')).toHaveText('0');
   const device=await browser.newContext({baseURL:'http://127.0.0.1:4173'});
+  await installCoverage(device);
   const other=await device.newPage();
   await mockBackend.attach(other);
   await openApp(other,url,'other');

@@ -2,7 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { parse } from '../../scripts/nl1-parser.mjs';
 import { convert, migrate, prepare, verify } from '../../scripts/migrate-nl.mjs';
 
 const original = { users: { demo: {
@@ -142,6 +143,7 @@ it('CLI writes reviewed copies only, refuses overwrites and withholds conflicted
   const read = path => JSON.parse(readFileSync(path, 'utf8'));
   try {
     writeFileSync(input, JSON.stringify(original));
+    expect(run('unknown').stderr).toContain('Укажите prepare или check');
     expect(run('prepare', input, batch).status).toBe(0);
     expect(read(batch)).toEqual(prepare(original));
     expect(run('prepare', input, batch).stderr).toContain('EEXIST');
@@ -158,4 +160,40 @@ it('CLI writes reviewed copies only, refuses overwrites and withholds conflicted
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe('frozen NL-1 parser diagnostics', () => {
+  it.each([
+    ['{Ik}', 1, 'имя маркера'],
+    ['x \\q', 3, 'экранирование'],
+    ['{Time:nu}', 1, 'неизвестная роль'],
+    ['{Subject: }', 1, 'пустая роль'],
+    ['x ]', 3, 'неверная вложенность'],
+    ['[verb:ga', 1, 'не закрыт'],
+    ['[[ga|]]', 6, 'пустое значение'],
+    ['[target:a|b]', 10, 'альтернатив'],
+    ['[unknown:a]', 1, 'неизвестное действие'],
+    ['[target:a] [target:b]', 12, 'только один target'],
+    ['((Ik|Wij)) [[ga|gaan|gaat]]', 12, 'разное число вариантов'],
+    ['Ik [[ga]].', 4, 'не совпадает с word', { vocab: true, word: 'gaan' }]
+  ])('%s reports the original one-based position', (text, position, reason, options) => {
+    expect(() => parse(text, options)).toThrow(new RegExp('^Позиция ' + position + ': .*' + reason));
+  });
+});
+
+it('rejects ambiguous ownership and retains physical indexes across deleted Firebase rows', () => {
+  expect(() => prepare({})).toThrow('одного пользователя');
+  expect(() => prepare({ users: { ...original.users, second: {} } })).toThrow('одного пользователя');
+  const sparse = structuredClone(original);
+  const user = sparse.users.demo;
+  user.Nl_vocab_trainer.words.unshift(null);
+  user.Irregular_verbs_nl.verbs.unshift(null);
+  user.Sentence_tasks_nl.unshift(null);
+  const batch = prepare(sparse);
+  expect(Object.keys(batch.fields).sort()).toEqual(Object.keys(reviewed().fields).map(k => k.replace('/0/', '/1/')).sort());
+  for (const field of Object.values(batch.fields)) field.marked = field.actions;
+  const { ok, output } = migrate(sparse, batch, sparse);
+  expect(ok).toBe(true);
+  expect(output.users.demo.Nl_vocab_trainer.words[0]).toBeNull();
+  expect(output.users.demo.Nl_vocab_trainer.words[1].example).toBe('Ik [target:werk].');
 });
