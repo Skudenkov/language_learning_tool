@@ -14,13 +14,13 @@ test.describe('dictionary UI/E2E', () => {
   });
 
   test('вкладки слов, глаголов и предложений, поиск, фильтр и сортировка', async ({ page }) => {
-    await expect(page.locator('#tabs-bar [data-tab]')).toHaveCount(7);
+    await expect(page.locator('#tabs-bar [data-tab]')).toHaveCount(8);
     await page.locator('#search-input').fill('apple');
     await expect(page.locator('#search-input')).toHaveValue('apple');
     await page.locator('#search-input').fill('');
     await expect(page.locator('#filter-select')).toBeVisible();
     await page.locator('#sort-select').selectOption('default');
-    for (const tab of ['en-ru', 'nl-ru', 'fr-ru', 'irr-en', 'irr-nl', 'irr-fr', 'sentences-nl']) {
+    for (const tab of ['all', 'en-ru', 'nl-ru', 'fr-ru', 'irr-en', 'irr-nl', 'irr-fr', 'sentences-nl']) {
       await page.locator(`[data-tab="${tab}"]`).click();
       await expect(page.locator(`[data-tab="${tab}"]`)).toHaveClass(/is-active/);
     }

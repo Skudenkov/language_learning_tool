@@ -39,6 +39,8 @@
 .wb-status { margin:0; font-size:.82rem; color:var(--text-muted); }
 .wb-status:empty { display:none; }
 .wb-inline-group,.wb-tools,.wb-actions,.wb-filters,.wb-sections { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.wb-sections-top { margin-top:-.5rem; }
+.wb-filter-head { display:flex; align-items:center; gap:.5rem; }
 .wb-search { flex:1 1 0%; min-width:200px; }
 .wb-date-field { display:inline-flex; align-items:center; gap:.35rem; font-size:.75rem; font-weight:600; color:var(--text-muted); }
 .wb-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; font-size:.75rem; color:var(--text-muted); padding:0 .25rem; }

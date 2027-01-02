@@ -115,6 +115,11 @@
       color: #ffffff;
     }
 
+    .tab-btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
     .input-field {
       background-color: var(--bg-card);
       color: var(--text-main);
@@ -188,33 +193,39 @@
           <button type="button" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer" id="inbox" hidden>Ревью (<span id="inbox-count">…</span>)</button>
         </div>
         <div id="tabs-bar" class="flex flex-wrap gap-2" role="tablist">
+          <button type="button" data-tab="all" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+            Все <span class="opacity-75 text-xs" id="badge-all">(0)</span>
+          </button>
           <button type="button" data-tab="en-ru" class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
-            🇬🇧 EN ↔ RU <span class="opacity-75 text-xs" id="badge-en-ru">(0)</span>
+            🇬🇧 EN <span class="opacity-75 text-xs" id="badge-en-ru">(0)</span>
           </button>
           <button type="button" data-tab="nl-ru" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
-            🇳🇱 NL ↔ RU <span class="opacity-75 text-xs" id="badge-nl-ru">(0)</span>
+            🇳🇱 NL <span class="opacity-75 text-xs" id="badge-nl-ru">(0)</span>
           </button>
           <button type="button" data-tab="fr-ru" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
-            🇫🇷 FR ↔ RU <span class="opacity-75 text-xs" id="badge-fr-ru">(0)</span>
+            🇫🇷 FR <span class="opacity-75 text-xs" id="badge-fr-ru">(0)</span>
           </button>
           <button type="button" data-tab="irr-en" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
-            ⚡ Глаголы EN <span class="opacity-75 text-xs" id="badge-irr-en">(0)</span>
+            🇬🇧 Глаголы EN <span class="opacity-75 text-xs" id="badge-irr-en">(0)</span>
           </button>
           <button type="button" data-tab="irr-nl" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
-            ⚡ Глаголы NL <span class="opacity-75 text-xs" id="badge-irr-nl">(0)</span>
+            🇳🇱 Глаголы NL <span class="opacity-75 text-xs" id="badge-irr-nl">(0)</span>
           </button>
           <button type="button" data-tab="irr-fr" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
-            ⚡ Глаголы FR <span class="opacity-75 text-xs" id="badge-irr-fr">(0)</span>
+            🇫🇷 Глаголы FR <span class="opacity-75 text-xs" id="badge-irr-fr">(0)</span>
           </button>
           <button type="button" data-tab="sentences-nl" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
-            Собери предложение · NL <span class="opacity-75 text-xs" id="badge-sentences-nl">(0)</span>
+            Фразы NL <span class="opacity-75 text-xs" id="badge-sentences-nl">(0)</span>
           </button>
         </div>
       </div>
 
       <div id="published-controls" class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">
-          <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Фильтры</div>
+          <div class="flex items-center gap-2">
+            <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Фильтры</div>
+            <button id="btn-reset-filters" type="button" class="tab-btn rounded-2xl px-3 py-1 text-xs font-semibold cursor-pointer">Сбросить</button>
+          </div>
           <div class="flex flex-wrap items-center gap-2">
             <input id="search-input" type="search" placeholder="Поиск по слову, переводу, формам или примеру..."
                    class="input-field rounded-2xl px-3.5 py-2 text-xs sm:text-sm flex-1 min-w-[200px]" />
@@ -351,14 +362,15 @@
 
   <script>
     const TAB_META = {
-      'sentences-nl': { kind: 'sentences', lang: 'nl', label: 'Собери предложение · NL', node: 'Sentence_tasks_nl', arrayKey: 'lessons' },
-      'en-ru': { kind: 'vocab', lang: 'en', speechLang: 'en-US', label: 'EN ↔ RU', node: 'En_vocab_trainer', arrayKey: 'words' },
-      'nl-ru': { kind: 'vocab', lang: 'nl', speechLang: 'nl-NL', label: 'NL ↔ RU', node: 'Nl_vocab_trainer', arrayKey: 'words' },
-      'fr-ru': { kind: 'vocab', lang: 'fr', speechLang: 'fr-FR', label: 'FR ↔ RU', node: 'Fr_vocab_trainer', arrayKey: 'words' },
-      'irr-en': { kind: 'verbs', lang: 'en', speechLang: 'en-US', label: 'Глаголы EN', node: 'Irregular_verbs_en', arrayKey: 'verbs' },
-      'irr-nl': { kind: 'verbs', lang: 'nl', speechLang: 'nl-NL', label: 'Глаголы NL', node: 'Irregular_verbs_nl', arrayKey: 'verbs' },
-      'irr-fr': { kind: 'verbs', lang: 'fr', speechLang: 'fr-FR', label: 'Глаголы FR', node: 'Irregular_verbs_fr', arrayKey: 'verbs' }
+      'sentences-nl': { kind: 'sentences', lang: 'nl', label: 'Фразы NL', tabLabel: 'Фразы NL', node: 'Sentence_tasks_nl', arrayKey: 'lessons' },
+      'en-ru': { kind: 'vocab', lang: 'en', speechLang: 'en-US', label: 'EN', tabLabel: '🇬🇧 EN', node: 'En_vocab_trainer', arrayKey: 'words' },
+      'nl-ru': { kind: 'vocab', lang: 'nl', speechLang: 'nl-NL', label: 'NL', tabLabel: '🇳🇱 NL', node: 'Nl_vocab_trainer', arrayKey: 'words' },
+      'fr-ru': { kind: 'vocab', lang: 'fr', speechLang: 'fr-FR', label: 'FR', tabLabel: '🇫🇷 FR', node: 'Fr_vocab_trainer', arrayKey: 'words' },
+      'irr-en': { kind: 'verbs', lang: 'en', speechLang: 'en-US', label: 'Глаголы EN', tabLabel: '🇬🇧 Глаголы EN', node: 'Irregular_verbs_en', arrayKey: 'verbs' },
+      'irr-nl': { kind: 'verbs', lang: 'nl', speechLang: 'nl-NL', label: 'Глаголы NL', tabLabel: '🇳🇱 Глаголы NL', node: 'Irregular_verbs_nl', arrayKey: 'verbs' },
+      'irr-fr': { kind: 'verbs', lang: 'fr', speechLang: 'fr-FR', label: 'Глаголы FR', tabLabel: '🇫🇷 Глаголы FR', node: 'Irregular_verbs_fr', arrayKey: 'verbs' }
     };
+    const TAB_ORDER = ['en-ru', 'nl-ru', 'fr-ru', 'irr-en', 'irr-nl', 'irr-fr', 'sentences-nl'];
 
     const FORM_KEY_LABELS = {
       'ott:ik': 'OTT · ik',
@@ -425,7 +437,8 @@
       sentenceRevision: 0,
       pendingMetaEdits: [],
       dirtyTabs: {},
-      editingIndex: null
+      editingIndex: null,
+      editingTab: null
     };
 
     const exampleText = ex => ex.text || ex.nl || '';
@@ -837,23 +850,28 @@
       `;
     }
 
-    function getFilteredAndSortedRows() {
-      const tabKey = state.activeTab;
+    function filterRowsForTab(tabKey, isAll = false) {
       const meta = TAB_META[tabKey];
       const list = state.data[tabKey] || [];
       const q = state.search.trim().toLowerCase();
       const plain = value => meta.lang === 'nl' ? NlMarkup.clean(value, { vocab: meta.kind === 'vocab' }) : String(value || '');
 
-      const indexed = list.map((item, idx) => ({ item, idx }));
-
-      const filtered = indexed.filter(({ item }) => {
+      return list.map((item, idx) => ({ item, idx, tabKey })).filter(({ item }) => {
         if (state.flaggedOnly && !item?.flagged) return false;
-        if(meta.lang==='nl' && meta.kind!=='sentences' && state.lessonFilter &&
-          (item.lesson || 'Без урока')!==state.lessonFilter)return false;
+        if (state.lessonFilter) {
+          if (meta.lang !== 'nl') return false;
+          if (meta.kind === 'sentences') {
+            if (isAll && (item?.source || LessonCatalog.basic) !== state.lessonFilter) return false;
+          } else if ((item.lesson || 'Без урока') !== state.lessonFilter) return false;
+        }
         if (meta.kind === 'sentences') {
           if (!item) return false;
           const source = item.source || LessonCatalog.basic;
-          if (state.filter !== 'all' && source !== state.filter) return false;
+          if (isAll) {
+            if (state.filter === 'lesson:') {
+              if (source !== LessonCatalog.basic) return false;
+            } else if (state.filter !== 'all') return false;
+          } else if (state.filter !== 'all' && source !== state.filter) return false;
           return !q || JSON.stringify({ ...item, source, build: cleanBuild(item.build) }).toLowerCase().includes(q);
         }
         if (meta.kind === 'vocab') {
@@ -872,11 +890,17 @@
         } else {
           const auxList = item.auxiliary || [];
           const lesson = meta.lang === 'nl' ? String(item.lesson || '') : '';
-          if (state.filter.startsWith('lesson:') && lesson !== state.filter.slice(7)) return false;
-          if (state.filter === 'aux-hebben' && !auxList.includes('hebben')) return false;
-          if (state.filter === 'aux-zijn' && !auxList.includes('zijn')) return false;
-          if (state.filter === 'needs-markup' && !validateNlVerbExamples(item).length) return false;
-          if (state.filter === 'no-examples' && Array.isArray(item.examples) && item.examples.length > 0) return false;
+          if (isAll) {
+            if (state.filter === 'lesson:') {
+              if (meta.lang !== 'nl' || (!item.lessonPending && !item.outsideCourse)) return false;
+            } else if (state.filter !== 'all') return false;
+          } else {
+            if (state.filter.startsWith('lesson:') && lesson !== state.filter.slice(7)) return false;
+            if (state.filter === 'aux-hebben' && !auxList.includes('hebben')) return false;
+            if (state.filter === 'aux-zijn' && !auxList.includes('zijn')) return false;
+            if (state.filter === 'needs-markup' && !validateNlVerbExamples(item).length) return false;
+            if (state.filter === 'no-examples' && Array.isArray(item.examples) && item.examples.length > 0) return false;
+          }
 
           if (!q) return true;
           const formsStr = Object.values(item.forms || {}).join(' ').toLowerCase();
@@ -899,12 +923,25 @@
           );
         }
       });
+    }
 
-      const getKey = item => (meta.kind === 'sentences'
-        ? item.topic || cleanBuild(item.build)?.prompt || ''
-        : plain(item.word || item.lemma || '')
-      ).toLowerCase();
-      const getDiff = (item) => {
+    function getFilteredAndSortedRows() {
+      const isAll = state.activeTab === 'all';
+      const filtered = isAll
+        ? TAB_ORDER.flatMap(k => filterRowsForTab(k, true))
+        : filterRowsForTab(state.activeTab, false);
+
+      const getKey = (item, tabKey) => {
+        const meta = TAB_META[tabKey];
+        const plain = value => meta.lang === 'nl' ? NlMarkup.clean(value, { vocab: meta.kind === 'vocab' }) : String(value || '');
+        return (meta.kind === 'sentences'
+          ? item.topic || cleanBuild(item.build)?.prompt || ''
+          : plain(item.word || item.lemma || '')
+        ).toLowerCase();
+      };
+      const getDiff = (item, tabKey) => {
+        const meta = TAB_META[tabKey];
+        if (meta.kind === 'sentences') return 0;
         if (meta.kind === 'verbs' && item.fsrs?.forms) {
           const vals = Object.values(item.fsrs.forms).flatMap((f) => [
             f.recognition?.difficulty ?? 5,
@@ -914,7 +951,9 @@
         }
         return Math.max(item.fsrs?.recognition?.difficulty || 5, item.fsrs?.spelling?.difficulty || 5);
       };
-      const getStab = (item) => {
+      const getStab = (item, tabKey) => {
+        const meta = TAB_META[tabKey];
+        if (meta.kind === 'sentences') return Infinity;
         if (meta.kind === 'verbs' && item.fsrs?.forms) {
           const vals = Object.values(item.fsrs.forms).flatMap((f) => [
             f.recognition?.stability ?? 0,
@@ -926,13 +965,13 @@
       };
 
       if (state.sort === 'alpha-asc') {
-        filtered.sort((a, b) => getKey(a.item).localeCompare(getKey(b.item)));
+        filtered.sort((a, b) => getKey(a.item, a.tabKey).localeCompare(getKey(b.item, b.tabKey)));
       } else if (state.sort === 'alpha-desc') {
-        filtered.sort((a, b) => getKey(b.item).localeCompare(getKey(a.item)));
+        filtered.sort((a, b) => getKey(b.item, b.tabKey).localeCompare(getKey(a.item, a.tabKey)));
       } else if (state.sort === 'difficulty-desc') {
-        filtered.sort((a, b) => getDiff(b.item) - getDiff(a.item));
+        filtered.sort((a, b) => getDiff(b.item, b.tabKey) - getDiff(a.item, a.tabKey));
       } else if (state.sort === 'stability-asc') {
-        filtered.sort((a, b) => getStab(a.item) - getStab(b.item));
+        filtered.sort((a, b) => getStab(a.item, a.tabKey) - getStab(b.item, b.tabKey));
       }
 
       return filtered;
@@ -941,9 +980,10 @@
     function renderFilterOptions() {
       const sel = document.getElementById('filter-select');
       if (!sel) return;
-      const meta = TAB_META[state.activeTab];
+      const isAll = state.activeTab === 'all';
+      const meta = isAll ? null : TAB_META[state.activeTab];
       const lessonFilter=document.getElementById('lesson-filter');
-      lessonFilter.hidden=meta.lang!=='nl' || meta.kind==='sentences';
+      lessonFilter.hidden=!isAll && (meta.lang!=='nl' || meta.kind==='sentences');
       if(!lessonFilter.hidden){
         lessonFilter.replaceChildren(new Option('Все уроки',''),new Option('Без урока','Без урока'));
         for(const label of LessonCatalog.lessons)lessonFilter.add(new Option(label,label));
@@ -952,7 +992,15 @@
       const currentVal = state.filter;
       sel.innerHTML = '';
 
-      if (meta.kind === 'sentences') {
+      if (isAll) {
+        const cats = new Set(TOPIC_CATEGORIES);
+        for (const key of TAB_ORDER) {
+          if (TAB_META[key].kind !== 'vocab') continue;
+          (state.data[key] || []).forEach((c) => { if (c.category) cats.add(c.category); });
+        }
+        const opts = [{ value: 'all', label: 'Все категории' }, { value: 'lesson:', label: 'Без урока' }, ...Array.from(cats).map((c) => ({ value: c, label: c }))];
+        opts.forEach((o) => sel.add(new Option(o.label, o.value)));
+      } else if (meta.kind === 'sentences') {
         sel.add(new Option('Все уроки', 'all'));
         const sources = new Set(state.data[state.activeTab].filter(Boolean).map(item => item.source || LessonCatalog.basic));
         for (const source of new Set([...LessonCatalog.lessons, ...sources])) {
@@ -1008,17 +1056,94 @@
       const tbody = document.getElementById('table-body');
       if (!thead || !tbody) return;
 
-      const meta = TAB_META[state.activeTab];
-      document.documentElement.classList.toggle('nl-grammar', meta.lang === 'nl');
+      const isAll = state.activeTab === 'all';
+      const meta = isAll ? null : TAB_META[state.activeTab];
+      document.documentElement.classList.toggle('nl-grammar', isAll || meta.lang === 'nl');
       document.getElementById('nlGrammarLegend').hidden = true;
       const rows = getFilteredAndSortedRows();
 
       const totalEl = document.getElementById('total-count');
       const visEl = document.getElementById('visible-count');
-      if (totalEl) totalEl.textContent = String((state.data[state.activeTab] || []).length);
+      const totalCount = isAll
+        ? TAB_ORDER.reduce((sum, key) => sum + (state.data[key] || []).length, 0)
+        : (state.data[state.activeTab] || []).length;
+      if (totalEl) totalEl.textContent = String(totalCount);
       if (visEl) visEl.textContent = String(rows.length);
 
-      if (meta.kind === 'sentences') {
+      if (isAll) {
+        thead.innerHTML = `
+          <tr>
+            <th class="py-3 px-3 font-semibold w-12">#</th>
+            <th class="py-3 px-3 font-semibold">Раздел</th>
+            <th class="py-3 px-3 font-semibold">Запись</th>
+            <th class="py-3 px-3 font-semibold">Перевод / письмо</th>
+            <th class="py-3 px-3 font-semibold">Категория</th>
+            <th class="py-3 px-3 font-semibold">Урок</th>
+            <th class="py-3 px-3 font-semibold">Пример / разметка</th>
+            <th class="py-3 px-3 font-semibold">FSRS-6</th>
+            <th class="py-3 px-3 font-semibold text-right w-20">Действия</th>
+          </tr>
+        `;
+        if (rows.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="9" class="py-8 px-4 text-center text-xs sm:text-sm" style="color: var(--text-muted);">
+                Записей не найдено. Нажмите «⬇ Загрузить из БД» или выберите раздел для добавления.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+        tbody.innerHTML = rows.map(({ item, idx, tabKey }, rowNum) => {
+          const m = TAB_META[tabKey];
+          const isNl = m.lang === 'nl';
+          let entryHtml, ruHtml, catHtml, lessonHtml, exampleHtml, fsrsHtml;
+          if (m.kind === 'sentences') {
+            entryHtml = `<strong>${escapeHtml(item.topic || '—')}</strong><div class="text-xs">${formatBuildHtml(item.build)}</div>`;
+            ruHtml = `${escapeHtml(item.write?.prompt || '')}${item.write?.answers?.[0] ? `<div style="color: var(--text-muted);">${escapeHtml(item.write.answers[0])}</div>` : ''}`;
+            catHtml = '<span style="color: var(--text-muted);">—</span>';
+            lessonHtml = escapeHtml(item.source || LessonCatalog.basic);
+            exampleHtml = '<span style="color: var(--text-muted);">—</span>';
+            fsrsHtml = '<span style="color: var(--text-muted);">—</span>';
+          } else if (m.kind === 'vocab') {
+            entryHtml = `<span>${escapeHtml(item.emoji || '📘')}</span> ${isNl ? formatMarkedSentenceHtml(item.word, m) : escapeHtml(item.word)}`;
+            ruHtml = escapeHtml(item.ru);
+            catHtml = `<span class="px-2.5 py-1 rounded-full" style="background-color: var(--bg-soft);">${escapeHtml(item.category)}</span>`;
+            lessonHtml = escapeHtml(item.lesson || (item.outsideCourse ? 'Вне курса' : item.lessonPending ? 'Без урока' : '—'));
+            exampleHtml = `${item.example ? `<div>${formatMarkedSentenceHtml(item.example, m)}</div>` : '<span style="color: var(--text-muted);">—</span>'}${item.exampleRu ? `<div style="color: var(--text-muted);">${escapeHtml(item.exampleRu)}</div>` : ''}`;
+            fsrsHtml = escapeHtml(formatFsrsSummary(item));
+          } else {
+            const lemma = isNl ? NlMarkup.clean(item.lemma) : item.lemma;
+            const auxList = item.auxiliary || [];
+            const auxBadges = isNl && auxList.length ? `<div class="mt-1 flex flex-wrap gap-1">${auxList.map(a => `<span class="nl-HebbenZijn text-[11px]">${escapeHtml(a)}</span>`).join('')}</div>` : '';
+            const firstEx = Array.isArray(item.examples) ? item.examples[0] : null;
+            entryHtml = `<div>${isNl ? formatMarkedSentenceHtml(item.lemma, m) : escapeHtml(item.lemma)}</div>${auxBadges}`;
+            ruHtml = escapeHtml(item.ru);
+            catHtml = '<span style="color: var(--text-muted);">—</span>';
+            lessonHtml = isNl ? escapeHtml(item.lesson || (item.outsideCourse ? 'Вне курса' : 'Без урока')) : '—';
+            exampleHtml = firstEx
+              ? `<div class="flex items-start gap-1.5"><button type="button" data-action="speak-ex" data-row-tab="${tabKey}" data-idx="${idx}" data-ex-idx="0" title="Озвучить без маркеров" class="tab-btn rounded px-1.5 py-0.5 text-[10px] cursor-pointer shrink-0">🔊</button><div><span>${formatMarkedSentenceHtml(exampleText(firstEx), m, { lemma })}</span>${firstEx.ru ? `<span style="color: var(--text-muted);"> — ${escapeHtml(firstEx.ru)}</span>` : ''}${item.examples.length > 1 ? `<div style="color: var(--text-muted);">ещё примеров: ${item.examples.length - 1}</div>` : ''}</div></div>`
+              : '<span style="color: var(--text-muted);">Нет примеров</span>';
+            fsrsHtml = escapeHtml(formatFsrsSummary(item));
+          }
+          return `
+            <tr style="border-bottom: 1px solid var(--border-subtle);">
+              <td class="py-2.5 px-3 text-xs align-top" style="color: var(--text-muted);">${rowNum + 1}${item.flagged ? ' 🚩' : ''}</td>
+              <td class="py-2.5 px-3 text-xs align-top whitespace-nowrap">${escapeHtml(m.tabLabel)}</td>
+              <td class="py-2.5 px-3 align-top font-semibold">${entryHtml}</td>
+              <td class="py-2.5 px-3 align-top">${ruHtml}</td>
+              <td class="py-2.5 px-3 text-xs align-top">${catHtml}</td>
+              <td class="py-2.5 px-3 text-xs align-top whitespace-nowrap">${lessonHtml}</td>
+              <td class="py-2.5 px-3 text-xs align-top max-w-xs">${exampleHtml}</td>
+              <td class="py-2.5 px-3 text-xs align-top whitespace-nowrap" style="color: var(--text-muted);">${fsrsHtml}</td>
+              <td class="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                <button type="button" data-action="edit" data-row-tab="${tabKey}" data-idx="${idx}" title="Редактировать"
+                        class="tab-btn rounded-xl px-2.5 py-1 text-xs cursor-pointer">✎</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } else if (meta.kind === 'sentences') {
         const columns = ['#', 'Урок / тема', 'Сборка', 'Письмо', 'Действия'];
         thead.innerHTML = '<tr>' + columns.map(label => `<th class="py-3 px-3">${label}</th>`).join('') + '</tr>';
         tbody.innerHTML = rows.map(({ item, idx }) => `
@@ -1169,28 +1294,44 @@
 
     function renderAll() {
       document.getElementById('import-status').textContent = '';
+      let allCount = 0;
+      let anyDirty = false;
       Object.keys(TAB_META).forEach((tabKey) => {
+        const len = (state.data[tabKey] || []).length;
+        allCount += len;
+        if (state.dirtyTabs[tabKey]) anyDirty = true;
         const badge = document.getElementById(`badge-${tabKey}`);
         if (badge) {
           const dirtyDot = state.dirtyTabs[tabKey] ? ' *' : '';
-          badge.textContent = `(${(state.data[tabKey] || []).length}${dirtyDot})`;
+          badge.textContent = `(${len}${dirtyDot})`;
         }
       });
+      const allBadge = document.getElementById('badge-all');
+      if (allBadge) allBadge.textContent = `(${allCount}${anyDirty ? ' *' : ''})`;
 
       document.querySelectorAll('#tabs-bar button[data-tab]').forEach((btn) => {
         btn.classList.toggle('is-active', btn.getAttribute('data-tab') === state.activeTab);
       });
 
-      const meta = TAB_META[state.activeTab];
+      const isAll = state.activeTab === 'all';
+      const meta = isAll ? null : TAB_META[state.activeTab];
       const sortSelect = document.getElementById('sort-select');
       for (const opt of sortSelect.options) {
-        if (['difficulty-desc', 'stability-asc'].includes(opt.value)) opt.disabled = meta.kind === 'sentences';
+        if (['difficulty-desc', 'stability-asc'].includes(opt.value)) opt.disabled = !isAll && meta.kind === 'sentences';
       }
       if (sortSelect.selectedOptions[0]?.disabled) state.sort = sortSelect.value = 'default';
-      document.getElementById('node-path-label').textContent=Account.repo.lang(meta.lang)+'/catalog/'+(meta.kind==='sentences'?'tasks':'lexemes');
+      document.getElementById('node-path-label').textContent = isAll
+        ? 'все разделы (EN / NL / FR)'
+        : Account.repo.lang(meta.lang)+'/catalog/'+(meta.kind==='sentences'?'tasks':'lexemes');
       const dirtyInd = document.getElementById('dirty-indicator');
       if (dirtyInd) {
-        dirtyInd.classList.toggle('hidden', !state.dirtyTabs[state.activeTab]);
+        dirtyInd.classList.toggle('hidden', isAll ? !anyDirty : !state.dirtyTabs[state.activeTab]);
+      }
+      for (const id of ['btn-add-row', 'btn-export-json']) {
+        const btn = document.getElementById(id);
+        if (!btn) continue;
+        btn.disabled = isAll;
+        btn.title = isAll ? 'Выберите конкретный раздел' : '';
       }
 
       renderFilterOptions();
@@ -1272,7 +1413,7 @@
         </section>`;
       });
       const collectOptions = (key, current) => {
-        const items = state.data[state.activeTab] || [];
+        const items = state.data[state.editingTab || state.activeTab] || [];
         const set = new Set(items.map(item => String(item?.[key] ?? '').trim()).filter(Boolean));
         const cur = String(current ?? '').trim();
         if (cur) set.add(cur);
@@ -1469,17 +1610,20 @@
       return recordSource(meta.lang, collection, existing.entityId);
     }
 
-    function openEditModal(index = null, review = null) {
+    function openEditModal(index = null, review = null, rowTab = state.activeTab) {
       const document=Workbench.editorDoc();
+      if (!review && rowTab === 'all') return;
       state.review=review;
       state.editingIndex = index;
+      state.editingTab = review ? null : rowTab;
       const modal = document.getElementById('edit-modal');
       const titleEl = document.getElementById('modal-title');
       const fieldsEl = document.getElementById('modal-fields');
       if (!modal || !fieldsEl) return;
 
-      const meta = review?.meta || TAB_META[state.activeTab];
-      const existing = review?.existing || (index !== null ? state.data[state.activeTab][index] : null);
+      const activeTab = state.editingTab || state.activeTab;
+      const meta = review?.meta || TAB_META[activeTab];
+      const existing = review?.existing || (index !== null ? state.data[activeTab][index] : null);
       const sourceInfo = resolveModalSource(meta, existing, review);
       const badgeEl = document.getElementById('modal-source-badge');
       const noteEl = document.getElementById('modal-source-note');
@@ -1734,6 +1878,7 @@
         modal.classList.remove('flex');
       }
       state.editingIndex = null;
+      state.editingTab = null;
       state.review=null;
       state.applyRecordEdits=null;
       state.pendingMetaEdits = [];
@@ -1761,8 +1906,9 @@
       const document=Workbench.editorDoc();
       e.preventDefault();
       const review=state.review;
-      const meta = review?.meta || TAB_META[state.activeTab];
-      const list = state.data[state.activeTab];
+      const activeTab = state.editingTab || state.activeTab;
+      const meta = review?.meta || TAB_META[activeTab];
+      const list = state.data[activeTab];
       const existing = review?.existing || (state.editingIndex !== null ? list[state.editingIndex] : null);
 
       try {
@@ -1912,6 +2058,7 @@
     }
 
     async function exportCurrentTabJson() {
+      if (state.activeTab === 'all') return;
       const meta=TAB_META[state.activeTab],lang=meta.lang;
       const kind=meta.kind==='sentences'?'tasks':'lexemes';
       const selection=[...new Set(getFilteredAndSortedRows().map(({item})=>item.entityId))];
@@ -1935,10 +2082,11 @@
     async function handleFileImport(e) {
       const file=e.target.files[0];
       if(!file)return;
-      const lang=TAB_META[state.activeTab].lang;
       try {
         if(!/\.json$/i.test(file.name))throw Error('Нужен JSON нового формата');
-        const result=await ExchangeImport.run(await Exchange.read(file),lang);
+        const payload=await Exchange.read(file);
+        const lang=state.activeTab==='all'?payload.lang:TAB_META[state.activeTab].lang;
+        const result=await ExchangeImport.run(payload,lang);
         await pullAllFromFirebase();
         setImportStatus('Обновлено: '+result.updated+' · Пропущено: '+result.skipped+' · Ошибок: '+result.errors.length+
           (result.errors.length?' · '+result.errors.join('; '):''),!!result.errors.length);
@@ -1973,13 +2121,27 @@
       document.querySelectorAll('#tabs-bar button[data-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const tab = btn.getAttribute('data-tab');
-          if (!TAB_META[tab]) return;
+          if (tab !== 'all' && !TAB_META[tab]) return;
           state.activeTab = tab;
           state.lessonFilter='';
           state.filter = 'all';
 
           renderAll();
         });
+      });
+
+      document.getElementById('btn-reset-filters').addEventListener('click', () => {
+        state.search = '';
+        state.flaggedOnly = false;
+        state.filter = 'all';
+        state.lessonFilter = '';
+        state.sort = 'default';
+        document.getElementById('search-input').value = '';
+        document.getElementById('filter-flag').setAttribute('aria-pressed', 'false');
+        document.getElementById('filter-select').value = 'all';
+        document.getElementById('lesson-filter').value = '';
+        document.getElementById('sort-select').value = 'default';
+        renderTable();
       });
 
       document.getElementById('search-input').addEventListener('input', (e) => {
@@ -2018,14 +2180,15 @@
         const idx = Number(btn.getAttribute('data-idx'));
         if (!Number.isInteger(idx)) return;
 
+        const rowTab = btn.getAttribute('data-row-tab') || state.activeTab;
         if (action === 'edit') {
-          openEditModal(idx);
+          openEditModal(idx, null, rowTab);
         } else if (action === 'speak-ex') {
           const exIdx = Number(btn.getAttribute('data-ex-idx'));
-          const item = state.data[state.activeTab][idx];
+          const item = state.data[rowTab]?.[idx];
           const ex = item && item.examples && item.examples[exIdx];
           if (ex && exampleText(ex)) {
-            speakText(exampleText(ex), TAB_META[state.activeTab].speechLang);
+            speakText(exampleText(ex), TAB_META[rowTab].speechLang);
           }
         }
       });

@@ -7,13 +7,13 @@
   const tabs={draft:'Черновики',pending:'Отправленные',history:'История',review:'Заявки',catalog:'Каталог',decisions:'Решения'};
   const SECTION_TABS=[
     ['','Все'],
-    ['en-ru','🇬🇧 EN ↔ RU'],
-    ['nl-ru','🇳🇱 NL ↔ RU'],
-    ['fr-ru','🇫🇷 FR ↔ RU'],
-    ['irr-en','⚡ Глаголы EN'],
-    ['irr-nl','⚡ Глаголы NL'],
-    ['irr-fr','⚡ Глаголы FR'],
-    ['sentences-nl','Собери предложение · NL']
+    ['en-ru','🇬🇧 EN'],
+    ['nl-ru','🇳🇱 NL'],
+    ['fr-ru','🇫🇷 FR'],
+    ['irr-en','🇬🇧 Глаголы EN'],
+    ['irr-nl','🇳🇱 Глаголы NL'],
+    ['irr-fr','🇫🇷 Глаголы FR'],
+    ['sentences-nl','Фразы NL']
   ];
   const SORT_OPTIONS=[
     ['A → Z','По алфавиту (A → Z)'],
@@ -23,6 +23,7 @@
   ];
   const BTN_CLASS='tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer';
   const ACTION_BTN_CLASS='tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer';
+  const RESET_BTN_CLASS='tab-btn rounded-2xl px-3 py-1 text-xs font-semibold cursor-pointer';
   const SELECT_CLASS='input-field rounded-2xl px-3 py-2 text-xs sm:text-sm';
   const labels={record:'Запись и действия',author:'Автор',lesson:'Урок',ru:'Переводы',example:'Примеры',
     translation:'Переводы примеров',forms:'Формы',attributes:'Прочие поля',date:'Дата',note:'Комментарий'};
@@ -136,14 +137,8 @@
     const pref=preferences[tab] ||= {};
     const records=source();
 
-    // Подрежимы и вкладки разделов БД внутри общей шапки.
-    const modeBlock=add(head,'div','','wb-block flex flex-col gap-2');
-    const modeRow=add(modeBlock,'div','','wb-inline-group flex flex-wrap items-center gap-2');
-    for(const key of active==='mine'?['draft','pending','history']:['review','catalog','decisions']){
-      const b=button(modeRow,tabs[key],()=>{tab=key;render();});
-      b.classList.toggle('is-active',tab===key);
-    }
-    const sections=add(modeBlock,'div','','wb-sections flex flex-wrap gap-2');
+    // Вкладки разделов БД (на том же месте, что и в «Опубликованные») и подраздел «Статус».
+    const sections=add(head,'div','','wb-sections wb-sections-top flex flex-wrap gap-2 -mt-2');
     sections.setAttribute('role','tablist');
     for(const [k,name] of SECTION_TABS){
       const count=records.filter(r=>!k || r.section===k).length;
@@ -155,10 +150,21 @@
       b.classList.toggle('is-active',k===(pref.section || ''));
     }
 
+    const statusBlock=add(head,'div','','wb-block flex flex-col gap-2');
+    const statusLabel=add(statusBlock,'div','Статус','wb-label text-xs font-semibold uppercase tracking-wider');
+    statusLabel.style.color='var(--text-muted)';
+    const modeRow=add(statusBlock,'div','','wb-inline-group flex flex-wrap items-center gap-2');
+    for(const key of active==='mine'?['draft','pending','history']:['review','catalog','decisions']){
+      const b=button(modeRow,tabs[key],()=>{tab=key;render();});
+      b.classList.toggle('is-active',tab===key);
+    }
+
     // Блок «Фильтры».
     const filterBlock=add(head,'div','','wb-block flex flex-col gap-2');
-    const filterLabel=add(filterBlock,'div','Фильтры','wb-label text-xs font-semibold uppercase tracking-wider');
+    const filterHead=add(filterBlock,'div','','wb-filter-head flex items-center gap-2');
+    const filterLabel=add(filterHead,'div','Фильтры','wb-label text-xs font-semibold uppercase tracking-wider');
     filterLabel.style.color='var(--text-muted)';
+    button(filterHead,'Сбросить',()=>{preferences[tab]=pref.section?{section:pref.section}:{};render();},RESET_BTN_CLASS);
     const tools=add(filterBlock,'div','','wb-filters flex flex-wrap items-center gap-2');
     const search=add(tools,'input','','input-field wb-search rounded-2xl px-3.5 py-2 text-xs sm:text-sm flex-1 min-w-[200px]');
     search.type='search';
@@ -186,8 +192,8 @@
     select(tools,'lesson','Урок',records.flatMap(r=>r.lessons),'Все уроки');
     select(tools,'sort','Сортировка',SORT_OPTIONS,'Сортировка: по порядку');
 
-    const extraTools=add(filterBlock,'div','','wb-filters flex flex-wrap items-center gap-2');
     if(active==='review'){
+      const extraTools=add(filterBlock,'div','','wb-filters flex flex-wrap items-center gap-2');
       if(tab==='catalog'){
         const state=select(extraTools,'state','Активные',['Архив']);
         state.onchange=()=>{pref.state=state.value;render();};
@@ -198,7 +204,6 @@
       select(extraTools,'match','Совпадения',['Нет совпадений','Кандидаты','Полные дубли']);
       input(extraTools,'from','С','date');input(extraTools,'to','По','date');
     }
-    button(extraTools,'Сбросить',()=>{preferences[tab]={};render();});
 
     // Блок «Действия».
     const actionBlock=add(head,'div','','wb-block flex flex-col gap-2');

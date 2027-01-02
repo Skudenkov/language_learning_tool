@@ -541,7 +541,7 @@ test('catalog: archive and restore preserve IDs and author, pending count ignore
   const work=page.locator('#dictionary-main');
   await work.locator('#work-head').getByText('Каталог',{exact:true}).click();
   await work.locator('#work-head').getByPlaceholder('Поиск').fill('apple');
-  await work.locator('#work-head').getByText(/EN ↔ RU/).click();
+  await work.locator('#work-head').getByText(/^🇬🇧 EN /).click();
   const summary=work.locator('#inbox-items .review-card summary');
   await summary.click();
   await work.locator('#inbox-items').getByText('В архив',{exact:true}).click();
@@ -621,8 +621,25 @@ test('Workbench filters and section tabs match Опубликованные; Г�
   const pubTabs=await page.locator('#tabs-bar button[data-tab]').evaluateAll(els=>
     els.map(el=>({text:el.textContent.replace(/\s*\(\d+[^)]*\)/,'').trim(),cls:el.className.replace(/\bis-active\b/g,'').trim().replace(/\s+/g,' ')}))
   );
+  expect(pubTabs.map(t=>t.text)).toEqual([
+    'Все','🇬🇧 EN','🇳🇱 NL','🇫🇷 FR','🇬🇧 Глаголы EN','🇳🇱 Глаголы NL','🇫🇷 Глаголы FR','Фразы NL'
+  ]);
   const pubFlag=pubRow[1];
 
+  // Проверка вкладки «Все» и кнопки «Сбросить» в «Опубликованные».
+  await expect(page.locator('#btn-reset-filters')).toHaveText('Сбросить');
+  await page.locator('[data-tab=all]').click();
+  await expect(page.locator('#btn-add-row')).toBeDisabled();
+  await expect(page.locator('#btn-export-json')).toBeDisabled();
+  const allTotal=Number(await page.locator('#total-count').textContent());
+  expect(allTotal).toBeGreaterThan(10);
+  await page.locator('#search-input').fill('apple');
+  await expect(page.locator('#table-body tr')).toHaveCount(3);
+  await page.locator('#btn-reset-filters').click();
+  await expect(page.locator('#search-input')).toHaveValue('');
+  await expect(page.locator('#visible-count')).toHaveText(String(allTotal));
+
+  await page.locator('[data-tab=nl-ru]').click();
   await page.locator('#btn-add-row').click();
   await page.locator('#f-word').fill('de lamp');
   await page.locator('#f-ru').fill('лампа');
@@ -640,13 +657,16 @@ test('Workbench filters and section tabs match Опубликованные; Г�
     const head=page.locator('#work-head');
     await expect(head.getByLabel('Язык файла')).toHaveCount(0);
     await expect(head.getByRole('combobox',{name:'Глаголы'})).toHaveCount(0);
+    await expect(head.locator('.wb-label').first()).toHaveText('Статус');
+    await expect(head.locator('.wb-filter-head .wb-label')).toHaveText('Фильтры');
+    await expect(head.locator('.wb-filter-head').getByRole('button',{name:'Сбросить',exact:true})).toBeVisible();
     const wbTabs=await head.locator('[role=tablist] button').evaluateAll(els=>
       els.map(el=>({text:el.textContent.replace(/\s*\(\d+\)/,'').trim(),cls:el.className.replace(/\bis-active\b/g,'').trim().replace(/\s+/g,' ')}))
     );
-    expect(wbTabs).toEqual([{text:'Все',cls:pubTabs[0].cls},...pubTabs]);
+    expect(wbTabs).toEqual(pubTabs);
 
     const rows=head.locator('.wb-filters');
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(mode==='review'?2:1);
     const row1=await rows.nth(0).evaluate(row=>
       [...row.children].map(el=>({tag:el.tagName,type:el.getAttribute('type'),placeholder:el.getAttribute('placeholder'),label:el.getAttribute('aria-label'),cls:el.className}))
     );
@@ -655,7 +675,6 @@ test('Workbench filters and section tabs match Опубликованные; Г�
     expect(row1[1]).toMatchObject({label:pubFlag.label,cls:pubFlag.cls});
     expect(row1.slice(2).map(c=>c.label)).toEqual(['Категория','Урок','Сортировка']);
     expect(row1.slice(2).map(c=>c.cls)).toEqual([pubRow[2].cls,pubRow[3].cls,pubRow[4].cls]);
-    await expect(rows.nth(1).getByRole('button',{name:'Сбросить',exact:true})).toBeVisible();
 
     if(mode==='mine'){
       await expect(page.locator('#my-items summary')).toHaveCount(2);
@@ -663,7 +682,7 @@ test('Workbench filters and section tabs match Опубликованные; Г�
       await expect(rows.nth(0).getByRole('button',{name:'Только отмеченные записи'})).toHaveAttribute('aria-pressed','true');
       await expect(page.locator('#my-items summary')).toHaveCount(1);
       await expect(page.locator('#my-items summary')).toContainText('de lamp');
-      await rows.nth(1).getByRole('button',{name:'Сбросить',exact:true}).click();
+      await head.locator('.wb-filter-head').getByRole('button',{name:'Сбросить',exact:true}).click();
       await expect(page.locator('#my-items summary')).toHaveCount(2);
       await expect(rows.nth(0).getByRole('button',{name:'Только отмеченные записи'})).toHaveAttribute('aria-pressed','false');
     } else {
