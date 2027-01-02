@@ -290,7 +290,8 @@
   function open(mode,inline=false){
     if(mode==='review' && !CourseEditor.moderator())return;
     if(!inline && (!popup || popup.closed)){
-      popup=g.open('','_blank','popup,width=1220,height=820');
+      // Window features would request a separate popup instead of a normal tab.
+      popup=g.open('','_blank');
       if(!popup){
         const link=byId('work-fallback');link.hidden=false;
         link.onclick=e=>{e.preventDefault();open(mode,true);};return;

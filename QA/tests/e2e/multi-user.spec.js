@@ -405,7 +405,7 @@ test('moderator corrects a proposal in place; original snapshot and authorship s
     submissionId:id,authorUid:'learner',moderatorUid:'teacher'});
 });
 
-test('Workbench popup reuses the window and edits in place without credentials in URL',async({page,mockBackend})=>{
+test('Workbench requests a normal tab, reuses it and edits in place without credentials in URL',async({page,mockBackend})=>{
   await openApp(page,'/Dictionary%20app.html');
   await page.locator('[data-tab=en-ru]').click();
   await page.locator('#btn-add-row').click();
@@ -413,6 +413,12 @@ test('Workbench popup reuses the window and edits in place without credentials i
   await page.locator('#f-ru').fill('камень');
   await page.locator('#btn-save-draft').click();
   await expect(page.locator('#edit-modal')).toBeHidden();
+  // Playwright reports both tabs and sized popup windows as "popup".
+  await page.evaluate(()=>{
+    const open=window.open.bind(window);
+    window.workbenchOpens=[];
+    window.open=(...args)=>{window.workbenchOpens.push(args);return open(...args);};
+  });
   const opened=page.waitForEvent('popup');
   await page.locator('#btn-work-mine').click();
   const tab=await opened;
@@ -421,6 +427,7 @@ test('Workbench popup reuses the window and edits in place without credentials i
   await expect(tab.locator('#my-items summary')).toHaveCount(1);
   await page.locator('#btn-work-mine').click();
   expect(page.context().pages()).toHaveLength(2);
+  expect(await page.evaluate(()=>window.workbenchOpens)).toEqual([['','_blank']]);
   await expect(tab.getByPlaceholder('Поиск')).toHaveValue('StOne');
   await tab.locator('#my-items summary').click();
   await tab.getByText('Изменить',{exact:true}).click();
