@@ -1,5 +1,5 @@
-// The popup contains DOM only. Keep the authenticated repository and handlers
-// in the opener (also works from file:// without fetching another document).
+// A tab opened by the dictionary uses its authenticated handlers. A bookmark
+// without an opener goes through the normal account gate in its own document.
 (function(g){
   'use strict';
   const {add,fields,title}=DictionaryReview;
@@ -18,7 +18,13 @@
     for(const a of downloads.querySelectorAll('a'))URL.revokeObjectURL(a.href);
     downloads.replaceChildren();
   }
-  let popup,root,active,tab,rows=[],columns=Object.keys(labels),hidden=new Set(),controls={},table,info;
+  let opened,pendingMode,popup,root,active,tab,rows=[],columns=Object.keys(labels),hidden=new Set(),controls={},table,info;
+  const routes={mine:'?mode=contribute',review:'?mode=review'};
+  const dictionaryTitle=document.title;
+  function pageMode(){
+    const mode=new URLSearchParams(location.search).get('mode');
+    return mode==='contribute'?'mine':mode==='review'?'review':null;
+  }
   const editorDoc=()=>byId('edit-modal')?.ownerDocument || popup?.document || document;
   function returnModal(){
     for(const id of ['edit-modal','meta-edit-modal']){
@@ -104,7 +110,7 @@
       const b=button(nav,tabs[key],()=>{tab=key;render();});b.classList.toggle('is-active',tab===key);
     }
     button(nav,'Обновить',()=>pullAllFromFirebase());
-    button(nav,'Закрыть',()=>{if(popup && !popup.closed)popup.close();else {root.hidden=true;active=null;}});
+    button(nav,'Закрыть',closeWorkbench);
     const message=add(root,'p','','review-note');message.id='work-status';message.setAttribute('role','status');
     bulk=null;
     if(active==='review' && tab!=='decisions'){
@@ -287,31 +293,106 @@
       }
     }
   }
-  function open(mode,inline=false){
-    if(mode==='review' && !CourseEditor.moderator())return;
-    if(!inline && (!popup || popup.closed)){
-      // Window features would request a separate popup instead of a normal tab.
-      popup=g.open('','_blank');
-      if(!popup){
-        const link=byId('work-fallback');link.hidden=false;
-        link.onclick=e=>{e.preventDefault();open(mode,true);};return;
-      }
-      const doc=popup.document;
-      doc.title='Словарь · Пополнение и ревью';
-      for(const style of document.querySelectorAll('style,link[rel=stylesheet]'))doc.head.append(style.cloneNode(true));
-      root=add(doc.body,'main','','workbench');
-      popup.addEventListener('pagehide',()=>{ReviewNotes.flush();returnModal();active=null;popup=null;});
-    } else if(inline) {
-      root=byId('work-inline');root.hidden=false;
-    }
+  function show(mode){
     if(active!==mode)tab=mode==='review'?'review':'draft';
     active=mode;
     render();
-    if(inline)root.scrollIntoView();else popup.focus();
+  }
+  function titleFor(mode){
+    return mode==='review'?'Словарь · Ревью':'Словарь · Пополнить';
+  }
+  function closeWorkbench(){
+    if(popup && !popup.closed)return popup.close();
+    ReviewNotes.flush();
+    root.hidden=true;
+    active=null;
+    if(pageMode()){
+      if(location.protocol==='file:')return location.replace(location.href.split('?')[0]);
+      history.replaceState(null,'',location.pathname);
+      document.title=dictionaryTitle;
+      byId('dictionary-main').style.display='';
+    }
+  }
+  function connectToDictionary(){
+    const mode=pageMode();
+    if(!mode)return false;
+    document.title=titleFor(mode);
+    byId('dictionary-main').style.display='none';
+    let owner;
+    try {owner=g.opener?.Workbench;} catch {return false;} // Cross-origin opener or file://.
+    return owner?.attach?.(g,mode) || false;
+  }
+  async function start(){
+    const mode=pageMode();
+    if(mode){
+      root=byId('work-inline');
+      document.body.append(root);
+      if(mode==='review' && !CourseEditor.moderator()){
+        closeWorkbench();
+        await pullAllFromFirebase(true);
+        setStatus('Ревью доступно только модераторам.',true);
+        return;
+      }
+      root.hidden=false;
+      show(mode);
+    }
+    await pullAllFromFirebase(true);
+  }
+  function attach(child,mode){
+    if(child!==opened || !Account.repo || (mode==='review' && !CourseEditor.moderator()))return false;
+    popup=child;
+    const doc=child.document;
+    if(pendingMode && pendingMode!==mode){
+      mode=pendingMode;
+      child.history.replaceState(null,'',routes[mode]);
+      doc.title=titleFor(mode);
+    }
+    pendingMode=null;
+    doc.body.replaceChildren();
+    root=add(doc.body,'main','','workbench');
+    child.addEventListener('pagehide',()=>{
+      ReviewNotes.flush();
+      returnModal();
+      active=popup=root=null;
+    },{once:true});
+    show(mode);
     pullAllFromFirebase();
+    return true;
+  }
+  function open(mode){
+    if(mode==='review' && !CourseEditor.moderator())return;
+    if(pendingMode && opened && !opened.closed){
+      pendingMode=mode;
+      opened.focus();
+      return;
+    }
+    if(popup && !popup.closed){
+      if(active!==mode){
+        popup.history.replaceState(null,'',routes[mode]);
+        popup.document.title=titleFor(mode);
+        show(mode);
+      }
+      popup.focus();
+      pullAllFromFirebase();
+      return;
+    }
+    opened=g.open(routes[mode],'_blank');
+    pendingMode=opened && location.protocol!=='file:'?mode:null;
+    const link=byId('work-fallback');
+    link.hidden=!!opened;
+    if(!opened){
+      link.href=routes[mode];
+      link.onclick=e=>{
+        e.preventDefault();
+        root=byId('work-inline');root.hidden=false;
+        show(mode);
+        root.scrollIntoView();
+        pullAllFromFirebase();
+      };
+    }
   }
   g.addEventListener('pagehide',()=>{resetDownloads();popup?.close();});
-  g.Workbench={updateBulk,open,model,refresh,edit,editorDoc,returnModal,
+  g.Workbench={updateBulk,open,connectToDictionary,attach,start,model,refresh,edit,editorDoc,returnModal,
     status(message){const area=root?.querySelector('#work-status');if(area)area.textContent=message;},
     get doc(){return root?.ownerDocument || document;}};
 })(window);

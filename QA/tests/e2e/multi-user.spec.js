@@ -422,12 +422,12 @@ test('Workbench requests a normal tab, reuses it and edits in place without cred
   const opened=page.waitForEvent('popup');
   await page.locator('#btn-work-mine').click();
   const tab=await opened;
-  expect(tab.url()).toBe('about:blank');
+  await expect(tab).toHaveURL('/Dictionary%20app.html?mode=contribute');
   await tab.getByPlaceholder('Поиск').fill('StOne');
   await expect(tab.locator('#my-items summary')).toHaveCount(1);
   await page.locator('#btn-work-mine').click();
   expect(page.context().pages()).toHaveLength(2);
-  expect(await page.evaluate(()=>window.workbenchOpens)).toEqual([['','_blank']]);
+  expect(await page.evaluate(()=>window.workbenchOpens)).toEqual([['?mode=contribute','_blank']]);
   await expect(tab.getByPlaceholder('Поиск')).toHaveValue('StOne');
   await tab.locator('#my-items summary').click();
   await tab.getByText('Изменить',{exact:true}).click();
@@ -437,6 +437,30 @@ test('Workbench requests a normal tab, reuses it and edits in place without cred
   await expect(tab.getByPlaceholder('Поиск')).toHaveValue('StOne');
   await tab.getByText('Отправленные',{exact:true}).click();
   await expect(tab.locator('#my-items summary')).toContainText('камешек');
+  await tab.reload();
+  await expect(tab.locator('#my-items')).toBeVisible();
+  await expect(tab.locator('#auth-form')).toHaveCount(0);
+});
+
+test('Workbench URLs support direct login and restrict review to moderators',async({page,mockBackend})=>{
+  const url='/Dictionary%20app.html';
+  await openApp(page,url+'?mode=contribute');
+  await expect(page.getByRole('heading',{name:'Пополнить'})).toBeVisible();
+  await openApp(page,url+'?mode=review');
+  await expect(page).toHaveURL(url);
+  await expect(page.locator('#conn-status')).toContainText('только модераторам');
+  await openApp(page,url+'?mode=review','teacher');
+  await expect(page.getByRole('heading',{name:'Ревью'})).toBeVisible();
+  await page.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await expect(page).toHaveURL(url);
+  const opened=page.waitForEvent('popup');
+  await page.locator('#inbox').click();
+  const tab=await opened;
+  await expect(tab).toHaveURL(url+'?mode=review');
+  await expect(tab.getByRole('heading',{name:'Ревью'})).toBeVisible();
+  await page.locator('#btn-work-mine').click();
+  await expect(tab).toHaveURL(url+'?mode=contribute');
+  await expect(tab.getByRole('heading',{name:'Пополнить'})).toBeVisible();
 });
 
 test('catalog: archive and restore preserve IDs and author, pending count ignores catalog',async({page,mockBackend})=>{
