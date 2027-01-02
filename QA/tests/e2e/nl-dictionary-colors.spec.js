@@ -38,7 +38,7 @@ test('NL editor: verbs, time and subjects share all five badge colors with the t
   }]);
   const examples = rows.locator('td').nth(4);
   const legend = page.locator('#nlGrammarLegend');
-  await expect(legend).toBeVisible();
+  await expect(legend).toBeHidden();
   const expected = {
     Subject: ['Zij', 'Ze', 'ik', 'zij'], RegularVerb: ['werkte'], IrregularVerb: ['bakten', 'gebakken'],
     HebbenZijn: ['hebben', 'was'], Time: ['gisterenmiddag', 'Toen']
@@ -54,9 +54,8 @@ test('NL editor: verbs, time and subjects share all five badge colors with the t
     const inks = new Set(), backgrounds = new Set();
     for (const [role, words] of Object.entries(expected)) {
       const cls = '.nl-' + role;
-      const style = await paint(legend.locator(cls));
+      const style = await paint(trainer.locator('#nlGrammarLegend ' + cls));
       expect(style).toEqual(colorsFor(role, scheme));
-      expect(style).toEqual(await paint(trainer.locator('#nlGrammarLegend ' + cls)));
       await expect(examples.locator(cls)).toHaveText(words);
       for (const word of await examples.locator(cls).all()) expect(await paint(word)).toEqual(style);
       inks.add(style[0]); backgrounds.add(style[1]);

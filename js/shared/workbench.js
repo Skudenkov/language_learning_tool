@@ -18,26 +18,16 @@
     for(const a of downloads.querySelectorAll('a'))URL.revokeObjectURL(a.href);
     downloads.replaceChildren();
   }
-  let opened,pendingMode,popup,root,active,tab,rows=[],columns=Object.keys(labels),hidden=new Set(),controls={},table,info;
+  let head,root,active,tab,rows=[],columns=Object.keys(labels),hidden=new Set(),controls={},table,info;
   const routes={mine:'?mode=contribute',review:'?mode=review'};
   const dictionaryTitle=document.title;
   function pageMode(){
     const mode=new URLSearchParams(location.search).get('mode');
     return mode==='contribute'?'mine':mode==='review'?'review':null;
   }
-  const editorDoc=()=>byId('edit-modal')?.ownerDocument || popup?.document || document;
-  function returnModal(){
-    for(const id of ['edit-modal','meta-edit-modal']){
-      const modal=popup?.document?.getElementById(id);
-      if(modal)document.body.append(modal);
-    }
-  }
-  function edit(run){
-    returnModal();
-    run();
-    if(!popup || popup.closed)return;
-    for(const id of ['edit-modal','meta-edit-modal'])popup.document.body.append(byId(id));
-  }
+  const editorDoc=()=>document;
+  function returnModal(){}
+  function edit(run){run();}
   function button(parent,label,fn){
     const b=add(parent,'button',label,'tab-btn');
     b.type='button';b.onclick=fn;return b;
@@ -70,7 +60,7 @@
     data.mine=mine;data.review=pending;data.catalog=catalog;data.decisions=decisions;
     const todo=new Set(mine.filter(r=>r.needsAttention).map(r=>r.lang+':'+r.entry.entityId));
     byId('mine-count').textContent=todo.size;
-    if(active && root?.isConnected)render();
+    if(active && head?.isConnected && root?.isConnected)render();
   }
   function source(){
     if(tab==='decisions')return data.decisions;
@@ -98,48 +88,44 @@
     controls[key]=field;
     return field;
   }
+  function syncSwitcher(){
+    const published=!active;
+    byId('btn-work-published')?.classList.toggle('is-active',published);
+    byId('btn-work-mine')?.classList.toggle('is-active',active==='mine');
+    byId('inbox')?.classList.toggle('is-active',active==='review');
+    for(const id of ['tabs-bar','published-controls','published-panel']){
+      const node=byId(id);
+      if(node)node.hidden=!published;
+    }
+    if(head)head.hidden=published;
+    if(root)root.hidden=published;
+  }
   function render(){
-    const doc=root.ownerDocument,scroll=doc.defaultView.scrollY;
+    const scroll=window.scrollY;
     const old=root.querySelector('.wb-scroll')?.scrollLeft || 0;
     const top=root.querySelector('.wb-scroll')?.scrollTop || 0;
-    root.replaceChildren();controls={};
+    head.replaceChildren();root.replaceChildren();controls={};
     const pref=preferences[tab] ||= {};
-    const header=add(root,'header','','card-surface wb-card');
-    const topRow=add(header,'div','','wb-header-top');
-    const titleBlock=add(topRow,'div','','wb-title-block');
-    add(titleBlock,'h2',active==='mine'?'Пополнить':'Ревью');
-    add(titleBlock,'p',active==='mine'
-      ?'Черновики, отправленные заявки, история решений и импорт списков'
-      :'Заявки участников, каталог публикаций, замечания и решения','wb-subtitle');
-    const headActions=add(topRow,'div','','wb-header-actions');
-    button(headActions,'Обновить',()=>pullAllFromFirebase());
-    button(headActions,'Закрыть',closeWorkbench);
-    const message=add(header,'p','','wb-status');message.id='work-status';message.setAttribute('role','status');
-    const modeBlock=add(header,'div','','wb-mode-row');
-    const modeGroup=add(modeBlock,'div','','wb-inline-group');
-    add(modeGroup,'span',active==='mine'?'Режимы пополнения':'Режимы ревью','wb-label');
-    for(const key of active==='mine'?['draft','pending','history']:['review','catalog','decisions']){
-      const b=button(modeGroup,tabs[key],()=>{tab=key;render();});b.classList.toggle('is-active',tab===key);
-    }
-    bulk=null;
-    if(active==='review' && tab!=='decisions'){
-      const actions=add(modeBlock,'div','','wb-inline-group');
-      bulk={approve:button(actions,'',()=>runBulk(false)),export:button(actions,'',()=>runBulk(true))};
-      bulk.approve.hidden=tab==='catalog';
-    } else if(active==='mine' && tab==='draft'){
-      const actions=add(modeBlock,'div','','wb-inline-group');
-      bulk={send:button(actions,'',runBulkSend)};
-    }
     const records=source();
-    const sections=add(header,'div','','wb-sections');
+
+    // Подрежимы и вкладки разделов БД внутри общей шапки.
+    const modeBlock=add(head,'div','','wb-block');
+    const modeRow=add(modeBlock,'div','','wb-inline-group');
+    for(const key of active==='mine'?['draft','pending','history']:['review','catalog','decisions']){
+      const b=button(modeRow,tabs[key],()=>{tab=key;render();});
+      b.classList.toggle('is-active',tab===key);
+    }
+    const sections=add(modeBlock,'div','','wb-sections');
     for(const [k,name] of [['','Все'],...Object.entries(TAB_META).map(([k,v])=>[k,v.label])]){
       const count=records.filter(r=>!k || r.section===k).length;
       const b=button(sections,name+' ('+count+')',()=>{pref.section=k;render();});
       b.classList.toggle('is-active',k===(pref.section || ''));
     }
-    const bodyCard=add(root,'section','','card-surface wb-card');
-    const toolbar=add(bodyCard,'div','','wb-toolbar');
-    const tools=add(toolbar,'div','','wb-filters');
+
+    // Блок «Фильтры».
+    const filterBlock=add(head,'div','','wb-block');
+    add(filterBlock,'div','Фильтры','wb-label');
+    const tools=add(filterBlock,'div','','wb-filters');
     input(tools,'query','Поиск');
     select(tools,'category','Категория',records.map(r=>r.item.category));
     select(tools,'lesson','Урок',records.flatMap(r=>r.lessons));
@@ -158,12 +144,23 @@
     }
     select(tools,'sort','По порядку',['A → Z','Z → A','Сложные сверху','Слабые сверху']);
     button(tools,'Сбросить',()=>{preferences[tab]={};render();});
-    const transfer=add(toolbar,'div','','wb-transfer');
-    const language=add(transfer,'select');
+
+    // Блок «Действия».
+    const actionBlock=add(head,'div','','wb-block');
+    add(actionBlock,'div','Действия','wb-label');
+    const actions=add(actionBlock,'div','','wb-actions');
+    bulk=null;
+    if(active==='review' && tab!=='decisions'){
+      bulk={approve:button(actions,'',()=>runBulk(false)),export:button(actions,'',()=>runBulk(true))};
+      bulk.approve.hidden=tab==='catalog';
+    } else if(active==='mine' && tab==='draft'){
+      bulk={send:button(actions,'',runBulkSend)};
+    }
+    const language=add(actions,'select');
     language.setAttribute('aria-label','Язык файла');
     for(const lang of CourseCatalog.languages)language.add(new Option(lang.toUpperCase(),lang));
     language.value=TAB_META[pref.section || state.activeTab]?.lang || 'nl';
-    const picker=add(add(transfer,'label','Импортировать JSON','wb-file-btn'),'input');
+    const picker=add(add(actions,'label','Импортировать JSON','wb-file-btn'),'input');
     picker.type='file';picker.accept='.json,application/json';picker.hidden=true;
     picker.onchange=async()=>{
       const file=picker.files[0];
@@ -177,9 +174,8 @@
       finally{picker.disabled=false;picker.value='';}
     };
     if(active==='mine'){
-      const list=add(add(transfer,'label','Сверить список','wb-file-btn'),'input');
+      const list=add(add(actions,'label','Сверить список','wb-file-btn'),'input');
       list.type='file';list.accept='.json,application/json';list.hidden=true;
-      bodyCard.append(downloads);
       list.onchange=async()=>{
         if(!list.files[0])return;
         list.disabled=true;
@@ -196,7 +192,9 @@
         finally{list.disabled=false;list.value='';}
       };
     }
-    const metaRow=add(bodyCard,'div','','wb-meta');
+
+    // Нижняя карточка: сводка, настройка столбцов, ссылки и таблица.
+    const metaRow=add(root,'div','','wb-meta');
     info=add(metaRow,'p');
     const setup=add(metaRow,'details','','wb-settings');
     add(setup,'summary','Столбцы и порядок');
@@ -217,13 +215,13 @@
       });
     }
     list();
-    const legend=add(bodyCard,'div','','wb-tools wb-legend nl-grammar');legend.innerHTML=NlMarkup.legendHtml();
-    legend.hidden=pref.section && TAB_META[pref.section]?.lang!=='nl';
-    const wrap=add(bodyCard,'div','','wb-scroll');
+    const message=add(root,'p','','wb-status');message.id='work-status';message.setAttribute('role','status');
+    if(active==='mine')root.append(downloads);
+    const wrap=add(root,'div','','wb-scroll');
     table=add(wrap,'table','','wb-table');
     table.id=active==='mine'?'my-items':'inbox-items';
     draw();wrap.scrollLeft=old;wrap.scrollTop=top;
-    doc.defaultView.scrollTo(0,scroll);
+    window.scrollTo(0,scroll);
   }
   function metrics(row){
     const r=Account.repo,local=r.queue.local[row.lang] || {},set=[];
@@ -332,103 +330,49 @@
   function show(mode){
     if(active!==mode)tab=mode==='review'?'review':'draft';
     active=mode;
+    syncSwitcher();
     render();
+    document.title=titleFor(mode);
+    if(location.protocol!=='file:')history.replaceState(null,'',routes[mode]);
   }
   function titleFor(mode){
     return mode==='review'?'Словарь · Ревью':'Словарь · Пополнить';
   }
   function closeWorkbench(){
-    if(popup && !popup.closed)return popup.close();
     ReviewNotes.flush();
-    root.hidden=true;
     active=null;
-    if(pageMode()){
-      if(location.protocol==='file:')return location.replace(location.href.split('?')[0]);
-      history.replaceState(null,'',location.pathname);
-      document.title=dictionaryTitle;
-      byId('dictionary-main').style.display='';
-    }
+    syncSwitcher();
+    document.title=dictionaryTitle;
+    if(location.protocol!=='file:')history.replaceState(null,'',location.pathname);
   }
   function connectToDictionary(){
-    const mode=pageMode();
-    if(!mode)return false;
-    document.title=titleFor(mode);
-    byId('dictionary-main').style.display='none';
-    let owner;
-    try {owner=g.opener?.Workbench;} catch {return false;} // Cross-origin opener or file://.
-    return owner?.attach?.(g,mode) || false;
+    return false;
   }
   async function start(){
+    head=byId('work-head');
+    root=byId('work-inline');
     const mode=pageMode();
-    if(mode){
-      root=byId('work-inline');
-      document.body.append(root);
-      if(mode==='review' && !CourseEditor.moderator()){
-        closeWorkbench();
-        await pullAllFromFirebase(true);
-        setStatus('Ревью доступно только модераторам.',true);
-        return;
-      }
-      root.hidden=false;
-      show(mode);
+    if(mode==='review' && !CourseEditor.moderator()){
+      closeWorkbench();
+      await pullAllFromFirebase(true);
+      setStatus('Ревью доступно только модераторам.',true);
+      return;
     }
+    if(mode)show(mode);
+    else syncSwitcher();
     await pullAllFromFirebase(true);
   }
-  function attach(child,mode){
-    if(child!==opened || !Account.repo || (mode==='review' && !CourseEditor.moderator()))return false;
-    popup=child;
-    const doc=child.document;
-    if(pendingMode && pendingMode!==mode){
-      mode=pendingMode;
-      child.history.replaceState(null,'',routes[mode]);
-      doc.title=titleFor(mode);
-    }
-    pendingMode=null;
-    doc.body.replaceChildren();
-    root=add(doc.body,'main','','workbench');
-    child.addEventListener('pagehide',()=>{
-      ReviewNotes.flush();
-      returnModal();
-      active=popup=root=null;
-    },{once:true});
-    show(mode);
-    pullAllFromFirebase();
-    return true;
-  }
+  function attach(){return false;}
   function open(mode){
     if(mode==='review' && !CourseEditor.moderator())return;
-    if(pendingMode && opened && !opened.closed){
-      pendingMode=mode;
-      opened.focus();
-      return;
-    }
-    if(popup && !popup.closed){
-      if(active!==mode){
-        popup.history.replaceState(null,'',routes[mode]);
-        popup.document.title=titleFor(mode);
-        show(mode);
-      }
-      popup.focus();
-      pullAllFromFirebase();
-      return;
-    }
-    opened=g.open(routes[mode],'_blank');
-    pendingMode=opened && location.protocol!=='file:'?mode:null;
-    const link=byId('work-fallback');
-    link.hidden=!!opened;
-    if(!opened){
-      link.href=routes[mode];
-      link.onclick=e=>{
-        e.preventDefault();
-        root=byId('work-inline');root.hidden=false;
-        show(mode);
-        root.scrollIntoView();
-        pullAllFromFirebase();
-      };
-    }
+    head ||= byId('work-head');
+    root ||= byId('work-inline');
+    if(active==='review' && mode!=='review')ReviewNotes.flush();
+    show(mode);
+    pullAllFromFirebase();
   }
-  g.addEventListener('pagehide',()=>{resetDownloads();popup?.close();});
-  g.Workbench={updateBulk,open,connectToDictionary,attach,start,model,refresh,edit,editorDoc,returnModal,
+  g.addEventListener('pagehide',resetDownloads);
+  g.Workbench={updateBulk,open,close:closeWorkbench,connectToDictionary,attach,start,model,refresh,edit,editorDoc,returnModal,
     status(message){const area=root?.querySelector('#work-status');if(area)area.textContent=message;},
-    get doc(){return root?.ownerDocument || document;}};
+    get doc(){return document;}};
 })(window);

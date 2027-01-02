@@ -179,15 +179,13 @@
         <label>Проверенный файл владельца (.json) <input type="file" id="legacy-owner-file" accept=".json"></label>
         <p>Проверьте владельца до переноса. Правки станут личными черновиками, не публикациями.</p>
       </details>
-      <!-- Вкладки языковых пар и неправильных глаголов -->
+      <!-- Вкладки разделов БД, фильтры и действия -->
       <div class="flex flex-col gap-2">
-        <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
-          Разделы базы данных (верхний уровень)
-          <button type="button" class="tab-btn" id="btn-work-mine">Пополнить (<span id="mine-count">…</span>)</button>
-          <button type="button" class="tab-btn" id="inbox" hidden>Ревью (<span id="inbox-count">…</span>)</button>
-          <a id="work-fallback" href="#work-inline" hidden>Открыть здесь</a>
-        </div>
-        <div id="work-inline" class="workbench" hidden>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Разделы БД</span>
+          <button type="button" class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer" id="btn-work-published">Опубликованные</button>
+          <button type="button" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer" id="btn-work-mine">Пополнить (<span id="mine-count">…</span>)</button>
+          <button type="button" class="tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer" id="inbox" hidden>Ревью (<span id="inbox-count">…</span>)</button>
         </div>
         <div id="tabs-bar" class="flex flex-wrap gap-2" role="tablist">
           <button type="button" data-tab="en-ru" class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
@@ -213,42 +211,50 @@
           </button>
         </div>
       </div>
-    </header>
 
-    <!-- Панель инструментов текущей вкладки -->
-    <section class="card-surface rounded-3xl p-4 sm:p-6 flex flex-col gap-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-          <input id="search-input" type="search" placeholder="Поиск по слову, переводу, формам или примеру..."
-                 class="input-field rounded-2xl px-3.5 py-2 text-xs sm:text-sm flex-1 min-w-[200px]" />
+      <div id="published-controls" class="flex flex-col gap-4">
+        <div class="flex flex-col gap-2">
+          <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Фильтры</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="search-input" type="search" placeholder="Поиск по слову, переводу, формам или примеру..."
+                   class="input-field rounded-2xl px-3.5 py-2 text-xs sm:text-sm flex-1 min-w-[200px]" />
 
-          <button id="filter-flag" type="button" class="tab-btn flag-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" aria-label="Только отмеченные записи" title="Только отмеченные записи" aria-pressed="false"><span aria-hidden="true">🚩</span></button>
-          <select id="filter-select" class="input-field rounded-2xl px-3 py-2 text-xs sm:text-sm">
-            <option value="all">Все записи</option>
-          </select>
+            <button id="filter-flag" type="button" class="tab-btn flag-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer" aria-label="Только отмеченные записи" title="Только отмеченные записи" aria-pressed="false"><span aria-hidden="true">🚩</span></button>
+            <select id="filter-select" class="input-field rounded-2xl px-3 py-2 text-xs sm:text-sm">
+              <option value="all">Все записи</option>
+            </select>
 
-          <select id="lesson-filter" hidden aria-label="Урок словаря NL" class="input-field rounded-2xl px-3 py-2 text-xs"></select>
-          <select id="sort-select" class="input-field rounded-2xl px-3 py-2 text-xs sm:text-sm">
-            <option value="default">Сортировка: по порядку</option>
-            <option value="alpha-asc">По алфавиту (A → Z)</option>
-            <option value="alpha-desc">По алфавиту (Z → A)</option>
-            <option value="difficulty-desc">Сложные сверху (D)</option>
-            <option value="stability-asc">Слабые сверху (S)</option>
-          </select>
+            <select id="lesson-filter" hidden aria-label="Урок словаря NL" class="input-field rounded-2xl px-3 py-2 text-xs"></select>
+            <select id="sort-select" class="input-field rounded-2xl px-3 py-2 text-xs sm:text-sm">
+              <option value="default">Сортировка: по порядку</option>
+              <option value="alpha-asc">По алфавиту (A → Z)</option>
+              <option value="alpha-desc">По алфавиту (Z → A)</option>
+              <option value="difficulty-desc">Сложные сверху (D)</option>
+              <option value="stability-asc">Слабые сверху (S)</option>
+            </select>
+          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="btn-add-row" type="button"
-                  class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
-            + Добавить запись
-          </button>
-          <button id="btn-export-json" type="button" class="tab-btn rounded-2xl px-3 py-2 text-xs">Экспорт JSON</button>
-          <label class="tab-btn rounded-2xl px-3 py-2 text-xs cursor-pointer">Импортировать
-            <input id="file-import" type="file" accept=".json,application/json" hidden />
-          </label>
+        <div class="flex flex-col gap-2">
+          <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Действия</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-add-row" type="button"
+                    class="tab-btn is-active rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">
+              + Добавить запись
+            </button>
+            <button id="btn-export-json" type="button" class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">Экспорт JSON</button>
+            <label class="tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer">Импортировать
+              <input id="file-import" type="file" accept=".json,application/json" hidden />
+            </label>
+          </div>
         </div>
       </div>
 
+      <div id="work-head" class="workbench wb-head" hidden></div>
+    </header>
+
+    <!-- Таблица опубликованных записей -->
+    <section id="published-panel" class="card-surface rounded-3xl p-4 sm:p-6 flex flex-col gap-4">
       <!-- Сводка по вкладке -->
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-1" style="color: var(--text-muted);">
         <div>
@@ -272,6 +278,8 @@
         </table>
       </div>
     </section>
+
+    <section id="work-inline" class="workbench card-surface rounded-3xl p-4 sm:p-6 flex flex-col gap-4" hidden></section>
   </div>
 
   <!-- Модальное окно добавления / редактирования записи -->
@@ -1002,7 +1010,7 @@
 
       const meta = TAB_META[state.activeTab];
       document.documentElement.classList.toggle('nl-grammar', meta.lang === 'nl');
-      document.getElementById('nlGrammarLegend').hidden = meta.lang !== 'nl';
+      document.getElementById('nlGrammarLegend').hidden = true;
       const rows = getFilteredAndSortedRows();
 
       const totalEl = document.getElementById('total-count');
@@ -1958,6 +1966,7 @@
         } catch(error) {setStatus(error.message,true);}
         finally {e.target.value='';e.target.disabled=false;}
       };
+      document.getElementById('btn-work-published').onclick=()=>Workbench.close();
       document.getElementById('inbox').onclick=()=>Workbench.open('review');
       document.getElementById('btn-work-mine').onclick=()=>Workbench.open('mine');
 

@@ -72,6 +72,7 @@ test.describe('dictionary UI/E2E', () => {
       await save.click();
       await expect(row).toHaveCount(0);
       await expect(draft.locator('button').filter({hasText:'Отправить на ревью'})).toHaveCount(0);
+      await page.locator('#btn-work-published').click();
       await page.locator('#filter-select').selectOption('all');
       await expect(row).toContainText('1 Mond (2.1)');
     });

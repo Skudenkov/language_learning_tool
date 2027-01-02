@@ -37,9 +37,9 @@ test('review: only visible saved comments; publishing clears note and consumes b
   await openApp(page,'/Dictionary%20app.html','teacher');
   await page.locator('[data-tab=nl-ru]').click();
   await inlineWork(page,'review');
-  const work=page.locator('#work-inline');
-  await work.getByText('Каталог',{exact:true}).click();
-  await work.getByPlaceholder('Поиск').fill('krant');
+  const work=page.locator('#dictionary-main');
+  await work.locator('#work-head').getByText('Каталог',{exact:true}).click();
+  await work.locator('#work-head').getByPlaceholder('Поиск').fill('krant');
   const note=work.getByLabel('Комментарий к записи');
   await note.fill('Исправь пример');
   await note.blur();
@@ -68,7 +68,7 @@ test('B.6 stale note leaves proposal untouched; refreshed export preserves origi
   await openApp(page,url,'teacher');
   await page.locator('[data-tab=nl-ru]').click();
   await inlineWork(page,'review');
-  const work=page.locator('#work-inline'),note=work.getByLabel('Комментарий к записи');
+  const work=page.locator('#dictionary-main'),note=work.getByLabel('Комментарий к записи');
   const take=async text=>{
     await note.fill(text);
     await note.blur();
@@ -172,7 +172,7 @@ test('5.3 / 6: found → two independent submissions, linked build and plural se
   expect(result).toEqual(['De boeken','______ liggen op tafel.',1]);
   await openApp(page,'/Dictionary%20app.html','teacher');
   await inlineWork(page,'review');
-  const work=page.locator('#work-inline');
+  const work=page.locator('#dictionary-main');
   const field=work.locator('.wb-table>tbody>tr').filter({hasText:'het boek'}).getByLabel('Комментарий к записи');
   await field.fill('Проверить сборку');
   await field.blur();
@@ -185,7 +185,7 @@ test('5.3 / 6: found → two independent submissions, linked build and plural se
 test('5.3 / 12: 101 words → 50 + 50 + 1 and both links per portion',async({page,mockBackend})=>{
   await openApp(page,'/Dictionary%20app.html');
   await inlineWork(page);
-  const work=page.locator('#work-inline');
+  const work=page.locator('#dictionary-main');
   await work.getByLabel('Язык файла').selectOption('nl');
   const words=Array.from({length:101},(_,i)=>'nieuw'+i);
   await work.getByLabel('Сверить список').setInputFiles({name:'words.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({lang:'nl',words}))});
@@ -349,7 +349,7 @@ test('5.3 / 1: vocabulary pipeline, visibility and idempotent review on two acco
   await page.locator('[data-tab=nl-ru]').click();
   await inlineWork(page,'review');
   await expect(page.locator('#inbox-count')).toHaveText('2');
-  const work=page.locator('#work-inline');
+  const work=page.locator('#dictionary-main');
   const note=work.locator('.wb-table>tbody>tr').filter({hasText:'de fiets'}).getByLabel('Комментарий к записи');
   await note.fill('Дай пример во множественном числе');
   await note.blur();
@@ -409,9 +409,9 @@ test('5.3 / 14: a missing lesson is not null, explicit null affects only the des
   await openApp(page,'/Dictionary%20app.html','teacher');
   await page.locator('[data-tab=nl-ru]').click();
   await inlineWork(page,'review');
-  const work=page.locator('#work-inline');
-  await work.getByText('Каталог',{exact:true}).click();
-  await work.getByPlaceholder('Поиск').fill('boek');
+  const work=page.locator('#dictionary-main');
+  await work.locator('#work-head').getByText('Каталог',{exact:true}).click();
+  await work.locator('#work-head').getByPlaceholder('Поиск').fill('boek');
   const note=work.getByLabel('Комментарий к записи');
   await note.fill('Сними урок у значения S1');
   await note.blur();
@@ -460,21 +460,21 @@ test('5.3 / 8: second moderator cannot approve over a newer note; clearing block
   await mockBackend.attach(other);
   await openApp(other,url,'other');
   await inlineWork(other,'review');
-  const stale=other.locator('#work-inline');
+  const stale=other.locator('#dictionary-main');
   await expect(stale.getByText('Опубликовать без замечаний (1)')).toBeEnabled();
   await openApp(page,url,'teacher');
   await inlineWork(page,'review');
-  const work=page.locator('#work-inline');
-  await work.getByPlaceholder('Поиск').fill('krant');
-  await work.getByRole('combobox',{name:'Урок',exact:true}).selectOption('Без урока');
+  const work=page.locator('#dictionary-main');
+  await work.locator('#work-head').getByPlaceholder('Поиск').fill('krant');
+  await work.locator('#work-head').getByRole('combobox',{name:'Урок',exact:true}).selectOption('Без урока');
   const note=work.getByLabel('Комментарий к записи');
   await note.fill('Поменять пример');
   await note.blur();
   await expect(work.getByText('На доработке',{exact:true})).toBeVisible();
-  await work.getByText('Закрыть',{exact:true}).click();
+  await work.locator('#btn-work-published').click();
   await inlineWork(page,'review');
-  await expect(work.getByPlaceholder('Поиск')).toHaveValue('krant');
-  await expect(work.getByRole('combobox',{name:'Урок',exact:true})).toHaveValue('Без урока');
+  await expect(work.locator('#work-head').getByPlaceholder('Поиск')).toHaveValue('krant');
+  await expect(work.locator('#work-head').getByRole('combobox',{name:'Урок',exact:true})).toHaveValue('Без урока');
   await expect(note).toHaveValue('Поменять пример');
   await stale.getByText('Опубликовать без замечаний (1)').click();
   await expect(stale.locator('#work-status')).toContainText('Запись изменена');

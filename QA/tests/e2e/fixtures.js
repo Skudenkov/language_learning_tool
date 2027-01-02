@@ -54,10 +54,7 @@ export const test = base.extend({
 
 export { expect };
 
-// Exercise the same-interface fallback on browsers that block popup creation.
 export async function inlineWork(page,mode='mine',tab=''){
-  await page.evaluate(()=>{window.open=()=>null;});
   await page.locator(mode==='review'?'#inbox':'#btn-work-mine').click();
-  await page.locator('#work-fallback').click();
-  if(tab)await page.locator('#work-inline').getByRole('button',{name:tab,exact:true}).click();
+  if(tab)await page.locator('#work-head').getByRole('button',{name:tab,exact:true}).click();
 }
