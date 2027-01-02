@@ -59,8 +59,11 @@ test.describe('dictionary UI/E2E', () => {
       await page.locator('#filter-select').selectOption({label:'Без урока'});
       const row=page.locator('#table-body tr').filter({hasText:word});
       await expect(row).toContainText('Без урока');
+      await row.locator('[data-action=edit]').click();
+      await expect(page.locator('#modal-source-badge')).toHaveText('Черновик');
+      await page.locator('#btn-cancel-modal').click();
       const draft=page.locator('#my-items details').filter({hasText:word});
-      await expect(draft.locator('button').filter({hasText:'Отправить на проверку'})).toHaveCount(0);
+      await expect(draft.locator('button').filter({hasText:'Отправить на ревью'})).toHaveCount(0);
       await inlineWork(page);
       await draft.locator('summary').click();
       await expect(draft).toContainText('Укажите урок');
@@ -68,7 +71,7 @@ test.describe('dictionary UI/E2E', () => {
       await page.locator('#f-lesson').selectOption('1 Mond (2.1)');
       await save.click();
       await expect(row).toHaveCount(0);
-      await expect(draft.locator('button').filter({hasText:'Отправить на проверку'})).toHaveCount(0);
+      await expect(draft.locator('button').filter({hasText:'Отправить на ревью'})).toHaveCount(0);
       await page.locator('#filter-select').selectOption('all');
       await expect(row).toContainText('1 Mond (2.1)');
     });

@@ -383,6 +383,16 @@
       return true;
     } catch {return false;}
   }
+  async function bulkSend(selection) {
+    const errors=[];
+    for(const row of selection){
+      try{await send(row.lang,row.entry);}
+      catch(e){errors.push(row.cells.record+': '+e.message);}
+    }
+    await pullAllFromFirebase();
+    const verb=moderator()?'Опубликовано: ':'Отправлено на ревью: ';
+    Workbench.status(verb+(selection.length-errors.length)+' · Ошибок: '+errors.length+(errors.length?' · '+errors.join('; '):''));
+  }
   async function bulkPublish(selection) {
     const errors=[];
     for(const {row,version} of selection){
@@ -450,15 +460,18 @@
         const prev=own(lang,d.entityId)?.[1];
         if(prev && prev.draftVersion>=d.version)continue;
         const box=card(mine,lang,d,catalog);
+        let canSend=false;
         if(needsLesson(d))add(box,'p','Укажите урок, чтобы отправить черновик на проверку.','review-comment');
         else {
           try {
             ready(lang,d.proposed,catalog);
-            button(box,moderator()?'Опубликовать':'Отправить на проверку',()=>send(lang,d),true);
+            button(box,moderator()?'Опубликовать':'Отправить на ревью',()=>send(lang,d),true);
+            canSend=true;
           } catch(e) { add(box,'p',e.message,'review-comment'); }
         }
         editButtons(box,lang,d,'Изменить');
         const row=Workbench.model(lang,d,box);
+        row.canSend=canSend;
         row.needsAttention=!!box.querySelector('.review-comment');
         rows.push(row);
       }
@@ -560,5 +573,5 @@
     }
     await r.setting('legacyImports',[...done,input.importId]);
   }
-  g.CourseEditor={importGroup,eligible,bulkPublish,restoreBrowser,draft,panel,refreshInbox,archive,merge,moderator,candidates,working};
+  g.CourseEditor={importGroup,eligible,bulkPublish,bulkSend,restoreBrowser,draft,panel,refreshInbox,archive,merge,moderator,candidates,working};
 })(window);

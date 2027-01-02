@@ -13,7 +13,7 @@
   const preferences={};
   // Keep the result container alive when a refresh finishes during comparison.
   const downloads=document.createElement('div');
-  downloads.className='wb-tools';
+  downloads.className='wb-tools wb-downloads';
   function resetDownloads(){
     for(const a of downloads.querySelectorAll('a'))URL.revokeObjectURL(a.href);
     downloads.replaceChildren();
@@ -90,8 +90,8 @@
     return field;
   }
   function input(parent,key,name,type='search'){
-    const label=add(parent,'label',type==='search'?'':name);
-    const field=add(label,'input');
+    const label=add(parent,'label',type==='search'?'':name,type==='search'?'wb-search':'wb-date-field');
+    const field=add(label,'input','',type==='search'?'wb-search':'');
     field.type=type;field.placeholder=name;field.setAttribute('aria-label',name);
     field.value=preferences[tab][key] || '';
     field.oninput=()=>{preferences[tab][key]=field.value;draw();};
@@ -104,66 +104,42 @@
     const top=root.querySelector('.wb-scroll')?.scrollTop || 0;
     root.replaceChildren();controls={};
     const pref=preferences[tab] ||= {};
-    const nav=add(root,'div','','wb-tools');
-    add(nav,'h2',active==='mine'?'Пополнить':'Ревью');
+    const header=add(root,'header','','card-surface wb-card');
+    const topRow=add(header,'div','','wb-header-top');
+    const titleBlock=add(topRow,'div','','wb-title-block');
+    add(titleBlock,'h2',active==='mine'?'Пополнить':'Ревью');
+    add(titleBlock,'p',active==='mine'
+      ?'Черновики, отправленные заявки, история решений и импорт списков'
+      :'Заявки участников, каталог публикаций, замечания и решения','wb-subtitle');
+    const headActions=add(topRow,'div','','wb-header-actions');
+    button(headActions,'Обновить',()=>pullAllFromFirebase());
+    button(headActions,'Закрыть',closeWorkbench);
+    const message=add(header,'p','','wb-status');message.id='work-status';message.setAttribute('role','status');
+    const modeBlock=add(header,'div','','wb-mode-row');
+    const modeGroup=add(modeBlock,'div','','wb-inline-group');
+    add(modeGroup,'span',active==='mine'?'Режимы пополнения':'Режимы ревью','wb-label');
     for(const key of active==='mine'?['draft','pending','history']:['review','catalog','decisions']){
-      const b=button(nav,tabs[key],()=>{tab=key;render();});b.classList.toggle('is-active',tab===key);
+      const b=button(modeGroup,tabs[key],()=>{tab=key;render();});b.classList.toggle('is-active',tab===key);
     }
-    button(nav,'Обновить',()=>pullAllFromFirebase());
-    button(nav,'Закрыть',closeWorkbench);
-    const message=add(root,'p','','review-note');message.id='work-status';message.setAttribute('role','status');
     bulk=null;
     if(active==='review' && tab!=='decisions'){
-      const tools=add(root,'div','','wb-tools');
-      bulk={approve:button(tools,'',()=>runBulk(false)),export:button(tools,'',()=>runBulk(true))};
+      const actions=add(modeBlock,'div','','wb-inline-group');
+      bulk={approve:button(actions,'',()=>runBulk(false)),export:button(actions,'',()=>runBulk(true))};
       bulk.approve.hidden=tab==='catalog';
-    }
-    const transfer=add(root,'div','','wb-tools');
-    const language=add(transfer,'select');
-    language.setAttribute('aria-label','Язык файла');
-    for(const lang of CourseCatalog.languages)language.add(new Option(lang.toUpperCase(),lang));
-    language.value=TAB_META[pref.section || state.activeTab]?.lang || 'nl';
-    const picker=add(add(transfer,'label','Импортировать JSON '),'input');
-    picker.type='file';picker.accept='.json,application/json';
-    picker.onchange=async()=>{
-      const file=picker.files[0];
-      if(!file)return;
-      picker.disabled=true;
-      try{
-        const result=await ExchangeImport.run(await Exchange.read(file),language.value);
-        await pullAllFromFirebase();
-        Workbench.status('Обновлено: '+result.updated+' · Пропущено: '+result.skipped+' · Ошибок: '+result.errors.length+' '+result.errors.join('; '));
-      }catch(e){Workbench.status(e.message);}
-      finally{picker.disabled=false;picker.value='';}
-    };
-    if(active==='mine'){
-      const list=add(add(transfer,'label','Сверить список '),'input');
-      list.type='file';list.accept='.json,application/json';
-      root.append(downloads);
-      list.onchange=async()=>{
-        if(!list.files[0])return;
-        list.disabled=true;
-        try{
-          const {files,matches,errors}=await Exchange.compare(await Exchange.read(list.files[0]),language.value);
-          resetDownloads();
-          for(const file of files){
-            const link=add(downloads,'a',file.filename);
-            link.href=URL.createObjectURL(new Blob([file.json],{type:'application/json'}));
-            link.download=file.filename;
-          }
-          Workbench.status([matches.length?'Есть личные версии: '+matches.join(', '):'Сверка завершена',...errors].join(' · '));
-        }catch(e){Workbench.status(e.message);}
-        finally{list.disabled=false;list.value='';}
-      };
+    } else if(active==='mine' && tab==='draft'){
+      const actions=add(modeBlock,'div','','wb-inline-group');
+      bulk={send:button(actions,'',runBulkSend)};
     }
     const records=source();
-    const sections=add(root,'div','','wb-tools');
+    const sections=add(header,'div','','wb-sections');
     for(const [k,name] of [['','Все'],...Object.entries(TAB_META).map(([k,v])=>[k,v.label])]){
       const count=records.filter(r=>!k || r.section===k).length;
       const b=button(sections,name+' ('+count+')',()=>{pref.section=k;render();});
       b.classList.toggle('is-active',k===(pref.section || ''));
     }
-    const tools=add(root,'div','','wb-tools');
+    const bodyCard=add(root,'section','','card-surface wb-card');
+    const toolbar=add(bodyCard,'div','','wb-toolbar');
+    const tools=add(toolbar,'div','','wb-filters');
     input(tools,'query','Поиск');
     select(tools,'category','Категория',records.map(r=>r.item.category));
     select(tools,'lesson','Урок',records.flatMap(r=>r.lessons));
@@ -182,27 +158,68 @@
     }
     select(tools,'sort','По порядку',['A → Z','Z → A','Сложные сверху','Слабые сверху']);
     button(tools,'Сбросить',()=>{preferences[tab]={};render();});
-    const setup=add(root,'details','','wb-settings');
+    const transfer=add(toolbar,'div','','wb-transfer');
+    const language=add(transfer,'select');
+    language.setAttribute('aria-label','Язык файла');
+    for(const lang of CourseCatalog.languages)language.add(new Option(lang.toUpperCase(),lang));
+    language.value=TAB_META[pref.section || state.activeTab]?.lang || 'nl';
+    const picker=add(add(transfer,'label','Импортировать JSON','wb-file-btn'),'input');
+    picker.type='file';picker.accept='.json,application/json';picker.hidden=true;
+    picker.onchange=async()=>{
+      const file=picker.files[0];
+      if(!file)return;
+      picker.disabled=true;
+      try{
+        const result=await ExchangeImport.run(await Exchange.read(file),language.value);
+        await pullAllFromFirebase();
+        Workbench.status('Обновлено: '+result.updated+' · Пропущено: '+result.skipped+' · Ошибок: '+result.errors.length+' '+result.errors.join('; '));
+      }catch(e){Workbench.status(e.message);}
+      finally{picker.disabled=false;picker.value='';}
+    };
+    if(active==='mine'){
+      const list=add(add(transfer,'label','Сверить список','wb-file-btn'),'input');
+      list.type='file';list.accept='.json,application/json';list.hidden=true;
+      bodyCard.append(downloads);
+      list.onchange=async()=>{
+        if(!list.files[0])return;
+        list.disabled=true;
+        try{
+          const {files,matches,errors}=await Exchange.compare(await Exchange.read(list.files[0]),language.value);
+          resetDownloads();
+          for(const file of files){
+            const link=add(downloads,'a',file.filename);
+            link.href=URL.createObjectURL(new Blob([file.json],{type:'application/json'}));
+            link.download=file.filename;
+          }
+          Workbench.status([matches.length?'Есть личные версии: '+matches.join(', '):'Сверка завершена',...errors].join(' · '));
+        }catch(e){Workbench.status(e.message);}
+        finally{list.disabled=false;list.value='';}
+      };
+    }
+    const metaRow=add(bodyCard,'div','','wb-meta');
+    info=add(metaRow,'p');
+    const setup=add(metaRow,'details','','wb-settings');
     add(setup,'summary','Столбцы и порядок');
     const choices=add(setup,'div','','wb-tools');
     function list(){
       choices.replaceChildren();
       columns.forEach((key,i)=>{
-        const label=add(choices,'label',labels[key]);
+        const item=add(choices,'span','','wb-col-item');
+        const label=add(item,'label');
         const check=add(label,'input');check.type='checkbox';check.checked=!hidden.has(key);
         check.disabled=key==='record';
         check.onchange=()=>{if(check.checked)hidden.delete(key);else hidden.add(key);draw();};
-        const move=button(choices,'←',()=>{
+        label.append(' '+labels[key]);
+        const move=button(item,'←',()=>{
           [columns[i-1],columns[i]]=[columns[i],columns[i-1]];list();draw();
         });
         move.title='Левее: '+labels[key];move.disabled=i===0;
       });
     }
     list();
-    const legend=add(root,'div','','wb-tools nl-grammar');legend.innerHTML=NlMarkup.legendHtml();
+    const legend=add(bodyCard,'div','','wb-tools wb-legend nl-grammar');legend.innerHTML=NlMarkup.legendHtml();
     legend.hidden=pref.section && TAB_META[pref.section]?.lang!=='nl';
-    info=add(root,'p','','review-note');
-    const wrap=add(root,'div','','wb-scroll');
+    const wrap=add(bodyCard,'div','','wb-scroll');
     table=add(wrap,'table','','wb-table');
     table.id=active==='mine'?'my-items':'inbox-items';
     draw();wrap.scrollLeft=old;wrap.scrollTop=top;
@@ -224,8 +241,19 @@
         (exporting?!!s.saved.text.trim():!s.saved.text.trim() && r.eligible);
     }).map(row=>({row,version:row.noteState.saved.version}));
   }
+  function sendable(){
+    return rows.filter(r=>!r.entry.status && r.canSend);
+  }
   function updateBulk(){
     if(!bulk)return;
+    if(bulk.send){
+      const n=sendable().length;
+      const label=CourseEditor.moderator()?'Опубликовать':'Отправить на ревью';
+      bulk.send.textContent=label+' ('+n+')';
+      bulk.send.disabled=working || !n;
+      bulk.send.classList.toggle('is-active',!bulk.send.disabled);
+      return;
+    }
     const locked=working || rows.some(r=>r.noteState?.busy || r.noteState?.dirty && !r.noteState.error);
     for(const exporting of [false,true]){
       const b=exporting?bulk.export:bulk.approve;
@@ -233,6 +261,14 @@
       b.textContent=(exporting?'Выгрузить на доработку':'Опубликовать без замечаний')+' ('+n+')';
       b.disabled=locked || !n;
     }
+  }
+  async function runBulkSend(){
+    const snapshot=sendable();
+    if(working || !snapshot.length)return;
+    working=true;updateBulk();
+    try{await CourseEditor.bulkSend(snapshot);}
+    catch(e){Workbench.status(e.message);}
+    finally{working=false;updateBulk();}
   }
   async function runBulk(exporting){
     const snapshot=selection(exporting);

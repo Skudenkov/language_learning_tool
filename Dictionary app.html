@@ -278,13 +278,17 @@
   <div id="edit-modal" class="hidden fixed inset-0 z-50 items-center justify-center p-4"
        style="background-color: rgba(2, 6, 23, 0.58); backdrop-filter: blur(2px);">
     <div class="card-surface rounded-3xl p-5 sm:p-6 max-w-4xl w-full max-h-[92vh] overflow-y-auto flex flex-col gap-4">
-      <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-subtle);">
-        <h2 id="modal-title" class="text-base sm:text-lg font-bold m-0">Редактирование записи</h2>
+      <div class="flex items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--border-subtle);">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <h2 id="modal-title" class="text-base sm:text-lg font-bold m-0">Редактирование записи</h2>
+          <span id="modal-source-badge" class="source-badge" hidden></span>
+        </div>
         <button id="btn-close-modal" type="button"
                 class="tab-btn rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
           ✕ Закрыть
         </button>
       </div>
+      <p id="modal-source-note" class="source-note" hidden></p>
 
       <form id="edit-form" class="flex flex-col gap-3">
         <label class="text-sm cursor-pointer"><input type="checkbox" id="f-flagged" /> 🚩 Отмечено флагом</label>
@@ -1396,6 +1400,67 @@
       openEditModal(null,{entry,catalog,existing,meta,noteVersion:ReviewNotes.stateFor(lang,entry)?.saved.version || 0});
     }
 
+    function recordSource(lang, collection, key) {
+      const r = Account.repo;
+      const catalog = r.catalog[lang];
+      const published = catalog?.[collection]?.[key];
+      const inCatalog = !!published && published.state !== 'archived' && !catalog?.aliases?.[collection]?.[key];
+      const latest = new Map(Object.values(r.mine[lang] || {}).sort((a, b) => a.createdAt - b.createdAt).map(s => [s.entityId, s]));
+      let submission = null;
+      for (const entry of latest.values()) {
+        if (!['approved', 'duplicate'].includes(entry.status) && entry.proposed?.[collection]?.[key]) submission = entry;
+      }
+      let draft = null;
+      for (const d of Object.values(r.drafts[lang] || {})) {
+        if (d.privatePractice && catalog?.[d.kind]?.[d.entityId]) continue;
+        if ((!latest.has(d.entityId) || d.version > (latest.get(d.entityId).draftVersion || 0)) && d.proposed?.[collection]?.[key]) draft = d;
+      }
+      if (draft) {
+        return inCatalog
+          ? { kind: 'draft', label: 'Черновик (есть в Общей БД)', detail: 'Показана ваша неопубликованная версия поверх записи из Общей БД.' }
+          : { kind: 'draft', label: 'Черновик', detail: 'Личный черновик — ещё не опубликован в Общей БД.' };
+      }
+      if (submission) {
+        const labels = { pending: 'на проверке', changes: 'на исправлении', rejected: 'отклонена' };
+        const st = labels[submission.status] || submission.status;
+        return inCatalog
+          ? { kind: 'submission', label: `Заявка · ${st} (есть в Общей БД)`, detail: 'Показана версия из вашей заявки поверх записи из Общей БД.' }
+          : { kind: 'submission', label: `Заявка · ${st}`, detail: 'Личная заявка — ещё не опубликована в Общей БД.' };
+      }
+      if (inCatalog) {
+        return { kind: 'catalog', label: 'Общая БД', detail: `Опубликованная запись из Общей БД (версия ${published.version || 1}).` };
+      }
+      return { kind: 'new', label: 'Новая запись', detail: 'Запись ещё не сохранена в Общей БД.' };
+    }
+
+    function resolveModalSource(meta, existing, review) {
+      if (review) {
+        const collection = review.entry.kind;
+        const published = Account.repo.catalog[meta.lang]?.[collection]?.[review.entry.entityId];
+        const inCatalog = !!published && published.state !== 'archived' && !Account.repo.catalog[meta.lang]?.aliases?.[collection]?.[review.entry.entityId];
+        if (review.entry.catalogEdit) {
+          return { kind: 'catalog', label: 'Общая БД', detail: `Редактирование опубликованной записи из Общей БД (версия ${published?.version || 1}).` };
+        }
+        if (review.entry.retry) {
+          return {
+            kind: 'submission',
+            label: inCatalog ? 'Заявка · на исправлении (есть в Общей БД)' : 'Заявка · на исправлении',
+            detail: 'Исправление возвращённой заявки для повторной отправки на ревью.'
+          };
+        }
+        return {
+          kind: 'submission',
+          label: inCatalog ? 'Заявка на ревью (есть в Общей БД)' : 'Заявка на ревью',
+          detail: 'Проверка и публикация заявки участника.'
+        };
+      }
+      if (!existing) {
+        return { kind: 'new', label: 'Новая запись', detail: 'Запись ещё не сохранена в Общей БД.' };
+      }
+      const collection = meta.kind === 'sentences' ? 'tasks' : 'lexemes';
+      return recordSource(meta.lang, collection, existing.entityId);
+    }
+
     function openEditModal(index = null, review = null) {
       const document=Workbench.editorDoc();
       state.review=review;
@@ -1407,6 +1472,19 @@
 
       const meta = review?.meta || TAB_META[state.activeTab];
       const existing = review?.existing || (index !== null ? state.data[state.activeTab][index] : null);
+      const sourceInfo = resolveModalSource(meta, existing, review);
+      const badgeEl = document.getElementById('modal-source-badge');
+      const noteEl = document.getElementById('modal-source-note');
+      if (badgeEl) {
+        badgeEl.className = 'source-badge ' + sourceInfo.kind;
+        badgeEl.textContent = sourceInfo.label;
+        badgeEl.hidden = false;
+      }
+      if (noteEl) {
+        noteEl.className = 'source-note ' + sourceInfo.kind;
+        noteEl.textContent = sourceInfo.detail;
+        noteEl.hidden = false;
+      }
       document.getElementById('f-flagged').parentElement.hidden=!!review;
       document.getElementById('f-flagged').checked = existing?.flagged === true;
       modal.querySelector('[type=submit]').textContent=review && !review.entry.retry?'Сохранить и опубликовать':CourseEditor.moderator()?'Опубликовать':'Сохранить и отправить';
@@ -1701,8 +1779,10 @@
             await CourseEditor.draft(meta,{...item,[field]:to},item,origin);
         }
         const fields=document.getElementById('modal-fields');
-        const flagOnly=!review && existing && !updated.addSense && !state.pendingMetaEdits.length &&
-          fields.dataset.original===JSON.stringify([...fields.querySelectorAll('input:not(#f-flagged),select,textarea')].map(e=>[e.value,e.checked]));
+        const unchanged = fields.dataset.original===JSON.stringify([...fields.querySelectorAll('input:not(#f-flagged),select,textarea')].map(e=>[e.value,e.checked]));
+        const flagOnly=!review && existing && !updated.addSense && !state.pendingMetaEdits.length && unchanged &&
+          (e.draftOnly || updated.flagged !== Boolean(existing?.flagged) ||
+            recordSource(meta.lang, meta.kind==='sentences'?'tasks':'lexemes', existing.entityId).kind !== 'draft');
         const key=flagOnly?existing.entityId:await CourseEditor.draft(meta,updated,existing,origin,state.applyRecordEdits,review);
         if(!review && updated.flagged !== Boolean(existing?.flagged))await Account.repo.flag(meta.lang,key,updated.flagged);
         closeEditModal();

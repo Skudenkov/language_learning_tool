@@ -446,6 +446,7 @@ test('Workbench URLs support direct login and restrict review to moderators',asy
   const url='/Dictionary%20app.html';
   await openApp(page,url+'?mode=contribute');
   await expect(page.getByRole('heading',{name:'Пополнить'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Отправить на ревью (0)'})).toBeDisabled();
   await openApp(page,url+'?mode=review');
   await expect(page).toHaveURL(url);
   await expect(page.locator('#conn-status')).toContainText('только модераторам');
@@ -461,6 +462,79 @@ test('Workbench URLs support direct login and restrict review to moderators',asy
   await page.locator('#btn-work-mine').click();
   await expect(tab).toHaveURL(url+'?mode=contribute');
   await expect(tab.getByRole('heading',{name:'Пополнить'})).toBeVisible();
+  await expect(tab.getByRole('button',{name:'Опубликовать (0)'})).toBeDisabled();
+});
+
+test('Contribute drafts expose Отправить на ревью for ready filtered drafts only',async({page,mockBackend})=>{
+  const url='/Dictionary%20app.html';
+  await openApp(page,url);
+  await page.locator('[data-tab=en-ru]').click();
+  for(const [word,ru] of [['stone','камень'],['river','река']]){
+    await page.locator('#btn-add-row').click();
+    await page.locator('#f-word').fill(word);
+    await page.locator('#f-ru').fill(ru);
+    await page.locator('#btn-save-draft').click();
+    await expect(page.locator('#edit-modal')).toBeHidden();
+  }
+  await page.locator('[data-tab=nl-ru]').click();
+  await page.locator('#btn-add-row').click();
+  await page.locator('#f-word').fill('de fiets');
+  await page.locator('#f-ru').fill('велосипед');
+  await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await openApp(page,url+'?mode=contribute');
+  const work=page.locator('#work-inline');
+  await expect(work.locator('header.card-surface')).toBeVisible();
+  await expect(work.locator('section.card-surface')).toBeVisible();
+  await expect(work.getByRole('button',{name:'Отправить на ревью (2)'})).toBeEnabled();
+  await work.getByPlaceholder('Поиск',{exact:true}).fill('stone');
+  const send=work.getByRole('button',{name:'Отправить на ревью (1)'});
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(work.locator('#work-status')).toContainText('Отправлено на ревью: 1 · Ошибок: 0');
+  await expect(work.getByRole('button',{name:'Отправить на ревью (0)'})).toBeDisabled();
+  await work.getByPlaceholder('Поиск',{exact:true}).fill('');
+  await expect(work.getByRole('button',{name:'Отправить на ревью (1)'})).toBeEnabled();
+  await work.locator('#my-items summary').filter({hasText:'river'}).click();
+  await work.locator('#my-items').getByRole('button',{name:'Отправить на ревью',exact:true}).click();
+  await expect(work.getByRole('button',{name:'Отправить на ревью (0)'})).toBeDisabled();
+  await work.getByRole('button',{name:'Отправленные',exact:true}).click();
+  await expect(work.getByRole('button',{name:/Отправить на ревью/})).toHaveCount(0);
+  await expect(work.locator('#my-items summary')).toHaveCount(2);
+});
+
+test('Edit modal shows source badge for catalog, draft, and submission records',async({page,mockBackend})=>{
+  const url='/Dictionary%20app.html';
+  await openApp(page,url);
+  await page.locator('[data-tab=en-ru]').click();
+  await page.locator('#table-body tr').filter({hasText:'apple'}).locator('[data-action=edit]').click();
+  await expect(page.locator('#modal-source-badge')).toHaveText('Общая БД');
+  await expect(page.locator('#modal-source-note')).toContainText('Опубликованная запись из Общей БД');
+  await page.locator('#f-ru').fill('яблоко черновик');
+  await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#table-body tr').filter({hasText:'apple'}).locator('[data-action=edit]').click();
+  await expect(page.locator('#modal-source-badge')).toHaveText('Черновик (есть в Общей БД)');
+  await page.locator('#edit-form [type=submit]').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#table-body tr').filter({hasText:'apple'}).locator('[data-action=edit]').click();
+  await expect(page.locator('#modal-source-badge')).toHaveText('Заявка · на проверке (есть в Общей БД)');
+  await page.locator('#btn-cancel-modal').click();
+  await page.locator('#btn-add-row').click();
+  await expect(page.locator('#modal-source-badge')).toHaveText('Новая запись');
+  await page.locator('#btn-cancel-modal').click();
+  await openApp(page,url+'?mode=review','teacher');
+  const review=page.locator('#work-inline');
+  await expect(review.locator('header.card-surface')).toBeVisible();
+  await expect(review.locator('section.card-surface')).toBeVisible();
+  await review.locator('#inbox-items summary').click();
+  await review.getByText('✎ Исправить и опубликовать').click();
+  await expect(page.locator('#modal-source-badge')).toHaveText('Заявка на ревью (есть в Общей БД)');
+  await page.locator('#btn-cancel-modal').click();
+  await review.getByRole('button',{name:'Каталог',exact:true}).click();
+  await review.locator('#inbox-items summary').first().click();
+  await review.locator('#inbox-items').getByRole('button',{name:'✎ Изменить'}).first().click();
+  await expect(page.locator('#modal-source-badge')).toHaveText('Общая БД');
 });
 
 test('catalog: archive and restore preserve IDs and author, pending count ignores catalog',async({page,mockBackend})=>{
