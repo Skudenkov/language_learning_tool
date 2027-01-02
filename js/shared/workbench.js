@@ -5,6 +5,25 @@
   const {add,fields,title}=DictionaryReview;
   const byId=id=>document.getElementById(id);
   const tabs={draft:'Черновики',pending:'Отправленные',history:'История',review:'Заявки',catalog:'Каталог',decisions:'Решения'};
+  const SECTION_TABS=[
+    ['','Все'],
+    ['en-ru','🇬🇧 EN ↔ RU'],
+    ['nl-ru','🇳🇱 NL ↔ RU'],
+    ['fr-ru','🇫🇷 FR ↔ RU'],
+    ['irr-en','⚡ Глаголы EN'],
+    ['irr-nl','⚡ Глаголы NL'],
+    ['irr-fr','⚡ Глаголы FR'],
+    ['sentences-nl','Собери предложение · NL']
+  ];
+  const SORT_OPTIONS=[
+    ['A → Z','По алфавиту (A → Z)'],
+    ['Z → A','По алфавиту (Z → A)'],
+    ['Сложные сверху','Сложные сверху (D)'],
+    ['Слабые сверху','Слабые сверху (S)']
+  ];
+  const BTN_CLASS='tab-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer';
+  const ACTION_BTN_CLASS='tab-btn rounded-2xl px-3.5 py-2 text-xs font-semibold cursor-pointer';
+  const SELECT_CLASS='input-field rounded-2xl px-3 py-2 text-xs sm:text-sm';
   const labels={record:'Запись и действия',author:'Автор',lesson:'Урок',ru:'Переводы',example:'Примеры',
     translation:'Переводы примеров',forms:'Формы',attributes:'Прочие поля',date:'Дата',note:'Комментарий'};
   const text=v=>String(v || '').normalize('NFC').toLowerCase().trim();
@@ -28,9 +47,12 @@
   const editorDoc=()=>document;
   function returnModal(){}
   function edit(run){run();}
-  function button(parent,label,fn){
-    const b=add(parent,'button',label,'tab-btn');
+  function button(parent,label,fn,cls=BTN_CLASS){
+    const b=add(parent,'button',label,cls);
     b.type='button';b.onclick=fn;return b;
+  }
+  function fileLang(payload,pref){
+    return pref.section ? (TAB_META[pref.section]?.lang || payload.lang) : payload.lang;
   }
   function values(obj){return Object.values(obj || {});}
   function model(lang,entry,box,author=''){
@@ -69,19 +91,25 @@
     return data.mine.filter(r=>tab==='history'?r.entry.status && r.entry.status!=='pending':
       tab==='pending'?r.entry.status==='pending':!r.entry.status);
   }
-  function select(parent,key,name,items){
-    const field=add(parent,'select');
+  function select(parent,key,name,items,defaultLabel=name){
+    const field=add(parent,'select','',SELECT_CLASS);
     field.setAttribute('aria-label',name);
-    field.add(new Option(name,''));
-    for(const value of new Set(items.filter(Boolean)))field.add(new Option(value,value));
+    field.add(new Option(defaultLabel,''));
+    const seen=new Set();
+    for(const entry of items){
+      const [value,label]=Array.isArray(entry)?entry:[entry,entry];
+      if(!value || seen.has(value))continue;
+      seen.add(value);
+      field.add(new Option(label,value));
+    }
     field.value=preferences[tab][key] || '';
     field.onchange=()=>{preferences[tab][key]=field.value;draw();};
     controls[key]=field;
     return field;
   }
   function input(parent,key,name,type='search'){
-    const label=add(parent,'label',type==='search'?'':name,type==='search'?'wb-search':'wb-date-field');
-    const field=add(label,'input','',type==='search'?'wb-search':'');
+    const label=add(parent,'label',name,'wb-date-field');
+    const field=add(label,'input','',SELECT_CLASS);
     field.type=type;field.placeholder=name;field.setAttribute('aria-label',name);
     field.value=preferences[tab][key] || '';
     field.oninput=()=>{preferences[tab][key]=field.value;draw();};
@@ -109,78 +137,104 @@
     const records=source();
 
     // Подрежимы и вкладки разделов БД внутри общей шапки.
-    const modeBlock=add(head,'div','','wb-block');
-    const modeRow=add(modeBlock,'div','','wb-inline-group');
+    const modeBlock=add(head,'div','','wb-block flex flex-col gap-2');
+    const modeRow=add(modeBlock,'div','','wb-inline-group flex flex-wrap items-center gap-2');
     for(const key of active==='mine'?['draft','pending','history']:['review','catalog','decisions']){
       const b=button(modeRow,tabs[key],()=>{tab=key;render();});
       b.classList.toggle('is-active',tab===key);
     }
-    const sections=add(modeBlock,'div','','wb-sections');
-    for(const [k,name] of [['','Все'],...Object.entries(TAB_META).map(([k,v])=>[k,v.label])]){
+    const sections=add(modeBlock,'div','','wb-sections flex flex-wrap gap-2');
+    sections.setAttribute('role','tablist');
+    for(const [k,name] of SECTION_TABS){
       const count=records.filter(r=>!k || r.section===k).length;
-      const b=button(sections,name+' ('+count+')',()=>{pref.section=k;render();});
+      const b=add(sections,'button','',BTN_CLASS);
+      b.type='button';
+      b.append(name+' ');
+      add(b,'span','('+count+')','opacity-75 text-xs');
+      b.onclick=()=>{pref.section=k;render();};
       b.classList.toggle('is-active',k===(pref.section || ''));
     }
 
     // Блок «Фильтры».
-    const filterBlock=add(head,'div','','wb-block');
-    add(filterBlock,'div','Фильтры','wb-label');
-    const tools=add(filterBlock,'div','','wb-filters');
-    input(tools,'query','Поиск');
-    select(tools,'category','Категория',records.map(r=>r.item.category));
-    select(tools,'lesson','Урок',records.flatMap(r=>r.lessons));
-    select(tools,'verb','Глаголы',['Без примеров','Неполная разметка','hebben','zijn']);
-    select(tools,'flag','Флаг',['🚩 Только отмеченные']);
+    const filterBlock=add(head,'div','','wb-block flex flex-col gap-2');
+    const filterLabel=add(filterBlock,'div','Фильтры','wb-label text-xs font-semibold uppercase tracking-wider');
+    filterLabel.style.color='var(--text-muted)';
+    const tools=add(filterBlock,'div','','wb-filters flex flex-wrap items-center gap-2');
+    const search=add(tools,'input','','input-field wb-search rounded-2xl px-3.5 py-2 text-xs sm:text-sm flex-1 min-w-[200px]');
+    search.type='search';
+    search.placeholder='Поиск по слову, переводу, формам или примеру...';
+    search.setAttribute('aria-label','Поиск');
+    search.value=pref.query || '';
+    search.oninput=()=>{pref.query=search.value;draw();};
+    controls.query=search;
+
+    const flagBtn=add(tools,'button','','tab-btn flag-btn rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer');
+    flagBtn.type='button';
+    flagBtn.setAttribute('aria-label','Только отмеченные записи');
+    flagBtn.title='Только отмеченные записи';
+    flagBtn.setAttribute('aria-pressed',String(Boolean(pref.flag)));
+    const flagIcon=add(flagBtn,'span','🚩');
+    flagIcon.setAttribute('aria-hidden','true');
+    flagBtn.onclick=()=>{
+      pref.flag=pref.flag?'':'1';
+      flagBtn.setAttribute('aria-pressed',String(Boolean(pref.flag)));
+      draw();
+    };
+    controls.flag=flagBtn;
+
+    select(tools,'category','Категория',records.map(r=>r.item.category),'Все категории');
+    select(tools,'lesson','Урок',records.flatMap(r=>r.lessons),'Все уроки');
+    select(tools,'sort','Сортировка',SORT_OPTIONS,'Сортировка: по порядку');
+
+    const extraTools=add(filterBlock,'div','','wb-filters flex flex-wrap items-center gap-2');
     if(active==='review'){
       if(tab==='catalog'){
-        const state=select(tools,'state','Активные',['Архив']);
+        const state=select(extraTools,'state','Активные',['Архив']);
         state.onchange=()=>{pref.state=state.value;render();};
-      } else select(tools,'initial','Все заявки',['Первичная проверка']);
-      select(tools,'author','Автор',records.map(r=>r.cells.author));
-      select(tools,'origin','Источник',['Редактор','Импорт JSON']);
-      select(tools,'notes','Замечания',['С замечаниями','Без замечаний']);
-      select(tools,'match','Совпадения',['Нет совпадений','Кандидаты','Полные дубли']);
-      input(tools,'from','С','date');input(tools,'to','По','date');
+      } else select(extraTools,'initial','Все заявки',['Первичная проверка']);
+      select(extraTools,'author','Автор',records.map(r=>r.cells.author));
+      select(extraTools,'origin','Источник',['Редактор','Импорт JSON']);
+      select(extraTools,'notes','Замечания',['С замечаниями','Без замечаний']);
+      select(extraTools,'match','Совпадения',['Нет совпадений','Кандидаты','Полные дубли']);
+      input(extraTools,'from','С','date');input(extraTools,'to','По','date');
     }
-    select(tools,'sort','По порядку',['A → Z','Z → A','Сложные сверху','Слабые сверху']);
-    button(tools,'Сбросить',()=>{preferences[tab]={};render();});
+    button(extraTools,'Сбросить',()=>{preferences[tab]={};render();});
 
     // Блок «Действия».
-    const actionBlock=add(head,'div','','wb-block');
-    add(actionBlock,'div','Действия','wb-label');
-    const actions=add(actionBlock,'div','','wb-actions');
+    const actionBlock=add(head,'div','','wb-block flex flex-col gap-2');
+    const actionLabel=add(actionBlock,'div','Действия','wb-label text-xs font-semibold uppercase tracking-wider');
+    actionLabel.style.color='var(--text-muted)';
+    const actions=add(actionBlock,'div','','wb-actions flex flex-wrap items-center gap-2');
     bulk=null;
     if(active==='review' && tab!=='decisions'){
-      bulk={approve:button(actions,'',()=>runBulk(false)),export:button(actions,'',()=>runBulk(true))};
+      bulk={approve:button(actions,'',()=>runBulk(false),ACTION_BTN_CLASS),export:button(actions,'',()=>runBulk(true),ACTION_BTN_CLASS)};
       bulk.approve.hidden=tab==='catalog';
     } else if(active==='mine' && tab==='draft'){
-      bulk={send:button(actions,'',runBulkSend)};
+      bulk={send:button(actions,'',runBulkSend,ACTION_BTN_CLASS)};
     }
-    const language=add(actions,'select');
-    language.setAttribute('aria-label','Язык файла');
-    for(const lang of CourseCatalog.languages)language.add(new Option(lang.toUpperCase(),lang));
-    language.value=TAB_META[pref.section || state.activeTab]?.lang || 'nl';
-    const picker=add(add(actions,'label','Импортировать JSON','wb-file-btn'),'input');
+    const picker=add(add(actions,'label','Импортировать JSON','wb-file-btn '+ACTION_BTN_CLASS),'input');
     picker.type='file';picker.accept='.json,application/json';picker.hidden=true;
     picker.onchange=async()=>{
       const file=picker.files[0];
       if(!file)return;
       picker.disabled=true;
       try{
-        const result=await ExchangeImport.run(await Exchange.read(file),language.value);
+        const payload=await Exchange.read(file);
+        const result=await ExchangeImport.run(payload,fileLang(payload,pref));
         await pullAllFromFirebase();
         Workbench.status('Обновлено: '+result.updated+' · Пропущено: '+result.skipped+' · Ошибок: '+result.errors.length+' '+result.errors.join('; '));
       }catch(e){Workbench.status(e.message);}
       finally{picker.disabled=false;picker.value='';}
     };
     if(active==='mine'){
-      const list=add(add(actions,'label','Сверить список','wb-file-btn'),'input');
+      const list=add(add(actions,'label','Сверить список','wb-file-btn '+ACTION_BTN_CLASS),'input');
       list.type='file';list.accept='.json,application/json';list.hidden=true;
       list.onchange=async()=>{
         if(!list.files[0])return;
         list.disabled=true;
         try{
-          const {files,matches,errors}=await Exchange.compare(await Exchange.read(list.files[0]),language.value);
+          const payload=await Exchange.read(list.files[0]);
+          const {files,matches,errors}=await Exchange.compare(payload,fileLang(payload,pref));
           resetDownloads();
           for(const file of files){
             const link=add(downloads,'a',file.filename);
@@ -289,15 +343,6 @@
       if(p.author && p.author!==cells.author || p.from && cells.date<p.from || p.to && cells.date>p.to ||
         p.origin && (entry.origin?.startsWith('import')?'Импорт JSON':'Редактор')!==p.origin ||
         p.notes && !!r.note?.text?.trim()!==(p.notes==='С замечаниями') || p.match && p.match!==(r.match || 'Нет совпадений'))return false;
-      if(p.verb){
-        if(r.kind!=='verbs')return false;
-        if(p.verb==='Без примеров')return !values(item.examples).length;
-        if(p.verb==='Неполная разметка')return !values(item.examples).length || values(item.examples).some(ex=>{
-          const s=entry.proposed.sentences?.[ex.sentenceId] || Account.repo.catalog[r.lang].sentences?.[ex.sentenceId];
-          return !NlMarkup.read(s?.text)?.some(v=>v.type==='verb');
-        });
-        return item.grammar.auxiliary?.includes(p.verb);
-      }
       return true;
     });
     if(p.sort)rows.sort((a,b)=>p.sort==='Сложные сверху'?metrics(b).difficulty-metrics(a).difficulty:

@@ -186,7 +186,6 @@ test('5.3 / 12: 101 words → 50 + 50 + 1 and both links per portion',async({pag
   await openApp(page,'/Dictionary%20app.html');
   await inlineWork(page);
   const work=page.locator('#dictionary-main');
-  await work.getByLabel('Язык файла').selectOption('nl');
   const words=Array.from({length:101},(_,i)=>'nieuw'+i);
   await work.getByLabel('Сверить список').setInputFiles({name:'words.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({lang:'nl',words}))});
   await expect(work.locator('a[download]')).toHaveCount(6);

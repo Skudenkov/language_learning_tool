@@ -483,13 +483,13 @@ test('Contribute drafts expose Отправить на ревью for ready filt
   await expect(work.locator('header.card-surface #work-head')).toBeVisible();
   await expect(work.locator('section.card-surface#work-inline')).toBeVisible();
   await expect(work.getByRole('button',{name:'Отправить на ревью (2)'})).toBeEnabled();
-  await work.locator('#work-head').getByPlaceholder('Поиск',{exact:true}).fill('stone');
+  await work.locator('#work-head').getByPlaceholder('Поиск по слову, переводу, формам или примеру...',{exact:true}).fill('stone');
   const send=work.getByRole('button',{name:'Отправить на ревью (1)'});
   await expect(send).toBeEnabled();
   await send.click();
   await expect(work.locator('#work-status')).toContainText('Отправлено на ревью: 1 · Ошибок: 0');
   await expect(work.getByRole('button',{name:'Отправить на ревью (0)'})).toBeDisabled();
-  await work.locator('#work-head').getByPlaceholder('Поиск',{exact:true}).fill('');
+  await work.locator('#work-head').getByPlaceholder('Поиск по слову, переводу, формам или примеру...',{exact:true}).fill('');
   await expect(work.getByRole('button',{name:'Отправить на ревью (1)'})).toBeEnabled();
   await work.locator('#my-items summary').filter({hasText:'river'}).click();
   await work.locator('#my-items').getByRole('button',{name:'Отправить на ревью',exact:true}).click();
@@ -579,7 +579,7 @@ test('Review note autosave blocks bulk actions; filtered approval consumes only 
   const lang=mockBackend.dataset.languages.en;
   const [id,entry]=Object.entries(lang.submissions.learner)[0];
   expect(lang.reviewNotes.submission.learner[id].text).toBe('Уточнить пример');
-  await work.locator('#work-head').getByPlaceholder('Поиск',{exact:true}).fill('garden');
+  await work.locator('#work-head').getByPlaceholder('Поиск по слову, переводу, формам или примеру...',{exact:true}).fill('garden');
   await expect(bulk).toBeDisabled();
   await field.fill('');
   await field.blur();
@@ -608,4 +608,68 @@ test('Client 3: migrated private practice remains owner-only, and never shadows 
   c.head.rev++;
   await openApp(page,'/trainer.html','learner');
   expect(await get()).toBe('опубликовано');
+});
+
+test('Workbench filters and section tabs match Опубликованные; Глаголы and language select removed',async({page,mockBackend})=>{
+  const url='/Dictionary%20app.html';
+  await openApp(page,url,'teacher');
+  await page.locator('[data-tab=nl-ru]').click();
+  const readPubControls=()=>page.locator('#published-controls .flex-wrap').first().evaluate(row=>
+    [...row.children].map(el=>({tag:el.tagName,cls:el.className,placeholder:el.getAttribute('placeholder'),label:el.getAttribute('aria-label')}))
+  );
+  const pubRow=await readPubControls();
+  const pubTabs=await page.locator('#tabs-bar button[data-tab]').evaluateAll(els=>
+    els.map(el=>({text:el.textContent.replace(/\s*\(\d+[^)]*\)/,'').trim(),cls:el.className.replace(/\bis-active\b/g,'').trim().replace(/\s+/g,' ')}))
+  );
+  const pubFlag=pubRow[1];
+
+  await page.locator('#btn-add-row').click();
+  await page.locator('#f-word').fill('de lamp');
+  await page.locator('#f-ru').fill('лампа');
+  await page.locator('#f-flagged').check();
+  await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+  await page.locator('#btn-add-row').click();
+  await page.locator('#f-word').fill('de stoel');
+  await page.locator('#f-ru').fill('стул');
+  await page.locator('#btn-save-draft').click();
+  await expect(page.locator('#edit-modal')).toBeHidden();
+
+  for(const mode of ['mine','review']){
+    await inlineWork(page,mode);
+    const head=page.locator('#work-head');
+    await expect(head.getByLabel('Язык файла')).toHaveCount(0);
+    await expect(head.getByRole('combobox',{name:'Глаголы'})).toHaveCount(0);
+    const wbTabs=await head.locator('[role=tablist] button').evaluateAll(els=>
+      els.map(el=>({text:el.textContent.replace(/\s*\(\d+\)/,'').trim(),cls:el.className.replace(/\bis-active\b/g,'').trim().replace(/\s+/g,' ')}))
+    );
+    expect(wbTabs).toEqual([{text:'Все',cls:pubTabs[0].cls},...pubTabs]);
+
+    const rows=head.locator('.wb-filters');
+    await expect(rows).toHaveCount(2);
+    const row1=await rows.nth(0).evaluate(row=>
+      [...row.children].map(el=>({tag:el.tagName,type:el.getAttribute('type'),placeholder:el.getAttribute('placeholder'),label:el.getAttribute('aria-label'),cls:el.className}))
+    );
+    expect(row1.map(c=>c.tag)).toEqual(['INPUT','BUTTON','SELECT','SELECT','SELECT']);
+    expect(row1[0].placeholder).toBe(pubRow[0].placeholder);
+    expect(row1[1]).toMatchObject({label:pubFlag.label,cls:pubFlag.cls});
+    expect(row1.slice(2).map(c=>c.label)).toEqual(['Категория','Урок','Сортировка']);
+    expect(row1.slice(2).map(c=>c.cls)).toEqual([pubRow[2].cls,pubRow[3].cls,pubRow[4].cls]);
+    await expect(rows.nth(1).getByRole('button',{name:'Сбросить',exact:true})).toBeVisible();
+
+    if(mode==='mine'){
+      await expect(page.locator('#my-items summary')).toHaveCount(2);
+      await rows.nth(0).getByRole('button',{name:'Только отмеченные записи'}).click();
+      await expect(rows.nth(0).getByRole('button',{name:'Только отмеченные записи'})).toHaveAttribute('aria-pressed','true');
+      await expect(page.locator('#my-items summary')).toHaveCount(1);
+      await expect(page.locator('#my-items summary')).toContainText('de lamp');
+      await rows.nth(1).getByRole('button',{name:'Сбросить',exact:true}).click();
+      await expect(page.locator('#my-items summary')).toHaveCount(2);
+      await expect(rows.nth(0).getByRole('button',{name:'Только отмеченные записи'})).toHaveAttribute('aria-pressed','false');
+    } else {
+      await expect(rows.nth(1).getByRole('combobox',{name:'Автор'})).toBeVisible();
+      await expect(rows.nth(1).getByLabel('С',{exact:true})).toBeVisible();
+      await expect(rows.nth(1).getByLabel('По',{exact:true})).toBeVisible();
+    }
+  }
 });
